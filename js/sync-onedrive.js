@@ -150,6 +150,11 @@
     const h = location.hash || '';
     if (!/[#&](code|error)=/.test(h)) return null;
     const p = new URLSearchParams(h.slice(1));
+    // メールの通知のログイン（js/mail-notify.js）から戻ったときは、そちらに任せて触らない（2026-11-29。同じ戻り先を使うため）
+    try {
+      const mp = JSON.parse(sessionStorage.getItem('sideops_mail_pending') || 'null');
+      if (mp && mp.state === p.get('state')) return null;
+    } catch (err) { /* 読めなければ従来どおり */ }
     try { history.replaceState(history.state, '', location.pathname + location.search); } catch (err) { /* 消せなくても続ける */ }
     let pending = null;
     try { pending = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null'); } catch (err) { pending = null; }

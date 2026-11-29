@@ -938,6 +938,36 @@
   .log-item.is-unread .log-dot { background: var(--cyan); box-shadow: 0 0 5px var(--cyan); }
   /* アプリ内の出来事（SIDE-OPSの中で起きたこと）は琥珀色、外部の通知は水色（2026-11-26） */
   .log-item.log-source-app.is-unread .log-dot { background: var(--amber); box-shadow: 0 0 5px var(--amber); }
+  /* 設定の「メールの通知」と「定型文変換」の画面（2026-11-29） */
+  .mail-status { font-size: 11px; color: var(--text-dim); margin: 6px 0; }
+  .mail-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+  .mail-msg, .mail-rules-msg { font-size: 11px; min-height: 1em; margin-top: 6px; color: var(--text-dim); }
+  .mail-msg.is-ok, .mail-rules-msg.is-ok { color: var(--cyan); }
+  .mail-msg.is-error, .mail-rules-msg.is-error { color: var(--magenta); }
+  .mail-rules-modal { max-width: 720px; width: calc(100vw - 32px); max-height: 88vh; overflow-y: auto; }
+  .mail-input { width: 100%; min-width: 0; box-sizing: border-box; background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 5px 8px; font-size: 12px; font-family: inherit; }
+  .mail-test { display: grid; gap: 6px; margin: 12px 0; padding: 10px; border: 1px solid var(--line-soft); }
+  .mail-test-result { white-space: pre-wrap; font-size: 12px; color: var(--cyan); min-height: 2.6em; }
+  .mail-rule { border: 1px solid var(--line-soft); padding: 8px 10px; margin-bottom: 8px; }
+  .mail-rule.is-off { opacity: .5; }
+  .mail-rule-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .mail-rule-no { font-family: var(--font-display); font-size: 11px; color: var(--text-faint); }
+  .mail-rule-sp { flex: 1; }
+  .mail-mini { font-size: 11px; padding: 2px 8px; background: transparent; color: var(--text-dim); border: 1px solid var(--line); cursor: pointer; }
+  .mail-mini:disabled { opacity: .35; cursor: default; }
+  .mail-mini.is-danger { color: var(--magenta); }
+  .mail-rule-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .mail-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .mail-field.is-wide { grid-column: 1 / -1; }
+  .mail-field-label { font-size: 10px; color: var(--label-color); }
+  .mail-rule-opts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; font-size: 11px; color: var(--text-dim); }
+  .mail-rule-opts select { width: auto; }
+  .mail-check { display: inline-flex; align-items: center; gap: 2px; }
+  .mail-rule-err { font-size: 11px; color: var(--magenta); min-height: 0; margin-top: 4px; }
+  .mail-rule-err:empty { display: none; }
+  @media (max-width: 560px) { .mail-rule-grid { grid-template-columns: 1fr; } }
+  /* メールの通知（js/mail-notify.js。2026-11-29）はマゼンタ */
+  .log-item.log-source-mail.is-unread .log-dot { background: var(--magenta); box-shadow: 0 0 5px var(--magenta); }
   .log-item > div:last-child { min-width: 0; flex: 1; }
   .log-text {
     font-size: 10.5px; color: var(--text-dim); line-height: 1.5;

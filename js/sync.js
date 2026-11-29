@@ -43,7 +43,7 @@
   // SIDE-OPSの版（yyyymmddnn の数値）。どれかのアプリでデータの形（レコードの
   // 項目・DBの版）を変えたら必ず上げる。自分より新しい版の端末が書いたファイルを
   // 見つけたら同期を止める（古い版が新しい項目を知らずに上書きして消すのを防ぐ）
-  const SYNC_APP_BUILD = 2026112602; // 2026-11-26：RECON のブランドの INTEL表示名（intelLabel）・コスト（settings の costs）
+  const SYNC_APP_BUILD = 2026112901; // 2026-11-29：本体の設定にメールの定型文変換のルール（settings の mailRules）
   const FORMAT_VERSION = 1;
   const SYNC_DB_NAME = 'sideops_sync';
   const SYNC_DB_VERSION = 3; // 2：同期の記録（journal）を追加、3：同期のログ（runlog。かかった時間）を追加
@@ -77,7 +77,7 @@
     { name: 'sideops_settings', label: '本体の設定（テーマ）', version: 1,
       // 壁紙（選択・アップロード画像）とパネルの透過率は端末ごと。新しい項目は
       // ここに書き足さない限り同期されない（＝端末ごと）
-      only: { settings: { main: ['themeKey', 'customThemeTokens', 'eyedropperThemeTokens'] } } },
+      only: { settings: { main: ['themeKey', 'customThemeTokens', 'eyedropperThemeTokens'], mailRules: ['rules'] } } }, // mailRules：メールの定型文変換のルール（2026-11-29）
     { name: 'sideops_memo', label: 'FIELDNOTES（メモ）', version: 1 },
     { name: 'sideops_prompt_gallery', label: 'PROMPTGALLERY', version: 2 },
     { name: 'sideops_prompt_gallery_red', label: 'PROMPTGALLERY RED', version: 2 },

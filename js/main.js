@@ -3177,20 +3177,47 @@
   let logPendingApp = [];   // 通知DBを開く前に起きた出来事（開いたら書き込む）
   let logLoaded = false;
 
+  // entry：{ id, title, maskTitle?, source?（'app'｜'mail'）, group?（まとめる鍵）, groupTitle?(n)・groupMaskTitle?(n) }
+  // group：同じ鍵の未読の通知が30分以内にあれば、新しい行を足さずに件数を増やす（「スキが5件つきました」。2026-11-29）
+  const LOG_GROUP_MS = 30 * 60 * 1000;
   async function addAppLog(entry) {
     const item = {
       id: 'app:' + entry.id,
       title: String(entry.title).slice(0, LOG_TEXT_MAX),
       maskTitle: entry.maskTitle ? String(entry.maskTitle).slice(0, LOG_TEXT_MAX) : '',
-      body: '', url: '', source: 'app', timeMs: Date.now(), isUnread: true,
+      body: '', url: '', source: entry.source === 'mail' ? 'mail' : 'app', timeMs: Date.now(), isUnread: true,
+      group: typeof entry.group === 'string' ? entry.group.slice(0, 80) : '', count: 1,
     };
     if (!logLoaded) { if (!logPendingApp.some((x) => x.id === item.id)) logPendingApp.push(item); return; }
     if (logItems.some((n) => n.id === item.id)) return; // 同じ出来事は1回だけ
+    if (item.group && typeof entry.groupTitle === 'function') {
+      const g = logItems.find((n) => n.group === item.group && n.isUnread && Date.now() - n.timeMs < LOG_GROUP_MS);
+      if (g) {
+        g.count = (Number(g.count) || 1) + 1;
+        g.title = String(entry.groupTitle(g.count)).slice(0, LOG_TEXT_MAX);
+        g.maskTitle = typeof entry.groupMaskTitle === 'function' ? String(entry.groupMaskTitle(g.count)).slice(0, LOG_TEXT_MAX) : g.maskTitle;
+        g.timeMs = Date.now();
+        try { await logPut(LOG_STORE, g); } catch (err) { console.error('通知の保存に失敗しました', err); }
+        renderLogPanel();
+        return;
+      }
+    }
     logItems.push(item);
     try { await logPut(LOG_STORE, item); } catch (err) { console.error('通知の保存に失敗しました', err); }
     await trimLogItems();
     renderLogPanel();
   }
+  // メールの通知（js/mail-notify.js）など、本体の別ファイルから使う窓口（2026-11-29）
+  window.SideOpsHost = {
+    log: (entry) => addAppLog(entry),
+    isMasked: () => intelMask,
+    // いまStageに開いている先天的アプリの src（win がそのiframeのときだけ。それ以外は null）
+    stageSrcOf: (win) => (stageFrame && win && win === stageFrame.contentWindow ? stageFeedSrc : null),
+    postToStage: (msg) => {
+      if (!stageFrame || !stageFrame.contentWindow) return false;
+      try { stageFrame.contentWindow.postMessage(msg, location.origin && location.origin !== 'null' ? location.origin : '*'); return true; } catch (err) { return false; }
+    },
+  };
   async function flushPendingAppLogs() {
     const list = logPendingApp;
     logPendingApp = [];

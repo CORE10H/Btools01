@@ -156,6 +156,39 @@
 
 </div>
 
+<!-- ===== 定型文変換の編集（メールの通知。js/mail-notify.js。2026-11-29）=====
+     .shell の外側に置く（SETTINGS MODAL と同じ理由） -->
+<div class="settings-overlay" id="mailRulesOverlay">
+  <div class="settings-modal mail-rules-modal" role="dialog" aria-modal="true" aria-labelledby="mailRulesTitle">
+    <div class="settings-modal-head">
+      <span class="settings-modal-title" id="mailRulesTitle">// 定型文変換</span>
+      <button class="settings-close-btn" id="mailRulesClose" type="button" aria-label="閉じる">✕</button>
+    </div>
+    <div class="settings-row-hint">メールの件名を「型」に当てて、決まった文に置き換えて通知します。{名前} のように { } で囲んだところは、何が入ってもよい部分です。通知の文に同じ { } を書いたときだけ、その中身を差し込みます（書かなければ捨てます）。上から順に当て、最初に当たったルールを使います。</div>
+    <div class="mail-test">
+      <div class="settings-row-label">試してみる</div>
+      <input class="mail-input" id="mailTestFrom" type="text" placeholder="差出人（例：noreply@note.com）" maxlength="200">
+      <input class="mail-input" id="mailTestSubject" type="text" placeholder="件名を貼り付け" maxlength="300">
+      <input class="mail-input" id="mailTestBody" type="text" placeholder="本文の冒頭（任意）" maxlength="600">
+      <div class="mail-test-result" id="mailTestResult"></div>
+    </div>
+    <div id="mailRuleList"></div>
+    <div class="mail-buttons">
+      <button class="btn" id="mailRuleAdd" type="button">＋ ルールを足す</button>
+      <label class="float-setting-check">どれにも当たらないメール
+        <select id="mailUnmatched"><option value="notify">差出人と件名で通知する</option><option value="hide">通知しない</option></select>
+      </label>
+    </div>
+    <div class="mail-buttons">
+      <button class="btn" id="mailRulesExport" type="button">書き出す</button>
+      <button class="btn" id="mailRulesImport" type="button">読み込む</button>
+      <button class="btn" id="mailRulesReset" type="button">最初のルールに戻す</button>
+      <input type="file" id="mailRulesFile" accept=".json,application/json" hidden>
+    </div>
+    <div class="mail-rules-msg" id="mailRulesMsg"></div>
+  </div>
+</div>
+
 <!-- ===== CUSTOM THEME MODAL（15色それぞれを個別に調整） =====
      .shell の外側に配置：SETTINGS MODAL・STAGE と同じ理由
      （.shell の perspective によるスタッキングコンテキスト分離を
@@ -242,6 +275,26 @@
       <div class="float-setting-checks">
         <label class="float-setting-check"><input type="checkbox" id="intelMaskToggle"> 金額を伏せる</label>
       </div>
+    </div>
+
+    <!-- メールの通知（Outlook.com）と定型文変換（2026-11-29。js/mail-notify.js） -->
+    <div class="settings-row settings-row-col">
+      <div class="settings-row-label">メールの通知（Outlook.com）</div>
+      <div class="settings-row-hint">受信箱の新着を数分おきに確かめて、通知パネルに出します（SIDE-OPSを開いている間だけ）。読むのは差出人・件名・本文の冒頭だけで、メールは保存しません。読む権限だけを求めます（消す・送るはできません）。Microsoftの決まりで、ログインは約1日で切れます。そのときは「ログインし直す」を押してください。</div>
+      <div class="mail-status" id="mailStatus"></div>
+      <div class="float-setting-checks">
+        <label class="float-setting-check"><input type="checkbox" id="mailEnabled"> 新着を確かめる</label>
+        <label class="float-setting-check">間隔
+          <select id="mailInterval"><option value="3">3分</option><option value="5">5分</option><option value="10">10分</option><option value="15">15分</option></select>
+        </label>
+      </div>
+      <div class="mail-buttons">
+        <button class="btn" id="mailLoginBtn" type="button">Outlookにログイン</button>
+        <button class="btn" id="mailCheckBtn" type="button">今すぐ確かめる</button>
+        <button class="btn" id="mailRulesBtn" type="button">定型文変換を編集</button>
+        <button class="btn" id="mailLogoutBtn" type="button">ログアウト</button>
+      </div>
+      <div class="mail-msg" id="mailMsg"></div>
     </div>
 
     <div class="settings-row">
@@ -589,5 +642,6 @@
 <script src="js/sync-onedrive.js"></script>
 <script src="js/sync-gdrive.js"></script>
 <script src="js/sync.js"></script>
+<script src="js/mail-notify.js"></script>
 </body>
 </html>
