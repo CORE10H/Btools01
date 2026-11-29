@@ -74,6 +74,8 @@
 
 2026-11-20からPASTEUP（`apps/pasteup.html`・`apps/img/pasteup.jpg`）を足した（`apps/claude_アプリ_PASTEUP_仕様書.md`）。
 
+2026-11-29からREELWORKS（`apps/reelworks.html`・`apps/img/reelworks.jpg`）を足した（`apps/claude_アプリ_REELWORKS_仕様書.md`）。動画エディタ。保存しないアプリなので同期とは関係しない。
+
 ## ローカルhtmlインポート機能
 
 「種類」で「ローカルhtmlをインポート」を選択した場合のフロー：

@@ -1142,6 +1142,8 @@
     { name: 'TAGFORGE', src: 'apps/tagforge.html', coverImg: 'apps/img/tagforge.jpg' },
     // PASTEUP：用意した画像に、画像（透過PNGも）と文字（吹き出し・台紙）を重ねて書き出す（2026-11-20）
     { name: 'PASTEUP', src: 'apps/pasteup.html', coverImg: 'apps/img/pasteup.jpg' },
+    // REELWORKS：動画・画像・テキスト・BGMを並べて1本の動画に書き出す動画エディタ（2026-11-29）
+    { name: 'REELWORKS', src: 'apps/reelworks.html', coverImg: 'apps/img/reelworks.jpg' },
     { name: '未定（blank）', src: 'apps/blank.html' },
   ];
 
