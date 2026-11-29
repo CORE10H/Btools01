@@ -414,6 +414,18 @@
   .brand-row input[type="color"] { width: 34px; height: 30px; padding: 2px; background: var(--bg); border: 1px solid var(--line); cursor: pointer; }
   .brand-row .field-input { width: 100%; }
   .brand-names { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .fans-sec { margin-bottom: 22px; }
+  .fans-h { font-family: var(--font-display); font-size: 13px; font-weight: 600; color: var(--text); margin: 6px 0 4px; letter-spacing: .03em; }
+  .fans-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .fans-sub { font-size: 11px; color: var(--label-color); margin-bottom: 4px; }
+  .fans-rank { margin: 0; padding-left: 22px; font-size: 12px; color: var(--text-dim); }
+  .fans-rank li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; border-bottom: 1px solid var(--line-soft); }
+  .fans-rank .fans-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  .fans-tag { font-size: 10px; color: var(--cyan); border: 1px solid var(--cyan-dim); padding: 0 4px; }
+  .fans-list { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--text-dim); }
+  .fans-list .is-join { color: var(--cyan); }
+  .fans-list .is-left { color: var(--magenta); }
+  @media (max-width: 640px) { .fans-grid { grid-template-columns: 1fr; } }
   .brand-names .brand-intel { font-size: 11px; padding-top: 4px; padding-bottom: 4px; }
   .cost-fee, .cost-month { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; color: var(--text-dim); }
   .cost-fee .field-input { width: 72px; text-align: right; }
@@ -524,6 +536,7 @@
         <button class="tab" role="tab" type="button" data-tab="monthly" aria-selected="false"><span class="t-long">月別売上</span><span class="t-short">月別</span></button>
         <button class="tab" role="tab" type="button" data-tab="works" aria-selected="false"><span class="t-long">作品別売上</span><span class="t-short">作品</span></button>
         <button class="tab" role="tab" type="button" data-tab="customers" aria-selected="false"><span class="t-long">顧客管理</span><span class="t-short">顧客</span></button>
+        <button class="tab" role="tab" type="button" data-tab="fans" aria-selected="false"><span class="t-long">ファン</span><span class="t-short">ファン</span></button>
       </nav>
     </div>
     <div class="bar-right">
@@ -715,6 +728,11 @@
     </section>
 
     <!-- ================= 顧客管理 ================= -->
+    <!-- ================= ファン（スキの記録・メンバーシップ。2026-11-29） ================= -->
+    <section class="view" id="view-fans" role="tabpanel">
+      <div class="view-inner works-inner" id="fansInner"></div>
+    </section>
+
     <section class="view" id="view-customers" role="tabpanel">
       <div class="filters">
         <select id="cBrand" aria-label="ブランドで絞り込み"></select>
@@ -770,6 +788,27 @@
         <button class="btn primary" type="button" id="newBrandAdd">追加</button>
       </div>
       <div class="form-error" id="brandError"></div>
+    </div>
+  </div>
+</div>
+
+<!-- メンバー一覧の取込（noteのメンバーシップ。2026-11-29） -->
+<div class="modal-overlay" id="memberOverlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="memberTitle">
+    <div class="modal-head">
+      <span class="modal-title" id="memberTitle">メンバー一覧の取込</span>
+      <button class="modal-close" type="button" data-close="memberOverlay" aria-label="閉じる">✕</button>
+    </div>
+    <div class="field-hint modal-lead">noteのメンバーシップの「メンバー一覧」です。取り込むたびに前回の一覧と比べて、参加・退会・プラン変更を数えます。</div>
+    <dl class="stat-list">
+      <dt>ファイル</dt><dd id="mpFile"></dd>
+      <dt><label for="mpDate">いつの一覧か</label></dt><dd><input class="field-input" type="date" id="mpDate"></dd>
+    </dl>
+    <dl class="stat-list cost-summary" id="mpSummary"></dl>
+    <div class="field-hint" id="mpNote"></div>
+    <div class="modal-actions">
+      <button class="btn" type="button" id="mpCancel">やめる</button>
+      <button class="btn primary" type="button" id="mpCommit">取り込む</button>
     </div>
   </div>
 </div>

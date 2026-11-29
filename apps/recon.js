@@ -15,7 +15,7 @@
 
   /* ===================== 定数 ===================== */
   const DB_NAME = 'sideops_recon';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2; // 2：スキの記録（likes）を追加（2026-11-29）
   const S_TX = 'transactions';
   const S_IMPORTS = 'imports';
   const S_READERS = 'readers';   // 顧客（段階3b）
@@ -23,6 +23,7 @@
   const S_ALIASES = 'aliases';   // 表記・取引→作品・顧客の対応表
   const S_PROFILES = 'profiles';
   const S_SETTINGS = 'settings';
+  const S_LIKES = 'likes';       // スキの記録（メールの通知から。2026-11-29）
 
   const MAX_FILE_BYTES = 10 * 1024 * 1024;
   const ALLOWED_EXT = /\.(csv|tsv|txt)$/i;
@@ -100,6 +101,9 @@
   let workAliases = new Map();  // 作品名の表記 → 作品：aliases の id → { id, type: 'work', brand, key, workId, createdAt }
   let suggestIgnore = [];       // 「別の作品」とした候補の組（グループIDを並べた文字列）
   let backupInfo = { lastExportAt: 0 };
+  let likes = [];        // スキの記録：[{ id, at, date, ym, name, nameKey, title, titleKey, createdAt }]
+  let membership = { snapshots: [] }; // メンバーシップの一覧の取込：snapshots [{ date, importedAt, fileName, members: [{ no, noteId, name, plan, public }] }]（古い順）
+  let memberPreview = null;           // メンバー一覧の取込の確認中
   let costs = { feeRate: null, items: [] }; // コスト・手数料（INTELの純利益用）。items：[{ id, ym, name, amount, createdAt }]
   let workSel = new Set();      // 作品別売上で「まとめる」ために選んだ行（グループID）
   let txWorkFilter = null;      // 取引履歴の作品での絞り込み { gid, name }
@@ -281,6 +285,7 @@
           if (!d.objectStoreNames.contains(name)) d.createObjectStore(name, { keyPath: 'id' });
         });
         if (!d.objectStoreNames.contains(S_SETTINGS)) d.createObjectStore(S_SETTINGS, { keyPath: 'key' });
+        if (!d.objectStoreNames.contains(S_LIKES)) d.createObjectStore(S_LIKES, { keyPath: 'id' });
       };
       req.onsuccess = () => {
         const d = req.result;
@@ -331,9 +336,10 @@
   }
 
   async function loadAll() {
-    const [txs, imps, settingsRows, profs, wks, als, rds] = await Promise.all([
-      getAll(S_TX), getAll(S_IMPORTS), getAll(S_SETTINGS), getAll(S_PROFILES), getAll(S_WORKS), getAll(S_ALIASES), getAll(S_READERS),
+    const [txs, imps, settingsRows, profs, wks, als, rds, lks] = await Promise.all([
+      getAll(S_TX), getAll(S_IMPORTS), getAll(S_SETTINGS), getAll(S_PROFILES), getAll(S_WORKS), getAll(S_ALIASES), getAll(S_READERS), getAll(S_LIKES),
     ]);
+    likes = lks.filter((x) => x && typeof x.id === 'string' && typeof x.name === 'string').sort((a, b) => (a.at < b.at ? 1 : -1));
     worksById = new Map(wks.filter((w) => w && typeof w.id === 'string' && typeof w.name === 'string').map((w) => [w.id, w]));
     workAliases = new Map(als.filter((a) => a && a.type === 'work' && typeof a.id === 'string').map((a) => [a.id, a]));
     readersById = new Map(rds.filter((r) => r && typeof r.id === 'string' && typeof r.name === 'string').map((r) => [r.id, r]));
@@ -352,7 +358,259 @@
     const bi = sMap.get('backup');
     backupInfo = { lastExportAt: Number(bi && bi.lastExportAt) || 0 };
     costs = sanitizeCosts(sMap.get('costs'));
+    membership = sanitizeMembership(sMap.get('membership'));
     profiles = new Map(profs.map((p) => [p.id, p]));
+  }
+
+  /* ===================== ファン：スキの記録・メンバーシップ（2026-11-29） ===================== */
+  // スキの記録は、SIDE-OPS本体のメールの通知（js/mail-notify.js）が本文の冒頭から取り出して受け渡し箱に貯めたもの。
+  // RECON を開くと本体に「渡して」と頼み、受け取って保存したら「受け取った」と返す（本体は箱から消す）
+  const LIKE_NAME_MAX = 40;
+  const LIKE_TITLE_MAX = 200;
+  const MEMBER_MAX = 5000;
+  const SNAPSHOT_MAX = 200;
+  function validLike(x) {
+    if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !/^mail:.{1,210}$/.test(x.id)) return null;
+    const t = Date.parse(x.at);
+    const name = typeof x.name === 'string' ? x.name.trim().slice(0, LIKE_NAME_MAX) : '';
+    const title = typeof x.title === 'string' ? x.title.trim().slice(0, LIKE_TITLE_MAX) : '';
+    if (!Number.isFinite(t) || !name || !title) return null;
+    const date = localYmd(new Date(t));
+    return { id: x.id, at: new Date(t).toISOString(), date, ym: date.slice(0, 7), name, nameKey: normKey(name), title, titleKey: normKey(title), createdAt: Date.now() };
+  }
+  async function receiveLikes(items) {
+    if (!db || !Array.isArray(items)) return;
+    const have = new Set(likes.map((x) => x.id));
+    const ack = [];
+    const fresh = [];
+    items.slice(0, 1000).forEach((raw) => {
+      if (raw && typeof raw.id === 'string' && have.has(raw.id)) { ack.push(raw.id); return; } // もう持っている：受け取った扱い
+      const v = validLike(raw);
+      if (!v) { if (raw && typeof raw.id === 'string') ack.push(raw.id); return; } // 形の合わないものは捨てる（箱に残し続けない）
+      fresh.push(v);
+    });
+    if (fresh.length) {
+      try {
+        const tx = requireDb().transaction(S_LIKES, 'readwrite');
+        const done = txDone(tx);
+        fresh.forEach((v) => tx.objectStore(S_LIKES).put(v));
+        await done;
+        fresh.forEach((v) => ack.push(v.id));
+        likes = likes.concat(fresh).sort((a, b) => (a.at < b.at ? 1 : -1));
+        renderFans();
+      } catch (e) {
+        console.error('スキの記録を保存できませんでした', e);
+        return; // 返事をしない＝本体の箱に残る（次に開いたときにもう一度）
+      }
+    }
+    if (ack.length && window.parent !== window) {
+      const targetOrigin = location.origin && location.origin !== 'null' ? location.origin : '*';
+      window.parent.postMessage({ type: 'sideops:inbox-ack', version: 1, kind: 'likes', ids: ack }, targetOrigin);
+    }
+  }
+  window.addEventListener('message', (e) => {
+    if (window.parent === window || e.source !== window.parent) return;
+    const m = e.data;
+    if (m && m.type === 'sideops:inbox' && m.version === 1 && m.kind === 'likes') receiveLikes(m.items);
+  });
+  function requestLikes() {
+    if (window.parent === window) return;
+    const targetOrigin = location.origin && location.origin !== 'null' ? location.origin : '*';
+    window.parent.postMessage({ type: 'sideops:inbox-request', version: 1, kind: 'likes' }, targetOrigin);
+  }
+
+  // ---- メンバーシップの一覧（noteの「メンバー一覧」CSV） ----
+  // 取り込むのは 会員No・noteID・名前・プラン・公開メンバー だけ（email・SNSの列は読まない＝持たない）
+  const MEMBER_COLS = { no: '会員No', noteId: 'noteID', name: '名前', plan: 'プラン', public: '公開メンバー' };
+  function sanitizeMembership(v) {
+    const snaps = v && Array.isArray(v.snapshots) ? v.snapshots : [];
+    return {
+      snapshots: snaps.filter((s) => s && /^\d{4}-\d{2}-\d{2}$/.test(s.date) && Array.isArray(s.members)).slice(-SNAPSHOT_MAX).map((s) => ({
+        date: s.date, importedAt: Number(s.importedAt) || 0, fileName: typeof s.fileName === 'string' ? s.fileName.slice(0, 200) : '',
+        members: s.members.filter((m) => m && typeof m.noteId === 'string' && m.noteId).slice(0, MEMBER_MAX).map((m) => ({
+          no: Number.isInteger(m.no) ? m.no : null, noteId: m.noteId.slice(0, NOTE_ID_MAX), name: typeof m.name === 'string' ? m.name.slice(0, 100) : '',
+          plan: typeof m.plan === 'string' ? m.plan.slice(0, 60) : '', public: m.public === true,
+        })),
+      })).sort((a, b) => (a.date < b.date ? -1 : 1)),
+    };
+  }
+  // 見出しが会員No・noteIDならメンバー一覧として読む。違えば null（販売履歴として読む）
+  function parseMemberCsv(buf, fileName) {
+    const decoded = decodeBuffer(buf, null);
+    const parsed = Papa.parse(decoded.text, { skipEmptyLines: 'greedy', delimitersToGuess: [',', '\t', ';'] });
+    const rows = parsed.data || [];
+    if (!rows.length) return null;
+    const head = rows[0].map((h) => normHeader(h));
+    const idx = {};
+    Object.keys(MEMBER_COLS).forEach((k) => { idx[k] = head.indexOf(normHeader(MEMBER_COLS[k])); });
+    if (idx.no < 0 || idx.noteId < 0) return null;
+    const members = [];
+    const issues = [];
+    const seen = new Set();
+    rows.slice(1).forEach((r, i) => {
+      const noteId = String(r[idx.noteId] || '').trim().replace(/^@/, '');
+      if (!noteId) { issues.push(`${i + 2}行目：noteIDが空です`); return; }
+      if (!/^[A-Za-z0-9_\-.]{1,64}$/.test(noteId)) { issues.push(`${i + 2}行目：noteIDの形が違います`); return; }
+      if (seen.has(noteId)) { issues.push(`${i + 2}行目：同じnoteIDが2回あります（${noteId}）`); return; }
+      seen.add(noteId);
+      const no = parseInt(nfkc(r[idx.no] || '').trim(), 10);
+      members.push({
+        no: Number.isInteger(no) ? no : null, noteId,
+        name: idx.name >= 0 ? cleanName(r[idx.name]).slice(0, 100) : '',
+        plan: idx.plan >= 0 ? cleanName(r[idx.plan]).slice(0, 60) : '',
+        public: idx.public >= 0 ? /^(true|1|はい|公開)$/i.test(String(r[idx.public] || '').trim()) : false,
+      });
+    });
+    const m = String(fileName || '').match(/(20\d{2})(\d{2})(\d{2})/);
+    const guess = m && !isNaN(Date.parse(`${m[1]}-${m[2]}-${m[3]}`)) ? `${m[1]}-${m[2]}-${m[3]}` : localYmd(new Date());
+    return { fileName: String(fileName || '').slice(0, 200), members: members.slice(0, MEMBER_MAX), issues, date: guess };
+  }
+  function memberDiff(prev, cur) {
+    const p = new Map((prev ? prev.members : []).map((m) => [m.noteId, m]));
+    const c = new Map(cur.members.map((m) => [m.noteId, m]));
+    return {
+      joined: cur.members.filter((m) => !p.has(m.noteId)),
+      left: (prev ? prev.members : []).filter((m) => !c.has(m.noteId)),
+      changed: cur.members.filter((m) => p.has(m.noteId) && p.get(m.noteId).plan !== m.plan),
+    };
+  }
+  function prevSnapshotBefore(date) {
+    const list = membership.snapshots.filter((s) => s.date < date);
+    return list.length ? list[list.length - 1] : null;
+  }
+  function planCounts(members) {
+    const m = new Map();
+    members.forEach((x) => m.set(x.plan || '（プランなし）', (m.get(x.plan || '（プランなし）') || 0) + 1));
+    return Array.from(m).sort((a, b) => b[1] - a[1]);
+  }
+  function shownMember(m) { return ui.mask ? '会員 ' + shortHash(m.noteId) : `${m.name || '（名前なし）'}（@${m.noteId}）`; }
+  function renderMemberPreview() {
+    const pv = memberPreview;
+    if (!pv) return;
+    $('mpFile').textContent = pv.fileName;
+    const dateInp = $('mpDate');
+    if (document.activeElement !== dateInp) dateInp.value = pv.date;
+    const prev = prevSnapshotBefore(pv.date);
+    const diff = memberDiff(prev, pv);
+    const same = membership.snapshots.find((s) => s.date === pv.date);
+    const box = $('mpSummary');
+    box.textContent = '';
+    const add = (k, v) => box.append(el('dt', '', k), el('dd', 'num', v));
+    add('メンバー', `${pv.members.length}人`);
+    planCounts(pv.members).forEach(([plan, n]) => add('　' + plan, `${n}人`));
+    add('比べる相手', prev ? `${prev.date}（${prev.members.length}人）` : 'なし（初めての取込）');
+    if (prev) { add('新しく参加', `${diff.joined.length}人`); add('いなくなった', `${diff.left.length}人`); add('プランを変えた', `${diff.changed.length}人`); }
+    $('mpNote').textContent = (same ? `※ ${pv.date} の一覧はもう取り込んであります。取り込むと置き換えます。` : '')
+      + (pv.issues.length ? ` 読めなかった行：${pv.issues.slice(0, 5).join('／')}${pv.issues.length > 5 ? ' ほか' : ''}` : '')
+      + ' 取り込むのは会員No・noteID・名前・プラン・公開かどうかだけです（メールアドレスやSNSの列は保存しません）。';
+    $('mpCommit').disabled = !pv.members.length || !/^\d{4}-\d{2}-\d{2}$/.test(pv.date);
+  }
+  async function commitMembers() {
+    const pv = memberPreview;
+    if (!pv || !pv.members.length) return;
+    const snap = { date: pv.date, importedAt: Date.now(), fileName: pv.fileName, members: pv.members };
+    const next = { snapshots: membership.snapshots.filter((s) => s.date !== pv.date).concat([snap]).sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-SNAPSHOT_MAX) };
+    try { await putOne(S_SETTINGS, { key: 'membership', value: next }); } catch (e) { console.error(e); showToast('取り込めませんでした。何も保存されていません。', true); return; }
+    membership = next;
+    memberPreview = null;
+    closeModal('memberOverlay');
+    renderAll();
+    showToast(`メンバー一覧（${snap.date}・${snap.members.length}人）を取り込みました`);
+    switchTab('fans');
+  }
+
+  // ---- ファンの画面 ----
+  function renderFans() {
+    const box = $('fansInner');
+    if (!box) return;
+    box.textContent = '';
+    const item = (label, value, cls) => { const s = el('span', cls || '', label); s.append(el('b', 'num', value)); return s; };
+    const buyers = new Set();
+    txAll.forEach((t) => { if (t.kind === 'sale' && t.buyerStatus !== 'unidentifiable') buyers.add(t.buyerKey); });
+    const readerIds = new Set(Array.from(readersById.values()).map((r) => r.noteId).filter(Boolean));
+
+    // メンバーシップ
+    const sec1 = el('section', 'fans-sec');
+    sec1.append(el('h3', 'fans-h', 'メンバーシップ'));
+    const snaps = membership.snapshots;
+    if (!snaps.length) {
+      sec1.append(el('p', 'field-hint', 'noteの「メンバー一覧」CSVを「データ取込」タブで読み込むと、取り込むたびの差から入退会の推移を出します（販売履歴のCSVと同じ場所に入れれば、見出しで見分けます）。'));
+    } else {
+      const last = snaps[snaps.length - 1];
+      const prev = snaps.length > 1 ? snaps[snaps.length - 2] : null;
+      const diff = memberDiff(prev, last);
+      const sum = el('div', 'tx-summary works-summary');
+      sum.append(item(`${last.date} 時点`, `${last.members.length}人`, 'is-net'));
+      planCounts(last.members).forEach(([plan, n]) => sum.append(item(plan, `${n}人`)));
+      if (prev) sum.append(item('前回から', `+${diff.joined.length} / −${diff.left.length}`));
+      sec1.append(sum);
+      const wrap = el('div', 'table-wrap');
+      const table = el('table', 'mtable');
+      const hr = el('tr');
+      ['取り込んだ日', '人数', '参加', '退会', 'プラン変更'].forEach((h) => hr.append(el('th', '', h)));
+      const thead = el('thead'); thead.append(hr);
+      const tbody = el('tbody');
+      snaps.slice().reverse().forEach((s, i, arr) => {
+        const p = arr[i + 1] || null;
+        const d = memberDiff(p, s);
+        const tr = el('tr');
+        tr.append(el('td', '', s.date), el('td', 'num is-total', `${s.members.length}人`), el('td', 'num', p ? `+${d.joined.length}` : '—'), el('td', 'num' + (d.left.length ? ' is-neg' : ''), p ? `−${d.left.length}` : '—'), el('td', 'num', p ? String(d.changed.length) : '—'));
+        tbody.append(tr);
+      });
+      table.append(thead, tbody);
+      wrap.append(table);
+      sec1.append(wrap);
+      if (prev && (diff.joined.length || diff.left.length)) {
+        const ul = el('ul', 'fans-list');
+        diff.joined.forEach((m) => ul.append(el('li', 'is-join', `参加：${shownMember(m)}・${m.plan}${readerIds.has(m.noteId) ? '・購入あり' : ''}`)));
+        diff.left.forEach((m) => ul.append(el('li', 'is-left', `退会：${shownMember(m)}・${m.plan}`)));
+        sec1.append(el('div', 'field-hint', `前回（${prev.date}）からの入れ替わり`), ul);
+      }
+      sec1.append(el('p', 'field-hint', '退会は「前回の一覧にいて、今回の一覧にいない人」です。取り込む間隔があくと、その間に入って抜けた人は分かりません。'));
+    }
+    box.append(sec1);
+
+    // スキ
+    const sec2 = el('section', 'fans-sec');
+    sec2.append(el('h3', 'fans-h', 'スキ'));
+    if (!likes.length) {
+      sec2.append(el('p', 'field-hint', 'SIDE-OPS本体の「メールの通知」でnoteのスキのメールを受け取ると、だれがどの記事にスキしたかがここに貯まります（設定 → メールの通知 → 定型文変換で「スキとしてRECONに記録」が付いたルール）。'));
+      box.append(sec2);
+      return;
+    }
+    const cur = localYmd(new Date()).slice(0, 7);
+    const prevYm = shiftYm(cur, -1);
+    const sum = el('div', 'tx-summary works-summary');
+    sum.append(item('今月', `${likes.filter((x) => x.ym === cur).length}件`, 'is-net'), item('先月', `${likes.filter((x) => x.ym === prevYm).length}件`), item('記録の全件', `${likes.length}件`), item('人数', `${new Set(likes.map((x) => x.nameKey)).size}人`));
+    sec2.append(sum);
+    const rank = (keyOf, labelOf) => {
+      const m = new Map();
+      likes.forEach((x) => { const k = keyOf(x); const g = m.get(k) || { label: labelOf(x), n: 0, last: x.date }; g.n++; if (x.date > g.last) g.last = x.date; m.set(k, g); });
+      return Array.from(m.entries()).sort((a, b) => b[1].n - a[1].n || (a[1].last < b[1].last ? 1 : -1)).slice(0, 20);
+    };
+    const grid = el('div', 'fans-grid');
+    const people = el('div', 'fans-col');
+    people.append(el('div', 'fans-sub', 'よくスキをくれる人（上位20）'));
+    const pl = el('ol', 'fans-rank');
+    rank((x) => x.nameKey, (x) => x.name).forEach(([k, g]) => {
+      const li = el('li');
+      li.append(el('span', 'fans-name', shownBuyer(g.label, 'unmatched')), el('span', 'num', `${g.n}回`));
+      if (buyers.has(k)) li.append(el('span', 'fans-tag', '購入あり'));
+      pl.append(li);
+    });
+    people.append(pl);
+    const arts = el('div', 'fans-col');
+    arts.append(el('div', 'fans-sub', 'スキの多い記事（上位20）'));
+    const al = el('ol', 'fans-rank');
+    rank((x) => x.titleKey, (x) => x.title).forEach(([, g]) => {
+      const li = el('li');
+      li.append(el('span', 'fans-name', g.label), el('span', 'num', `${g.n}件`));
+      al.append(li);
+    });
+    arts.append(al);
+    grid.append(people, arts);
+    sec2.append(grid, el('p', 'field-hint', '「購入あり」は、販売履歴に同じ名前の購入者がいる人です（同じ表示名の別人は見分けられません）。'));
+    box.append(sec2);
   }
 
   /* ===================== コスト・手数料（INTELの純利益用） ===================== */
@@ -846,6 +1104,16 @@
     if (file.size > MAX_FILE_BYTES) { showToast('ファイルが大きすぎます（上限10MB）', true); return; }
     let buf;
     try { buf = await file.arrayBuffer(); } catch (e) { showToast('ファイルを読み込めませんでした', true); return; }
+    // メンバーシップの「メンバー一覧」CSVなら、そちらの取込へ（見出しの 会員No・noteID で見分ける。2026-11-29）
+    let mp = null;
+    try { mp = parseMemberCsv(buf, file.name); } catch (e) { mp = null; }
+    if (mp) {
+      if (!mp.members.length) { showToast('メンバー一覧に読める行がありません', true); return; }
+      memberPreview = mp;
+      renderMemberPreview();
+      openModal('memberOverlay');
+      return;
+    }
     let hash = null;
     try { hash = await sha256Hex(buf); } catch (e) { hash = null; }
     const pv = buildPreview({ name: file.name, size: file.size }, buf, hash, null, null);
@@ -2233,6 +2501,8 @@
   // 取込のデータは元のCSVから作り直せるが、作品のまとめなどの手作業はCSVから作り直せない。
   // そのため、手作業のデータがあるときだけ「最後の書き出しから7日」で☰に印を付ける
   const BACKUP_STORES = [S_TX, S_IMPORTS, S_READERS, S_WORKS, S_ALIASES, S_PROFILES, S_SETTINGS];
+  // 2026-11-29〜：スキの記録も書き出す。これより前のバックアップには無いので、復元のときは「あれば置き換え、無ければ今のまま」
+  const BACKUP_OPTIONAL = [S_LIKES];
   function manualDataSince() {
     let t = 0;
     const see = (x) => { const c = Number(x.createdAt) || 0; if (c && (!t || c < t)) t = c; };
@@ -2262,8 +2532,9 @@
     let obj;
     try {
       const stores = {};
-      const tx = requireDb().transaction(BACKUP_STORES, 'readonly');
-      await Promise.all(BACKUP_STORES.map(async (s) => { stores[s] = await reqP(tx.objectStore(s).getAll()); }));
+      const all = BACKUP_STORES.concat(BACKUP_OPTIONAL);
+      const tx = requireDb().transaction(all, 'readonly');
+      await Promise.all(all.map(async (s) => { stores[s] = await reqP(tx.objectStore(s).getAll()); }));
       obj = { format: BACKUP_FORMAT, version: BACKUP_VERSION, dbVersion: DB_VERSION, exportedAt: new Date().toISOString(), stores };
     } catch (e) {
       console.error('バックアップの作成に失敗しました', e);
@@ -2294,6 +2565,11 @@
       if (!Array.isArray(arr)) return { ok: false, msg: `バックアップの中身が壊れています（${s}がありません）` };
       if (arr.some((r) => !r || typeof r !== 'object' || typeof r[keyField] !== 'string' || !r[keyField])) return { ok: false, msg: `バックアップの中身が壊れています（${s}）` };
     }
+    for (const s of BACKUP_OPTIONAL) {
+      const arr = obj.stores[s];
+      if (arr === undefined) continue;
+      if (!Array.isArray(arr) || arr.some((r) => !r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id)) return { ok: false, msg: `バックアップの中身が壊れています（${s}）` };
+    }
     if (obj.stores[S_TX].some((t) => typeof t.amount !== 'number' || typeof t.ym !== 'string' || typeof t.brand !== 'string')) {
       return { ok: false, msg: 'バックアップの中身が壊れています（取引）' };
     }
@@ -2318,10 +2594,11 @@
     if (!ok) return;
     closePreview();
     try {
-      const tx = requireDb().transaction(BACKUP_STORES, 'readwrite');
+      const targets = BACKUP_STORES.concat(BACKUP_OPTIONAL.filter((s) => Array.isArray(obj.stores[s])));
+      const tx = requireDb().transaction(targets, 'readwrite');
       const done = txDone(tx);
       try {
-        BACKUP_STORES.forEach((s) => {
+        targets.forEach((s) => {
           const st = tx.objectStore(s);
           st.clear();
           obj.stores[s].forEach((r) => st.put(r));
@@ -2354,6 +2631,7 @@
     renderWorks();
     renderCustFilters();
     renderCustomers();
+    renderFans();
     renderBackupAlert();
     if (preview) renderPreview();
     scheduleIntelFeed();
@@ -2500,6 +2778,7 @@
     if (name === 'tx') renderTx();
     if (name === 'works') renderWorks();
     if (name === 'customers') renderCustomers();
+    if (name === 'fans') renderFans();
   }
 
   /* ===================== イベント ===================== */
@@ -2529,6 +2808,9 @@
     if (btn.dataset.action === 'backupImport') $('backupFile').click();
     if (btn.dataset.action === 'mask') toggleMask();
   });
+  $('mpDate').addEventListener('input', () => { if (memberPreview) { memberPreview.date = $('mpDate').value; renderMemberPreview(); } });
+  $('mpCommit').addEventListener('click', commitMembers);
+  $('mpCancel').addEventListener('click', () => { memberPreview = null; closeModal('memberOverlay'); });
   $('costMonth').addEventListener('change', renderCostModal);
   $('costFeeRate').addEventListener('change', changeFeeRate);
   $('costAdd').addEventListener('click', addCost);
@@ -2544,7 +2826,7 @@
   });
 
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.close)));
-  const MODAL_IDS = ['brandsOverlay', 'costOverlay', 'storageOverlay', 'workMergeOverlay', 'workEditOverlay', 'custOverlay'];
+  const MODAL_IDS = ['brandsOverlay', 'memberOverlay', 'costOverlay', 'storageOverlay', 'workMergeOverlay', 'workEditOverlay', 'custOverlay'];
   MODAL_IDS.forEach((id) => {
     $(id).addEventListener('click', (e) => { if (e.target === $(id)) closeModal(id); });
   });
@@ -2682,6 +2964,7 @@
     }
     renderAll();
     requestPersist(false);
+    requestLikes();
   }
 
   init();
