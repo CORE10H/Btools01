@@ -37,6 +37,10 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000}
 .zr{display:flex;align-items:center;gap:4px}
 .zr input{width:90px}
 .zb{min-height:0!important;width:30px;height:28px;padding:0!important;justify-content:center}
+.trans .ud{width:36px}
+.trans button:disabled{opacity:.35}
+/* スマホの幅では元に戻す・やり直すの場所を空けるため、ズームのスライダーを隠す（－＋とピンチは使える） */
+@media (max-width:440px){.zr input{display:none}}
 /* timeline */
 .tl{height:clamp(150px,28vh,230px);background:#0b0d11;border-top:1px solid var(--rw-line);display:grid;grid-template-columns:44px minmax(0,1fr)}
 .heads{display:grid;grid-template-rows:22px 1fr 1fr 1fr;border-right:1px solid var(--rw-line);background:var(--rw-panel)}
@@ -91,6 +95,8 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000}
   <button id="toStart" class="ic" title="先頭へ"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path d="M6 5v14"/><path d="M19 5l-9 7 9 7z" fill="currentColor"/></svg></button>
   <button id="play" class="ic" disabled>▶</button>
   <span class="time"><em id="tNow">0:00.0</em><span id="tAll">0:00.0</span></span>
+  <button id="undo" class="ic ud" title="元に戻す（Ctrl+Z）" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
+  <button id="redo" class="ic ud" title="やり直す（Ctrl+Y）" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
   <div class="zoom">
     <span class="zl">ズーム</span>
     <div class="zr"><button id="zOut" class="zb">－</button><input type="range" id="zoom" min="5" max="400" value="50"><button id="zIn" class="zb">＋</button></div>
@@ -141,6 +147,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const toast=t=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',2200)};
 
 let clips=[],titles=[],bgm=null,sel=null,tool=null,ph=0,pps=50,running=false,rec=null;
+let hist=[],hp=-1;const liveUrls=new Set(); // 元に戻す・やり直す（下の「元に戻す・やり直す」）
 let actx=null,dest=null,vGain=null,bGain=null;
 let multiMode=false;
 const selIdx=()=>!sel||sel.type!=='clip'?[]:(sel.multi&&sel.multi.length?sel.multi:[sel.i]);
@@ -178,7 +185,7 @@ $('ribbon').addEventListener('click',e=>{
   const b=e.target.closest('button[data-t]');if(!b||running)return;
   const t=b.dataset.t;
   const instant={addV:()=>$('fVideo').click(),addT:addTitle,addM:()=>$('fAudio').click(),split:splitClip,left:()=>moveClip(-1),right:()=>moveClip(1),del:delSel,dup:dupSel,desel:()=>{multiMode=false;select(null)},multi:()=>{multiMode=!multiMode;if(sel&&sel.type==='clip'){sel.multi=multiMode?selIdx():null}toast(multiMode?'複数選択オン：クリップをタップして追加・解除':'複数選択オフ')}};
-  if(instant[t]){tool=null;instant[t]();refresh();return}
+  if(instant[t]){tool=null;instant[t]();refresh();commit();return}
   tool=tool===t?null:t;refresh();
 });
 
@@ -228,7 +235,7 @@ $('panel').addEventListener('click',e=>{
   if(a.startsWith('cp:')){const P={all:[0,0,100,100],L:[0,0,50,100],R:[50,0,50,100],T:[0,0,100,50],B:[0,50,100,50],C:[25,25,50,50]}[a.slice(3)];[c.cpx,c.cpy,c.cpw,c.cph]=P}
   }
   if(a==='adjAll'){clips.forEach(x=>Object.assign(x,{sharp:c.sharp,br:c.br,ct:c.ct,sa:c.sa,vig:c.vig,fx:c.fx,fxAmt:c.fxAmt,dk:c.dk,dkAmt:c.dkAmt,dkLv:c.dkLv,dkWb:c.dkWb,dkDn:c.dkDn}));toast('全クリップに適用しました')}
-  renderPanel();seekPreview(ph);
+  renderPanel();seekPreview(ph);commit();
 });
 $('panel').addEventListener('input',e=>{
   const k=e.target.dataset.k;if(!k||!sel)return;
@@ -294,7 +301,7 @@ function bgmSpan(T){const len=bgm.out-bgm.off;return bgm.loop?Math.max(T-bgm.at,
 function movePh(){$('ph').style.left=ph*pps+'px';$('tNow').textContent=fmt(ph)}
 function select(s){sel=s;tool=null;refresh()}
 function refresh(){renderTimeline();renderRibbon();renderPanel();
-  const ok=clips.length>0;$('play').disabled=!ok&&!running;$('export').disabled=!ok||running}
+  const ok=clips.length>0;$('play').disabled=!ok&&!running;$('export').disabled=!ok||running;updUndo()}
 
 const xToT=e=>{const r=$('lanes').getBoundingClientRect();return Math.max(0,Math.min(total(),(e.clientX-r.left)/pps))};
 let drag=null;
@@ -399,23 +406,25 @@ $('fVideo').onchange=async e=>{
     const base={vol:1,rot:0,flip:false,br:100,ct:100,sa:100,vig:0,fx:'none',fxAmt:100,dk:false,dkAmt:60,dkLv:true,dkWb:true,dkDn:40,cpx:0,cpy:0,cpw:100,cph:100,cover:false,sharp:0};
     if(f.type.startsWith('image/')){
       const img=new Image();const ok=await new Promise(r=>{img.onload=()=>r(true);img.onerror=()=>r(false);img.src=url});
-      if(!ok){toast(f.name+' は読み込めませんでした');continue}
+      if(!ok){URL.revokeObjectURL(url);toast(f.name+' は読み込めませんでした');continue}
+      liveUrls.add(url);
       const tc=document.createElement('canvas'),h=60;tc.height=h;tc.width=Math.max(1,Math.round(h*img.naturalWidth/img.naturalHeight));tc.getContext('2d').drawImage(img,0,0,tc.width,h);
       clips.push({...base,kind:'img',img,name:f.name,url,dur:3600,start:0,end:3,thumb:tc.toDataURL('image/jpeg',.7),th:{iv:0,list:[]}});
       continue;
     }
     const dur=await probeDuration(url);
     if(!dur){URL.revokeObjectURL(url);toast(f.name+' は読み込めませんでした');continue}
+    liveUrls.add(url);
     {const c={name:f.name,url,dur,start:0,end:dur,vol:1,th:{iv:0,list:[]},rot:0,flip:false,br:100,ct:100,sa:100,vig:0,fx:'none',fxAmt:100,dk:false,dkAmt:60,dkLv:true,dkWb:true,dkDn:40,cpx:0,cpy:0,cpw:100,cph:100,cover:false,sharp:0};clips.push(c);queueThumbs(c)}
   }
-  e.target.value='';refresh();seekPreview(ph);
+  e.target.value='';refresh();seekPreview(ph);commit();
 };
 $('fAudio').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
-  if(bgm)URL.revokeObjectURL(bgm.url);
-  const url=URL.createObjectURL(f);bgmEl.src=url;await once(bgmEl,'loadedmetadata');
+  // 前の曲の URL はここでは手放さない（元に戻すで使う。使われなくなったら gcUrls が手放す）
+  const url=URL.createObjectURL(f);liveUrls.add(url);bgmEl.src=url;await once(bgmEl,'loadedmetadata');
   {const d=bgmEl.duration||0;bgm={name:f.name,url,dur:d,vol:0.6,off:0,out:d,at:0,loop:true,fadeIn:false,fade:true,fadeLen:2}}
-  e.target.value='';sel={type:'bgm'};tool=null;refresh();
+  e.target.value='';sel={type:'bgm'};tool=null;refresh();commit();
 };
 function addTitle(){
   titles.push({text:'テキスト',t:ph,d:3,size:7,color:'#ffffff',stroke:true,x:50,y:85});
@@ -433,9 +442,10 @@ function dupSel(){
   else if(sel.type==='title'){const t={...titles[sel.i]};t.t+=t.d;titles.push(t);sel.i=titles.length-1}
 }
 function delSel(){
-  if(sel.type==='clip'){for(const j of [...selIdx()].sort((a,b)=>b-a)){const c=clips.splice(j,1)[0];if(!clips.some(x=>x.url===c.url))URL.revokeObjectURL(c.url)}multiMode=false}
+  // 素材の URL はここでは手放さない（元に戻すで使う。使われなくなったら gcUrls が手放す）
+  if(sel.type==='clip'){for(const j of [...selIdx()].sort((a,b)=>b-a))clips.splice(j,1);multiMode=false}
   else if(sel.type==='title')titles.splice(sel.i,1);
-  else{bgmEl.pause();bgmEl.removeAttribute('src');URL.revokeObjectURL(bgm.url);bgm=null}
+  else{bgmEl.pause();bgmEl.removeAttribute('src');bgm=null}
   sel=null;ph=Math.min(ph,total());seekPreview(ph);
 }
 $('ratio').onchange=e=>{const[w,h]=e.target.value.split('x').map(Number);cv.width=w;cv.height=h;seekPreview(ph)};
@@ -640,7 +650,7 @@ $('export').onclick=async()=>{
 $('addBtn').onclick=e=>{e.stopPropagation();if(!running)$('addMenu').classList.toggle('open')};
 document.addEventListener('click',e=>{if(!e.target.closest('#addMenu'))$('addMenu').classList.remove('open')});
 $('addMenu').onclick=e=>{if(e.target.id==='export')$('addMenu').classList.remove('open');const b=e.target.closest('[data-add]');if(!b)return;$('addMenu').classList.remove('open');
-  const k=b.dataset.add;if(k==='v')$('fVideo').click();else if(k==='m')$('fAudio').click();else{addTitle();refresh()}};
+  const k=b.dataset.add;if(k==='v')$('fVideo').click();else if(k==='m')$('fAudio').click();else{addTitle();refresh();commit()}};
 const jump=t=>{if(running)running=false;ph=t;const sc=$('scroller');sc.scrollLeft=Math.max(0,t*pps-sc.clientWidth/2);movePh();setTimeout(()=>seekPreview(ph),running?80:0)};
 $('toStart').onclick=()=>jump(0);
 let pan=null;
@@ -651,11 +661,66 @@ cv.addEventListener('pointermove',e=>{if(!pan)return;const c=clips[sel.i];
   c.cpy=Math.round(Math.max(0,Math.min(100-c.cph,pan.cy-(e.clientY-pan.y0)/pan.r.height*c.cph)));
   for(const j of selIdx()){const q=clips[j];q.cpx=Math.min(c.cpx,100-q.cpw);q.cpy=Math.min(c.cpy,100-q.cph)}
   seekPreview(ph)});
-cv.addEventListener('pointerup',()=>{if(pan){pan=null;renderPanel()}});
+cv.addEventListener('pointerup',()=>{if(pan){pan=null;renderPanel();commit()}});
 $('bgMode').onchange=e=>{bgMode=e.target.value;$('bgColor').style.display=bgMode==='color'?'':'none';$('bgDimRow').style.display=bgMode==='blur'?'':'none';seekPreview(ph)};
 $('bgDim').oninput=e=>{bgDim=e.target.value/100;seekPreview(ph)};
 $('bgColor').oninput=e=>{bgColor=e.target.value;seekPreview(ph)};
 window.addEventListener('resize',renderTimeline);
+/* ---------- 元に戻す・やり直す ----------
+   操作が1つ終わるたび（ボタンを押した・スライダーやつまみを離した・ドラッグを終えた）に、編集の中身（クリップ・テキスト・BGM）の控えを取る。
+   中身が変わっていなければ控えは増やさない。控えは最大 HIST_MAX 件（古いものから捨てる）。
+   画面の比率・余白の背景・ズーム・再生位置は対象外。
+   素材のファイル（blob: URL）は、今の編集か控えのどれかが使っている間は手放さない（削除を元に戻せるように） */
+const HIST_MAX=50,SKIP=new Set(['img','th','thumb']);
+
+const sigOf=s=>JSON.stringify([s.clips,s.titles,s.bgm],(k,v)=>SKIP.has(k)?undefined:v);
+const selCopy=()=>sel&&{type:sel.type,i:sel.i,multi:sel.multi&&sel.multi.length?[...sel.multi]:undefined};
+function commit(){
+  const s={clips:clips.map(c=>({...c})),titles:titles.map(t=>({...t})),bgm:bgm&&{...bgm},sel:selCopy()};s.sig=sigOf(s);
+  if(hp>=0&&hist[hp].sig===s.sig)return;
+  hist=hist.slice(0,hp+1);hist.push(s);
+  while(hist.length>HIST_MAX)hist.shift();
+  hp=hist.length-1;gcUrls();updUndo();
+}
+function gcUrls(){
+  const used=new Set(),add=s=>{for(const c of s.clips)used.add(c.url);if(s.bgm)used.add(s.bgm.url)};
+  add({clips,bgm});for(const s of hist)add(s);
+  for(const u of liveUrls)if(!used.has(u)){URL.revokeObjectURL(u);liveUrls.delete(u)}
+}
+function updUndo(){$('undo').disabled=running||hp<=0;$('redo').disabled=running||hp>=hist.length-1}
+function restoreTo(n,selFrom,ref){
+  const s=hist[n],prev=sel;hp=n;
+  clips=s.clips.map(c=>({...c}));titles=s.titles.map(t=>({...t}));
+  const nb=s.bgm&&{...s.bgm};
+  if(!nb){bgmEl.pause();bgmEl.removeAttribute('src')}else if(!bgm||bgm.url!==nb.url)bgmEl.src=nb.url;
+  bgm=nb;
+  // 選択は「取り消した（やり直した）操作のときの選択」に戻す。もう無いものは外す
+  let ns=selFrom&&{...selFrom};
+  if(ns&&ns.type==='clip'){const m=(ns.multi||[]).filter(j=>j<clips.length);if(ns.i>=clips.length)ns=m.length?{type:'clip',i:m[m.length-1],multi:m}:null;else ns.multi=m.length>1?m:undefined}
+  if(ns&&ns.type==='clip'&&!ns.multi&&ref&&ref[ns.i]&&(!clips[ns.i]||clips[ns.i].url!==ref[ns.i].url))ns=null; // 同じ位置に別の素材が来たとき（分割を戻した等）は選ばない
+  if(ns&&ns.type==='title'&&ns.i>=titles.length)ns=null;
+  if(ns&&ns.type==='bgm'&&!bgm)ns=null;
+  sel=ns;
+  if(!sel||!prev||prev.type!==sel.type||prev.i!==sel.i)tool=null;
+  if(!sel||!sel.multi)multiMode=false;
+  dkReset();ph=Math.min(ph,total());refresh();seekPreview(ph);
+}
+function undo(){if(running||hp<=0)return;restoreTo(hp-1,hist[hp].sel,hist[hp].clips);toast('元に戻しました')}
+function redo(){if(running||hp>=hist.length-1)return;restoreTo(hp+1,hist[hp+1].sel);toast('やり直しました')}
+$('undo').onclick=undo;$('redo').onclick=redo;
+// パネルの設定：スライダー・文字・色は操作を終えたとき（change）、チェックはすぐ（押すとパネルを描き直して change が届かないことがあるため）
+$('panel').addEventListener('change',commit);
+$('panel').addEventListener('input',e=>{if(e.target.type==='checkbox')commit()});
+// タイムラインのドラッグ（つまみ・テキスト・BGM）を終えたとき。再生ヘッドを動かしただけなら中身は同じなので控えは増えない
+$('lanes').addEventListener('pointerup',commit);
+document.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.altKey)return;
+  if(e.target.matches&&e.target.matches('input[type=text],textarea'))return; // 文字の入力中はブラウザの元に戻すを使う
+  const k=e.key.toLowerCase();
+  if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}
+  else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();redo()}
+});
+commit();
 /* 書き出した動画の案内を閉じる（作った動画のURLも手放す。長い動画ほどメモリを使うため） */
 function closeDl(){const d=$('dl'),a=d.querySelector('a[href^="blob:"]');if(a)URL.revokeObjectURL(a.href);d.classList.remove('open');d.innerHTML=''}
 /* SIDE-OPS の戻る操作（apps/sideops-theme-bridge.js）：歯車メニュー → 書き出しの案内 → ツール設定パネル の順に1つずつ閉じる。PC は Esc でも同じ */
