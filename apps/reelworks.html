@@ -42,18 +42,18 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000}
 /* スマホの幅では元に戻す・やり直すの場所を空けるため、ズームのスライダーを隠す（－＋とピンチは使える） */
 @media (max-width:440px){.zr input{display:none}}
 /* timeline */
-.tl{height:clamp(150px,28vh,230px);background:#0b0d11;border-top:1px solid var(--rw-line);display:grid;grid-template-columns:44px minmax(0,1fr)}
-.heads{display:grid;grid-template-rows:22px 1fr 1fr 1fr;border-right:1px solid var(--rw-line);background:var(--rw-panel)}
+.tl{height:clamp(170px,31vh,270px);background:#0b0d11;border-top:1px solid var(--rw-line);display:grid;grid-template-columns:44px minmax(0,1fr)}
+.heads{display:grid;grid-template-rows:22px 1fr 1fr 1fr 1fr;border-right:1px solid var(--rw-line);background:var(--rw-panel)}
 .heads div{display:flex;align-items:center;justify-content:center;color:var(--dim);border-bottom:1px solid var(--rw-line)}
 .heads svg{width:18px;height:18px}
 .scroller{overflow-x:auto;overflow-y:hidden;position:relative;touch-action:pan-x}
 
-.lanes{position:relative;height:100%;display:grid;grid-template-rows:22px 1fr 1fr 1fr}
+.lanes{position:relative;height:100%;display:grid;grid-template-rows:22px 1fr 1fr 1fr 1fr}
 .ruler{position:relative;border-bottom:1px solid var(--rw-line);background:var(--rw-panel);cursor:pointer}
 .ruler span{position:absolute;top:3px;font-size:10px;color:var(--dim);padding-left:3px;border-left:1px solid var(--rw-line);height:16px}
 .lane{position:relative;border-bottom:1px solid var(--rw-line)}
-.item{position:absolute;top:5px;bottom:5px;border-radius:6px;padding:4px 7px;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;border:2px solid transparent;color:#fff}
-.item.clip{background:var(--clip)}.item.title{background:var(--title);touch-action:none}.item.music{background:var(--music)}
+.item{position:absolute;top:4px;bottom:4px;border-radius:6px;padding:4px 7px;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;border:2px solid transparent;color:#fff}
+.item.clip{background:var(--clip)}.item.title{background:var(--title);touch-action:none}.item.music{background:var(--music)}.item.voice{background:#b8577a;touch-action:none}
 .item.clip img{position:absolute;top:0;height:100%;object-fit:cover;pointer-events:none}
 .item.clip .lb{position:relative;z-index:1;background:#000a;border-radius:4px;padding:1px 5px;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .hd{position:absolute;top:0;bottom:0;width:16px;z-index:2;touch-action:none;cursor:ew-resize;display:flex;align-items:center;justify-content:center}
@@ -104,7 +104,7 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000}
   <button id="addBtn" class="ic" title="メニュー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
   <div id="addMenu">
     <div class="mh">素材を追加</div>
-    <button data-add="v">動画・画像</button><button data-add="t">テキスト</button><button data-add="m">BGM</button>
+    <button data-add="v">動画・画像</button><button data-add="t">テキスト</button><button data-add="n">声</button><button data-add="m">BGM</button>
     <div class="mh">画面の比率</div>
     <select id="ratio"><option value="1280x720">16:9 横</option><option value="720x1280">9:16 縦</option><option value="1080x1080">1:1 正方形</option></select>
     <div class="mh">余白（黒帯）の背景</div>
@@ -120,6 +120,7 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000}
     <div></div>
     <div title="動画"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg></div>
     <div title="テキスト"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 6h14M12 6v13"/></svg></div>
+    <div title="声"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></div>
     <div title="BGM"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></div>
   </div>
   <div class="scroller" id="scroller">
@@ -127,6 +128,7 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000}
       <div class="ruler" id="ruler"></div>
       <div class="lane" id="laneV"></div>
       <div class="lane" id="laneT"></div>
+      <div class="lane" id="laneN"></div>
       <div class="lane" id="laneM"></div>
       <div class="ph" id="ph"><div class="knob"></div></div>
     </div>
@@ -136,6 +138,7 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000}
 <div class="ribbon" id="ribbon"></div>
 <input id="fVideo" type="file" accept="video/*,image/*" multiple hidden>
 <input id="fAudio" type="file" accept="audio/*" hidden>
+<input id="fVoice" type="file" accept="audio/*" multiple hidden>
 <input id="fExtract" type="file" accept="video/*" hidden>
 <video id="v" playsinline webkit-playsinline preload="auto" style="display:none"></video>
 <audio id="bgmEl" preload="auto" style="display:none"></audio>
@@ -149,9 +152,10 @@ const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padS
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast=t=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',2200)};
 
+let voices=[],voiceSeq=0; // 声（BGM とは別。いくつでも置ける。音は読み込み時にデコードして buf に持つ）
 let clips=[],titles=[],bgm=null,sel=null,tool=null,ph=0,pps=50,running=false,rec=null;
 let hist=[],hp=-1;const liveUrls=new Set(); // 元に戻す・やり直す（下の「元に戻す・やり直す」）
-let actx=null,dest=null,vGain=null,bGain=null;
+let actx=null,dest=null,vGain=null,bGain=null,duckGain=null,nBus=null;
 let multiMode=false;
 const selIdx=()=>!sel||sel.type!=='clip'?[]:(sel.multi&&sel.multi.length?sel.multi:[sel.i]);
 const isMulti=()=>selIdx().length>1;
@@ -166,15 +170,16 @@ const I={
  del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',size:'<path d="M4 18L9 6l5 12M5.8 14h6.4M15 18l3-7 3 7"/>',
  color:'<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 000 16z" fill="currentColor"/>',pos:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 16h8"/>',
  time:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',loop:'<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 014-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 01-4 4H4"/>',
- fade:'<path d="M3 6h8l10 12"/>',ratio:'<rect x="3" y="6" width="18" height="12" rx="2"/>',off:'<path d="M5 12h10M11 8l4 4-4 4M19 5v14"/>',rot:'<path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/>',adj:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',fx:'<circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/>',moon:'<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>',crop:'<path d="M6 2v16h16M2 6h16v16"/>',multi:'<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><path d="M14 17l2 2 4-4"/>',dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>'
+ fade:'<path d="M3 6h8l10 12"/>',ratio:'<rect x="3" y="6" width="18" height="12" rx="2"/>',off:'<path d="M5 12h10M11 8l4 4-4 4M19 5v14"/>',rot:'<path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/>',adj:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',fx:'<circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/>',moon:'<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>',crop:'<path d="M6 2v16h16M2 6h16v16"/>',multi:'<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><path d="M14 17l2 2 4-4"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',dup:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>'
 };
 const ico=k=>`<svg viewBox="0 0 24 24">${I[k]}</svg>`;
 
 /* ---------- ribbon ---------- */
 function ribbonDef(){
-  if(!sel)return{ctx:'',tools:[['addV','add','動画追加'],['addT','text','テキスト追加'],['addM','music','BGM追加']]};
+  if(!sel)return{ctx:'',tools:[['addV','add','動画追加'],['addT','text','テキスト追加'],['addN','mic','声追加'],['addM','music','BGM追加']]};
   if(sel.type==='clip'&&isMulti())return{ctx:`動画 ${selIdx().length}本`,tools:[['multi','multi','複数選択'],['trim','trim','トリム'],['crop','crop','クロップ'],['rot','rot','回転'],['adj','adj','補正'],['fx','fx','フィルター'],['dark','moon','暗所補正'],['vol','vol','音量'],['del','del','削除']]};
   if(sel.type==='clip')return{ctx:'動画',tools:[['multi','multi','複数選択'],['split','split','分割'],['trim','trim','トリム'],['crop','crop','クロップ'],['rot','rot','回転'],['adj','adj','補正'],['fx','fx','フィルター'],['dark','moon','暗所補正'],['vol','vol','音量'],['left','left','前へ'],['right','right','後へ'],['dup','dup','複製'],['del','del','削除']]};
+  if(sel.type==='voice')return{ctx:'声',tools:[['vcVol','vol','音量'],['vcRange','trim','範囲'],['vcAt','off','配置'],['dup','dup','複製'],['del','del','削除']]};
   if(sel.type==='title')return{ctx:'テキスト',tools:[['tEdit','edit','文字'],['tSize','size','サイズ'],['tColor','color','色'],['tPos','pos','位置'],['tTime','time','表示時間'],['dup','dup','複製'],['del','del','削除']]};
   return{ctx:'BGM',tools:[['bVol','vol','音量'],['bRange','trim','範囲'],['bAt','off','配置'],['bLoop','loop','ループ'],['bFade','fade','フェード'],['addM','music','差し替え'],['del','del','削除']]};
 }
@@ -187,7 +192,7 @@ function renderRibbon(){
 $('ribbon').addEventListener('click',e=>{
   const b=e.target.closest('button[data-t]');if(!b||running)return;
   const t=b.dataset.t;
-  const instant={addV:()=>$('fVideo').click(),addT:addTitle,addM:()=>$('fAudio').click(),split:splitClip,left:()=>moveClip(-1),right:()=>moveClip(1),del:delSel,dup:dupSel,desel:()=>{multiMode=false;select(null)},multi:()=>{multiMode=!multiMode;if(sel&&sel.type==='clip'){sel.multi=multiMode?selIdx():null}toast(multiMode?'複数選択オン：クリップをタップして追加・解除':'複数選択オフ')}};
+  const instant={addV:()=>$('fVideo').click(),addT:addTitle,addM:()=>$('fAudio').click(),addN:()=>$('fVoice').click(),split:splitClip,left:()=>moveClip(-1),right:()=>moveClip(1),del:delSel,dup:dupSel,desel:()=>{multiMode=false;select(null)},multi:()=>{multiMode=!multiMode;if(sel&&sel.type==='clip'){sel.multi=multiMode?selIdx():null}toast(multiMode?'複数選択オン：クリップをタップして追加・解除':'複数選択オフ')}};
   if(instant[t]){tool=null;instant[t]();refresh();commit();return}
   tool=tool===t?null:t;refresh();
 });
@@ -219,8 +224,12 @@ function renderPanel(){
     if(tool==='tColor')h=`<h4>色</h4><div class="row">文字色<input type="color" data-k="color" value="${t.color}"><span></span></div><div class="row">縁取り<input type="checkbox" data-k="stroke" ${t.stroke?'checked':''}><span></span></div>`;
     if(tool==='tPos')h='<h4>位置</h4>'+R('横','x',0,100,1,t.x,t.x+'%')+R('縦','y',0,100,1,t.y,t.y+'%');
     if(tool==='tTime')h='<h4>表示時間</h4>'+R('開始','t',0,Math.max(total(),1),0.1,t.t,fmt(t.t))+R('長さ','d',0.5,30,0.1,t.d,t.d.toFixed(1)+'秒');
+  }else if(sel.type==='voice'){const n=voices[sel.i];
+    if(tool==='vcVol')h='<h4>声の音量</h4>'+R('音量','vol',0,2,0.05,n.vol,Math.round(n.vol*100)+'%');
+    if(tool==='vcRange')h='<h4>声の使う範囲</h4>'+R('開始','off',0,n.dur,0.1,n.off,fmt(n.off))+R('終了','out',0,n.dur,0.1,n.out,fmt(n.out));
+    if(tool==='vcAt')h='<h4>動画のどこで流すか</h4>'+R('開始位置','t',0,Math.max(total(),1),0.1,n.t,fmt(n.t));
   }else if(bgm){
-    if(tool==='bVol')h='<h4>BGM音量</h4>'+R('音量','vol',0,1,0.05,bgm.vol,Math.round(bgm.vol*100)+'%');
+    if(tool==='bVol')h='<h4>BGM音量</h4>'+R('音量','vol',0,1,0.05,bgm.vol,Math.round(bgm.vol*100)+'%')+R('声の間は下げる','duck',0,100,5,bgm.duck??60,(bgm.duck??60)+'%');
     if(tool==='bRange')h='<h4>曲の使う範囲</h4>'+R('開始','off',0,bgm.dur,0.1,bgm.off,fmt(bgm.off))+R('終了','out',0,bgm.dur,0.1,bgm.out,fmt(bgm.out));
     if(tool==='bAt')h='<h4>動画のどこから流すか</h4>'+R('開始位置','at',0,Math.max(total(),1),0.1,bgm.at,fmt(bgm.at));
     if(tool==='bLoop')h=`<h4>ループ</h4><div class="row">繰り返す<input type="checkbox" data-k="loop" ${bgm.loop?'checked':''}><span></span></div>`;
@@ -248,17 +257,19 @@ $('panel').addEventListener('input',e=>{
       c.start=Math.min(b[0]+sel.cutH,b[1]-0.2);c.end=Math.max(c.start+0.2,b[1]-sel.cutT)}
     renderTimeline();if(!running)seekPreview(ph);return;
   }
-  const o=sel.type==='clip'?clips[sel.i]:sel.type==='title'?titles[sel.i]:bgm;
+  const o=sel.type==='clip'?clips[sel.i]:sel.type==='title'?titles[sel.i]:sel.type==='voice'?voices[sel.i]:bgm;
   let val=e.target.type==='checkbox'?e.target.checked:e.target.type==='range'?+e.target.value:e.target.value;
   if(sel.type==='clip'&&k==='start')val=Math.min(val,o.end-0.2);
   if(sel.type==='clip'&&k==='end'&&o.kind==='img'&&tool==='trim')val=o.start+val;
   if(sel.type==='clip'&&k==='end')val=Math.max(val,o.start+0.2);
+  if(sel.type==='voice'&&k==='off')val=Math.min(val,o.out-0.2);
+  if(sel.type==='voice'&&k==='out')val=Math.max(val,o.off+0.2);
   if(sel.type==='bgm'&&k==='off')val=Math.min(val,o.out-0.5);
   if(sel.type==='bgm'&&k==='out')val=Math.max(val,o.off+0.5);
   o[k]=val;if(e.target.type==='range')e.target.value=val;
   if(sel.type==='clip'&&isMulti()&&k!=='start'&&k!=='end')for(const j of selIdx())if(j!==sel.i)clips[j][k]=val;
   const out=e.target.parentElement.querySelector('output');
-  if(out){out.textContent=['br','ct','sa','vig','fxAmt','dkAmt','dkDn','cpx','cpy','cpw','cph','sharp'].includes(k)?val+'%':['start','end','t','off','out','at'].includes(k)?fmt(val):k==='vol'?Math.round(val*100)+'%':['x','y'].includes(k)?val+'%':k==='d'||k==='fadeLen'?(+val).toFixed(1)+'秒':val}
+  if(out){out.textContent=['br','ct','sa','vig','fxAmt','dkAmt','dkDn','cpx','cpy','cpw','cph','sharp','duck'].includes(k)?val+'%':['start','end','t','off','out','at'].includes(k)?fmt(val):k==='vol'?Math.round(val*100)+'%':['x','y'].includes(k)?val+'%':k==='d'||k==='fadeLen'?(+val).toFixed(1)+'秒':val}
   if(sel.type==='clip'&&['cpw','cph','cpx','cpy','cover','sharp'].includes(k)){for(const j of selIdx()){const q=clips[j];q.cpx=Math.min(q.cpx,100-q.cpw);q.cpy=Math.min(q.cpy,100-q.cph)}const P=$('panel'),ix=P.querySelector('[data-k=cpx]'),iy=P.querySelector('[data-k=cpy]');if(ix){ix.max=100-o.cpw;ix.value=o.cpx;ix.parentElement.querySelector('output').textContent=o.cpx+'%'}if(iy){iy.max=100-o.cph;iy.value=o.cpy;iy.parentElement.querySelector('output').textContent=o.cpy+'%'}if(!running)seekPreview(ph);return}
   if(sel.type==='clip'&&['br','ct','sa','vig','fxAmt','dkAmt','dkDn','dk','dkLv','dkWb'].includes(k)){dkReset();if(k==='dk')renderPanel();if(!running)seekPreview(ph);return}
   if(sel.type==='clip'&&(k==='start'||k==='end')){let acc=0;for(let i=0;i<sel.i;i++)acc+=clips[i].end-clips[i].start;ph=acc+(k==='end'?o.end-o.start-0.05:0)}
@@ -276,6 +287,7 @@ function renderTimeline(){
   $('laneV').innerHTML=clips.map((c,i)=>{const d=c.end-c.start,x=acc*pps;acc+=d;
     return `<div class="item clip ${selIdx().includes(i)?'sel':''}" data-type="clip" data-i="${i}" style="left:${x}px;width:${Math.max(d*pps-2,8)}px">${thumbs(c,d)}<span class="lb">${esc(c.name)} ${d.toFixed(1)}秒</span><i class="hd l" data-e="start"></i><i class="hd r" data-e="end"></i></div>`}).join('');
   $('laneT').innerHTML=titles.map((t,i)=>`<div class="item title ${sel&&sel.type==='title'&&sel.i===i?'sel':''}" data-type="title" data-i="${i}" style="left:${t.t*pps}px;width:${Math.max(t.d*pps-2,8)}px">${esc(t.text||'（空）')}</div>`).join('');
+  $('laneN').innerHTML=voices.map((n,i)=>`<div class="item voice ${sel&&sel.type==='voice'&&sel.i===i?'sel':''}" data-type="voice" data-i="${i}" style="left:${n.t*pps}px;width:${Math.max((n.out-n.off)*pps-2,8)}px">${esc(n.name)}</div>`).join('');
   $('laneM').innerHTML=bgm?`<div class="item music ${sel&&sel.type==='bgm'?'sel':''}" data-type="bgm" data-i="0" style="left:${bgm.at*pps}px;width:${Math.max(bgmSpan(T)*pps-2,8)}px;touch-action:none">♪ ${esc(bgm.name)} ${fmt(bgm.off)}〜${fmt(bgm.out)}${bgm.loop?' ⟳':''}<i class="hd l" data-e="off"></i><i class="hd r" data-e="out"></i></div>`:'';
   $('tAll').textContent=fmt(T);
   movePh();
@@ -334,6 +346,7 @@ $('lanes').addEventListener('pointerdown',e=>{
     }
     if(!sel||sel.type!==type||sel.i!==i||sel.multi){sel={type,i};tool=null;refresh()}
     if(type==='title'){drag={i,x0:e.clientX,t0:titles[i].t,moved:false};it.setPointerCapture(e.pointerId)}
+    else if(type==='voice'){drag={vmove:true,i,el:it,x0:e.clientX,t0:voices[i].t,moved:false,tap:xToT(e)};it.setPointerCapture(e.pointerId)}
     else if(type==='bgm'){drag={mmove:true,x0:e.clientX,at0:bgm.at,moved:false,tap:xToT(e)};it.setPointerCapture(e.pointerId)}
     else{ph=xToT(e);movePh();seekPreview(ph)}
     return;
@@ -354,6 +367,10 @@ $('lanes').addEventListener('pointermove',e=>{
     const dx=(e.clientX-drag.x0)/pps;if(Math.abs(dx)*pps>6)drag.moved=true;
     if(drag.moved){bgm.at=Math.max(0,Math.round((drag.at0+dx)*10)/10);renderTimeline()}return;
   }
+  if(drag.vmove){
+    const dx=(e.clientX-drag.x0)/pps;if(Math.abs(dx)*pps>6)drag.moved=true;
+    if(drag.moved){voices[drag.i].t=Math.max(0,Math.round((drag.t0+dx)*10)/10);drag.el.style.left=voices[drag.i].t*pps+'px'}return;
+  }
   if(drag.trim){
     const c=clips[drag.i],dx=(e.clientX-drag.x0)/pps;
     if(drag.trim==='start')c.start=Math.max(0,Math.min(c.end-0.2,drag.v0+dx));
@@ -366,6 +383,7 @@ $('lanes').addEventListener('pointermove',e=>{
   const el=$('laneT').children[drag.i];if(el)el.style.left=titles[drag.i].t*pps+'px';
 });
 $('lanes').addEventListener('pointerup',()=>{
+  if(drag&&drag.vmove){if(!drag.moved){ph=drag.tap;movePh();seekPreview(ph)}drag=null;renderTimeline();renderPanel();return}
   if(drag&&(drag.mtrim||drag.mmove)){if(drag.mmove&&!drag.moved){ph=drag.tap;movePh();seekPreview(ph)}drag=null;renderPanel();return}if(drag&&drag.trim){drag=null;renderTimeline();renderPanel();return}if(drag&&!drag.scrub){ph=titles[drag.i].t;renderTimeline();renderPanel();seekPreview(ph)}drag=null});
 function setZoom(n,anchorX){
   const sc=$('scroller');anchorX=anchorX??sc.clientWidth/2;
@@ -426,8 +444,26 @@ $('fAudio').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   // 前の曲の URL はここでは手放さない（元に戻すで使う。使われなくなったら gcUrls が手放す）
   const url=URL.createObjectURL(f);liveUrls.add(url);bgmEl.src=url;await once(bgmEl,'loadedmetadata');
-  {const d=bgmEl.duration||0;bgm={name:f.name,url,dur:d,vol:0.6,off:0,out:d,at:0,loop:true,fadeIn:false,fade:true,fadeLen:2}}
+  {const d=bgmEl.duration||0;bgm={name:f.name,url,dur:d,vol:0.6,off:0,out:d,at:0,loop:true,fadeIn:false,fade:true,fadeLen:2,duck:60}}
   e.target.value='';sel={type:'bgm'};tool=null;refresh();commit();
+};
+/* 声の読み込み：ブラウザの音声デコーダで全部読んで buf に持つ（再生のたびに読み直さない）。
+   再生ヘッドの位置から順に並べる。歯止め：200MB を超えるファイル・30分を超える声は断る（メモリのため） */
+const VOICE_MAX_BYTES=200*1048576,VOICE_MAX_SEC=30*60;
+$('fVoice').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';if(!files.length||running)return;
+  let at=ph,added=0;
+  for(const f of files){
+    if(f.size>VOICE_MAX_BYTES){toast(f.name+' は大きすぎます（200MBまで）');continue}
+    let buf;
+    try{buf=await new OfflineAudioContext(2,1,48000).decodeAudioData(await f.arrayBuffer())}catch(_){buf=null}
+    if(!buf||!buf.length){toast(f.name+' は読み込めませんでした');continue}
+    if(buf.duration>VOICE_MAX_SEC){toast(f.name+' は長すぎます（30分まで）');continue}
+    voices.push({id:++voiceSeq,name:f.name,buf,dur:buf.duration,t:Math.round(at*10)/10,off:0,out:buf.duration,vol:1});
+    at+=buf.duration;added++;
+  }
+  if(added){sel={type:'voice',i:voices.length-1};tool=null}
+  refresh();commit();
 };
 function addTitle(){
   titles.push({text:'テキスト',t:ph,d:3,size:7,color:'#ffffff',stroke:true,x:50,y:85});
@@ -443,11 +479,13 @@ function moveClip(d){const i=sel.i,j=i+d;if(j<0||j>=clips.length)return;[clips[i
 function dupSel(){
   if(sel.type==='clip'){clips.splice(sel.i+1,0,{...clips[sel.i]});sel.i++}
   else if(sel.type==='title'){const t={...titles[sel.i]};t.t+=t.d;titles.push(t);sel.i=titles.length-1}
+  else if(sel.type==='voice'){const n={...voices[sel.i]};n.t=Math.round((n.t+n.out-n.off)*10)/10;voices.push(n);sel.i=voices.length-1}
 }
 function delSel(){
   // 素材の URL はここでは手放さない（元に戻すで使う。使われなくなったら gcUrls が手放す）
   if(sel.type==='clip'){for(const j of [...selIdx()].sort((a,b)=>b-a))clips.splice(j,1);multiMode=false}
   else if(sel.type==='title')titles.splice(sel.i,1);
+  else if(sel.type==='voice')voices.splice(sel.i,1);
   else{bgmEl.pause();bgmEl.removeAttribute('src');bgm=null}
   sel=null;ph=Math.min(ph,total());seekPreview(ph);
 }
@@ -589,7 +627,32 @@ function ensureAudio(){
   actx=new (window.AudioContext||window.webkitAudioContext)();
   dest=actx.createMediaStreamDestination();
   vGain=actx.createGain();actx.createMediaElementSource(v).connect(vGain);vGain.connect(actx.destination);vGain.connect(dest);
-  bGain=actx.createGain();actx.createMediaElementSource(bgmEl).connect(bGain);bGain.connect(actx.destination);bGain.connect(dest);
+  bGain=actx.createGain();duckGain=actx.createGain();actx.createMediaElementSource(bgmEl).connect(bGain);bGain.connect(duckGain);duckGain.connect(actx.destination);duckGain.connect(dest);
+  nBus=actx.createGain();nBus.connect(actx.destination);nBus.connect(dest);
+}
+/* 声の再生：再生位置（ph）に合わせて、鳴らす範囲に入った声を AudioBufferSourceNode で鳴らす。
+   動画の切り替えの待ちなどで映像と 0.15 秒以上ずれたら、その位置から鳴らし直す */
+const vNodes=new Map();
+const stopNode=p=>{try{p.s.stop()}catch(_){}p.s.disconnect();p.gn.disconnect()};
+function voiceTick(g,T){
+  if(!actx)return;const now=actx.currentTime;
+  for(const n of voices){
+    const rel=g-n.t,on=rel>=0&&rel<n.out-n.off&&g<T;let p=vNodes.get(n);
+    if(!on){if(p){stopNode(p);vNodes.delete(n)}continue}
+    const want=n.off+rel;
+    if(p&&Math.abs(p.o+(now-p.a)-want)>0.15){stopNode(p);vNodes.delete(n);p=null}
+    if(!p){const src=actx.createBufferSource(),gn=actx.createGain();src.buffer=n.buf;src.connect(gn);gn.connect(nBus);src.start(now,want,n.out-want);p={s:src,gn,o:want,a:now};vNodes.set(n,p)}
+    p.gn.gain.value=n.vol;
+  }
+  for(const [n,p] of vNodes)if(!voices.includes(n)){stopNode(p);vNodes.delete(n)}
+}
+function stopVoices(){for(const p of vNodes.values())stopNode(p);vNodes.clear();if(duckGain){duckGain.gain.cancelScheduledValues(0);duckGain.gain.value=1;duckGain.last=1}}
+/* 声が鳴っている間（少し手前から）BGM を下げる（ダッキング）。なめらかに上げ下げする */
+const voiceOn=g=>voices.some(n=>g>=n.t-0.2&&g<n.t+n.out-n.off);
+function duckTick(g){
+  if(!duckGain||!bgm)return;
+  const want=voiceOn(g)?1-(bgm.duck??60)/100:1;
+  if(duckGain.last!==want){duckGain.gain.cancelScheduledValues(actx.currentTime);duckGain.gain.setTargetAtTime(want,actx.currentTime,0.12);duckGain.last=want}
 }
 function bgmTick(g,T){
   if(!bgm||!bGain)return;
@@ -611,7 +674,7 @@ async function runFrom(from){
       const l0=i===a.i?a.local:c.start,t0=performance.now();
       await new Promise(res=>{const tick=()=>{const local=l0+(performance.now()-t0)/1000;
         if(!running||local>=c.end)return res();
-        ph=acc+local-c.start;draw(ph);movePh();bgmTick(ph,T);
+        ph=acc+local-c.start;draw(ph);movePh();bgmTick(ph,T);voiceTick(ph,T);duckTick(ph);
         const sc=$('scroller'),x=ph*pps;if(x>sc.scrollLeft+sc.clientWidth-40)sc.scrollLeft=x-60;
         requestAnimationFrame(tick)};tick()});
       continue;
@@ -622,12 +685,12 @@ async function runFrom(from){
     try{await v.play()}catch(err){toast('再生できませんでした');break}
     await new Promise(res=>{const tick=()=>{
       if(!running||v.ended||v.currentTime>=c.end){v.pause();return res()}
-      ph=acc+v.currentTime-c.start;draw(ph);movePh();bgmTick(ph,T);
+      ph=acc+v.currentTime-c.start;draw(ph);movePh();bgmTick(ph,T);voiceTick(ph,T);duckTick(ph);
       const sc=$('scroller'),x=ph*pps;if(x>sc.scrollLeft+sc.clientWidth-40)sc.scrollLeft=x-60;
       requestAnimationFrame(tick)};tick()});
   }
   if(running)ph=T;
-  running=false;v.pause();bgmEl.pause();$('play').textContent='▶';refresh();seekPreview(Math.min(ph,T));
+  running=false;v.pause();bgmEl.pause();stopVoices();$('play').textContent='▶';refresh();seekPreview(Math.min(ph,T));
 }
 $('play').onclick=async()=>{
   if(running){running=false;return}
@@ -653,7 +716,7 @@ $('export').onclick=async()=>{
 $('addBtn').onclick=e=>{e.stopPropagation();if(!running)$('addMenu').classList.toggle('open')};
 document.addEventListener('click',e=>{if(!e.target.closest('#addMenu'))$('addMenu').classList.remove('open')});
 $('addMenu').onclick=e=>{if(e.target.id==='export')$('addMenu').classList.remove('open');const b=e.target.closest('[data-add]');if(!b)return;$('addMenu').classList.remove('open');
-  const k=b.dataset.add;if(k==='v')$('fVideo').click();else if(k==='m')$('fAudio').click();else if(k==='x'){if(!extracting)$('fExtract').click()}else{addTitle();refresh();commit()}};
+  const k=b.dataset.add;if(k==='n')$('fVoice').click();else if(k==='v')$('fVideo').click();else if(k==='m')$('fAudio').click();else if(k==='x'){if(!extracting)$('fExtract').click()}else{addTitle();refresh();commit()}};
 const jump=t=>{if(running)running=false;ph=t;const sc=$('scroller');sc.scrollLeft=Math.max(0,t*pps-sc.clientWidth/2);movePh();setTimeout(()=>seekPreview(ph),running?80:0)};
 $('toStart').onclick=()=>jump(0);
 let pan=null;
@@ -707,12 +770,12 @@ $('fExtract').onchange=async e=>{
    中身が変わっていなければ控えは増やさない。控えは最大 HIST_MAX 件（古いものから捨てる）。
    画面の比率・余白の背景・ズーム・再生位置は対象外。
    素材のファイル（blob: URL）は、今の編集か控えのどれかが使っている間は手放さない（削除を元に戻せるように） */
-const HIST_MAX=50,SKIP=new Set(['img','th','thumb']);
+const HIST_MAX=50,SKIP=new Set(['img','th','thumb','buf']);
 
-const sigOf=s=>JSON.stringify([s.clips,s.titles,s.bgm],(k,v)=>SKIP.has(k)?undefined:v);
+const sigOf=s=>JSON.stringify([s.clips,s.titles,s.bgm,s.voices],(k,v)=>SKIP.has(k)?undefined:v);
 const selCopy=()=>sel&&{type:sel.type,i:sel.i,multi:sel.multi&&sel.multi.length?[...sel.multi]:undefined};
 function commit(){
-  const s={clips:clips.map(c=>({...c})),titles:titles.map(t=>({...t})),bgm:bgm&&{...bgm},sel:selCopy()};s.sig=sigOf(s);
+  const s={clips:clips.map(c=>({...c})),titles:titles.map(t=>({...t})),voices:voices.map(n=>({...n})),bgm:bgm&&{...bgm},sel:selCopy()};s.sig=sigOf(s);
   if(hp>=0&&hist[hp].sig===s.sig)return;
   hist=hist.slice(0,hp+1);hist.push(s);
   while(hist.length>HIST_MAX)hist.shift();
@@ -726,7 +789,7 @@ function gcUrls(){
 function updUndo(){$('undo').disabled=running||hp<=0;$('redo').disabled=running||hp>=hist.length-1}
 function restoreTo(n,selFrom,ref){
   const s=hist[n],prev=sel;hp=n;
-  clips=s.clips.map(c=>({...c}));titles=s.titles.map(t=>({...t}));
+  clips=s.clips.map(c=>({...c}));titles=s.titles.map(t=>({...t}));voices=s.voices.map(n=>({...n}));
   const nb=s.bgm&&{...s.bgm};
   if(!nb){bgmEl.pause();bgmEl.removeAttribute('src')}else if(!bgm||bgm.url!==nb.url)bgmEl.src=nb.url;
   bgm=nb;
@@ -735,6 +798,7 @@ function restoreTo(n,selFrom,ref){
   if(ns&&ns.type==='clip'){const m=(ns.multi||[]).filter(j=>j<clips.length);if(ns.i>=clips.length)ns=m.length?{type:'clip',i:m[m.length-1],multi:m}:null;else ns.multi=m.length>1?m:undefined}
   if(ns&&ns.type==='clip'&&!ns.multi&&ref&&ref[ns.i]&&(!clips[ns.i]||clips[ns.i].url!==ref[ns.i].url))ns=null; // 同じ位置に別の素材が来たとき（分割を戻した等）は選ばない
   if(ns&&ns.type==='title'&&ns.i>=titles.length)ns=null;
+  if(ns&&ns.type==='voice'&&ns.i>=voices.length)ns=null;
   if(ns&&ns.type==='bgm'&&!bgm)ns=null;
   sel=ns;
   if(!sel||!prev||prev.type!==sel.type||prev.i!==sel.i)tool=null;
