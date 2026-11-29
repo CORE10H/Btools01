@@ -100,6 +100,7 @@
     // PASTEUP（2026-11-20）：保存したスタイル（文字の見た目）だけを同期する。作品と画像（sideops_pasteup_work）は
     // 数MBの画像を毎回送ると同期が重くなるので、わざとここに入れない（端末ごと）
     { name: 'sideops_pasteup', label: 'PASTEUP', version: 1 },
+    // REELWORKS（2026-11-30）：編集の中身（sideops_reelworks）は小さいが、素材の動画・音声がその端末にしかないので、わざと入れない（端末ごと）
   ];
   const RULE_BY_NAME = new Map(DB_RULES.map((r) => [r.name, r]));
 
