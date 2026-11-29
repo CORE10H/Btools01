@@ -188,8 +188,11 @@ function renderPanel(){
   const P=$('panel');if(!tool||!sel){P.classList.remove('open');P.innerHTML='';return}
   let h='';
   if(sel.type==='clip'){const c=clips[sel.i];
-    if(tool==='trim'&&isMulti()){const mx=Math.min(...selIdx().map(j=>clips[j].dur))/2;sel.cutH=sel.cutH||0;sel.cutT=sel.cutT||0;
-      h=`<h4>${selIdx().length}本まとめてトリム（各クリップの元の長さから削る秒数）</h4>`+R('頭を削る','cutH',0,mx.toFixed(1),0.1,sel.cutH,sel.cutH.toFixed(1)+'秒')+R('お尻を削る','cutT',0,mx.toFixed(1),0.1,sel.cutT,sel.cutT.toFixed(1)+'秒')}
+    if(tool==='trim'&&isMulti()){
+      // 基準＝まとめトリムを始めたときの各クリップの範囲（分割で決めた範囲を残すため。選び直すと sel が作り直されて基準も取り直す）
+      if(!sel.base){sel.base={};for(const j of selIdx())sel.base[j]=[clips[j].start,clips[j].end];sel.cutH=0;sel.cutT=0}
+      const vids=selIdx().filter(j=>clips[j].kind!=='img'),mx=vids.length?Math.max(0,(Math.min(...vids.map(j=>sel.base[j][1]-sel.base[j][0]))-0.2)/2):0;
+      h=`<h4>${selIdx().length}本まとめてトリム（各クリップの今の範囲から削る秒数${vids.length<selIdx().length?'・画像は変えない':''}）</h4>`+R('頭を削る','cutH',0,mx.toFixed(1),0.1,sel.cutH,sel.cutH.toFixed(1)+'秒')+R('お尻を削る','cutT',0,mx.toFixed(1),0.1,sel.cutT,sel.cutT.toFixed(1)+'秒')}
     else if(tool==='trim'&&c.kind==='img')h='<h4>画像の表示時間</h4>'+R('長さ','end',0.5,30,0.1,c.end-c.start,(c.end-c.start).toFixed(1)+'秒');
     else if(tool==='trim')h='<h4>トリム（使う範囲）</h4>'+R('開始','start',0,c.dur,0.1,c.start,fmt(c.start))+R('終了','end',0,c.dur,0.1,c.end,fmt(c.end));
     if(tool==='rot')h=`<h4>回転・反転（今の向き：${c.rot}°${c.flip?'・反転':''}）</h4><div style="display:flex;gap:8px;flex-wrap:wrap"><button data-act="rotL">左に90°</button><button data-act="rotR">右に90°</button><button data-act="flip">左右反転</button><button data-act="rot0">元に戻す</button></div>`;
@@ -231,7 +234,8 @@ $('panel').addEventListener('input',e=>{
   const k=e.target.dataset.k;if(!k||!sel)return;
   if(sel.type==='clip'&&(k==='cutH'||k==='cutT')){
     sel[k]=+e.target.value;e.target.parentElement.querySelector('output').textContent=sel[k].toFixed(1)+'秒';
-    for(const j of selIdx()){const c=clips[j];if(c.kind==='img')continue;c.start=Math.min(sel.cutH,c.dur-0.3);c.end=Math.max(c.start+0.2,c.dur-sel.cutT)}
+    for(const j of selIdx()){const c=clips[j],b=sel.base&&sel.base[j];if(c.kind==='img'||!b)continue;
+      c.start=Math.min(b[0]+sel.cutH,b[1]-0.2);c.end=Math.max(c.start+0.2,b[1]-sel.cutT)}
     renderTimeline();if(!running)seekPreview(ph);return;
   }
   const o=sel.type==='clip'?clips[sel.i]:sel.type==='title'?titles[sel.i]:bgm;
@@ -371,6 +375,24 @@ $('scroller').addEventListener('touchend',e=>{if(e.touches.length<2)pinch=null})
 $('scroller').addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();const r=$('scroller').getBoundingClientRect();setZoom(pps*(e.deltaY<0?1.15:1/1.15),e.clientX-r.left)},{passive:false});
 
 /* ---------- actions ---------- */
+/* 動画の長さ（秒）。読めなければ 0。
+   ブラウザや画面録画で作った WebM は長さの情報を持たず duration が Infinity になるので、
+   ずっと先へシークさせて、ブラウザに最後まで見てもらってから読み直す（よく使われるやり方）。10秒で諦める */
+function probeDuration(url){
+  return new Promise(res=>{
+    const t=document.createElement('video');t.preload='metadata';t.muted=true;
+    let done=false,timer=0;
+    const finish=d=>{if(done)return;done=true;clearTimeout(timer);t.onloadedmetadata=t.ondurationchange=t.onerror=null;t.removeAttribute('src');t.load();res(d>0&&isFinite(d)?d:0)};
+    t.onerror=()=>finish(0);
+    t.onloadedmetadata=()=>{
+      if(isFinite(t.duration)&&t.duration>0)return finish(t.duration);
+      t.ondurationchange=()=>{if(isFinite(t.duration)&&t.duration>0)finish(t.duration)};
+      timer=setTimeout(()=>finish(0),10000);
+      t.currentTime=1e7;
+    };
+    t.src=url;
+  });
+}
 $('fVideo').onchange=async e=>{
   for(const f of e.target.files){
     const url=URL.createObjectURL(f);
@@ -382,8 +404,8 @@ $('fVideo').onchange=async e=>{
       clips.push({...base,kind:'img',img,name:f.name,url,dur:3600,start:0,end:3,thumb:tc.toDataURL('image/jpeg',.7),th:{iv:0,list:[]}});
       continue;
     }
-    const dur=await new Promise(r=>{const t=document.createElement('video');t.preload='metadata';t.onloadedmetadata=()=>r(t.duration||0);t.onerror=()=>r(0);t.src=url});
-    if(!dur||!isFinite(dur)){toast(f.name+' は読み込めませんでした');continue}
+    const dur=await probeDuration(url);
+    if(!dur){URL.revokeObjectURL(url);toast(f.name+' は読み込めませんでした');continue}
     {const c={name:f.name,url,dur,start:0,end:dur,vol:1,th:{iv:0,list:[]},rot:0,flip:false,br:100,ct:100,sa:100,vig:0,fx:'none',fxAmt:100,dk:false,dkAmt:60,dkLv:true,dkWb:true,dkDn:40,cpx:0,cpy:0,cpw:100,cph:100,cover:false,sharp:0};clips.push(c);queueThumbs(c)}
   }
   e.target.value='';refresh();seekPreview(ph);
