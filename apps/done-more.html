@@ -198,7 +198,7 @@
   }
   .gantt-day-col.is-today { color: var(--cyan); font-weight: 600; }
   .gantt-day-col.is-weekend { background: rgba(var(--text-rgb), .03); }
-  .gantt-body-row { display: flex; height: 40px; position: relative; border-bottom: 1px solid var(--line-soft); }
+  .gantt-body-row { display: flex; height: 40px; flex-shrink: 0; position: relative; border-bottom: 1px solid var(--line-soft); }
   .gantt-cell { flex-shrink: 0; border-right: 1px solid var(--line-soft); }
   .gantt-cell.is-weekend { background: rgba(var(--text-rgb), .03); }
   .gantt-today-line {
@@ -217,7 +217,7 @@
   .gantt-bar.is-done span { text-decoration: line-through; }
   .gantt-bar:hover { filter: brightness(1.18); }
   .gantt-dot {
-    position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%;
+    position: absolute; top: 20px; width: 14px; height: 14px; border-radius: 50%;
     transform: translate(-50%, -50%); cursor: pointer; border: 2px solid rgba(0,0,0,.35);
     box-shadow: 0 1px 3px rgba(var(--shadow-rgb),.5); z-index: 3;
   }
@@ -1444,10 +1444,6 @@
   $('tkSaveBtn').addEventListener('click', () => saveTask(false));
   $('tkSaveMoreBtn').addEventListener('click', () => saveTask(true));
 
-  // フールプルーフ：同じプロジェクトの中で、日付のあるタスク同士の期間が重ならないように（終了日＝次の開始日はOK）
-  function findOverlap(pid, s, e, excludeId) {
-    return tasks.find((t) => t.projectId === pid && t.id !== excludeId && t.startDate && t.endDate && s < t.endDate && e > t.startDate) || null;
-  }
   async function saveTask(keepOpen) {
     const err = $('tkError');
     const fail = (m) => { err.textContent = m; err.classList.add('is-shown'); };
@@ -1459,8 +1455,6 @@
     if (s && !e) e = s; // 片方だけなら1日のタスクにする
     if (e && !s) s = e;
     if (s && e && e < s) return fail('終了日は、開始日と同じか後の日にしてください。');
-    const ov = s && e ? findOverlap(pid, s, e, tkId) : null;
-    if (ov) return fail(`同じプロジェクトの「${ov.title}」（${md(ov.startDate)}〜${md(ov.endDate)}）と期間が重なっています。日付を調整してください。`);
     err.classList.remove('is-shown');
     const old = tkId ? tasks.find((x) => x.id === tkId) : null;
     if (tkId && !old) { closeTaskEdit(); return; }
@@ -1774,6 +1768,35 @@
     if (diffDays(start, end) > MAX_RANGE_DAYS) end = formatDateStr(new Date(parseDateStr(start).getTime() + MAX_RANGE_DAYS * 86400000)); // 異常に離れた日付で描画が重くならないように
     return { start, end };
   }
+  const GANTT_PAD = 6, GANTT_LANE_H = 34;
+  const laneRowH = (lanes) => Math.max(1, lanes) * GANTT_LANE_H + GANTT_PAD;
+  function ganttLayout(p, start, totalDays) {
+    const items = [];
+    const single = new Map();
+    tasksOfProject(p.id).forEach((t) => {
+      if (!t.startDate || !t.endDate || t.endDate < t.startDate) return;
+      if (t.startDate === t.endDate) { const l = single.get(t.startDate) || []; l.push(t); single.set(t.startDate, l); return; }
+      let days = diffDays(t.startDate, t.endDate) + 1;
+      if (days > MAX_BAR_DAYS) days = MAX_BAR_DAYS;
+      const off = diffDays(start, t.startDate);
+      if (off + days < 0 || off > totalDays) return;
+      items.push({ kind: 'bar', task: t, a: off, b: off + days - 1 });
+    });
+    single.forEach((list, ds) => {
+      const off = diffDays(start, ds);
+      if (off < 0 || off > totalDays) return;
+      items.push({ kind: 'dot', list, ds, a: off, b: off });
+    });
+    items.sort((x, y) => x.a - y.a || y.b - x.b);
+    const laneEnds = []; // 段ごとに、最後に置いたものの { b, kind }
+    items.forEach((it) => {
+      let lane = laneEnds.findIndex((le) => it.a > le.b || (it.a === le.b && it.kind === 'bar' && le.kind === 'bar'));
+      if (lane < 0) { lane = laneEnds.length; laneEnds.push(null); }
+      laneEnds[lane] = { b: it.b, kind: it.kind };
+      it.lane = lane;
+    });
+    return { items, lanes: laneEnds.length };
+  }
   function renderGantt() {
     const rows = orderedProjects();
     if (!rows.length) {
@@ -1789,8 +1812,9 @@
     const startMs = parseDateStr(start).getTime();
     const dayInfo = Array.from({ length: totalDays }, (_, i) => { const d = new Date(startMs + i * 86400000); return { d, str: formatDateStr(d), we: d.getDay() === 0 || d.getDay() === 6 }; });
 
-    ganttSide.innerHTML = '<div class="gantt-side-head">プロジェクト</div>' + rows.map((p) =>
-      `<div class="gantt-side-row" data-pid="${escapeHtml(p.id)}"><i class="pg-swatch" style="background:${brandColor(p) || 'var(--text-faint)'}"></i><span class="name">${escapeHtml(p.name)}</span></div>`).join('');
+    const layouts = rows.map((p) => ganttLayout(p, start, totalDays));
+    ganttSide.innerHTML = '<div class="gantt-side-head">プロジェクト</div>' + rows.map((p, i) =>
+      `<div class="gantt-side-row" data-pid="${escapeHtml(p.id)}" style="height:${laneRowH(layouts[i].lanes)}px"><i class="pg-swatch" style="background:${brandColor(p) || 'var(--text-faint)'}"></i><span class="name">${escapeHtml(p.name)}</span></div>`).join('');
 
     ganttGrid.style.width = W + 'px';
     ganttGrid.innerHTML = '';
@@ -1800,41 +1824,40 @@
     ganttGrid.appendChild(head);
     const cellsHtml = dayInfo.map((x) => `<div class="gantt-cell${x.we ? ' is-weekend' : ''}" style="width:${DAY_WIDTH}px"></div>`).join('');
 
-    rows.forEach((p) => {
+    rows.forEach((p, i) => {
       const color = brandColor(p) || '#9aa5ab';
+      const { items, lanes } = layouts[i];
       const row = document.createElement('div');
       row.className = 'gantt-body-row'; row.style.width = W + 'px';
+      row.style.height = laneRowH(lanes) + 'px';
       row.innerHTML = cellsHtml;
-      const single = new Map();
-      tasksOfProject(p.id).forEach((t) => {
-        if (!t.startDate || !t.endDate || t.endDate < t.startDate) return;
-        if (t.startDate === t.endDate) { const l = single.get(t.startDate) || []; l.push(t); single.set(t.startDate, l); return; }
-        let days = diffDays(t.startDate, t.endDate) + 1;
-        if (days > MAX_BAR_DAYS) days = MAX_BAR_DAYS;
-        const off = diffDays(start, t.startDate);
-        if (off + days < 0 || off > totalDays) return;
-        const left = off * DAY_WIDTH + DAY_WIDTH / 2;
-        const right = (off + days - 1) * DAY_WIDTH + DAY_WIDTH / 2;
-        const bar = document.createElement('div');
-        bar.className = 'gantt-bar' + (t.done ? ' is-done' : '');
-        bar.style.left = left + 'px';
-        bar.style.width = Math.max(DAY_WIDTH / 2 - 2, right - left - 2) + 'px';
-        bar.style.background = color; bar.style.color = '#0a0a0a';
-        bar.title = `${t.title}（${md(t.startDate)}〜${md(t.endDate)}）`;
-        bar.innerHTML = `<span>${escapeHtml(t.title)}</span>`;
-        bar.addEventListener('click', () => openTaskEdit(t.id));
-        row.appendChild(bar);
-      });
-      single.forEach((list, ds) => {
-        const off = diffDays(start, ds);
-        if (off < 0 || off > totalDays) return;
-        const dot = document.createElement('div');
-        dot.className = 'gantt-dot' + (list.every((t) => t.done) ? ' is-done' : '');
-        dot.style.left = (off * DAY_WIDTH + DAY_WIDTH / 2) + 'px';
-        dot.style.background = color;
-        dot.title = list.length === 1 ? `${list[0].title}（${md(ds)}）` : `${md(ds)}：${list.length}件のタスク`;
-        dot.addEventListener('click', () => { if (list.length === 1) openTaskEdit(list[0].id); else openDotPicker(list); });
-        row.appendChild(dot);
+      items.forEach((it) => {
+        const top = GANTT_PAD + it.lane * GANTT_LANE_H;
+        if (it.kind === 'bar') {
+          const t = it.task;
+          const left = it.a * DAY_WIDTH + DAY_WIDTH / 2;
+          const right = it.b * DAY_WIDTH + DAY_WIDTH / 2;
+          const bar = document.createElement('div');
+          bar.className = 'gantt-bar' + (t.done ? ' is-done' : '');
+          bar.style.left = left + 'px';
+          bar.style.top = top + 'px';
+          bar.style.width = Math.max(DAY_WIDTH / 2 - 2, right - left - 2) + 'px';
+          bar.style.background = color; bar.style.color = '#0a0a0a';
+          bar.title = `${t.title}（${md(t.startDate)}〜${md(t.endDate)}）`;
+          bar.innerHTML = `<span>${escapeHtml(t.title)}</span>`;
+          bar.addEventListener('click', () => openTaskEdit(t.id));
+          row.appendChild(bar);
+        } else {
+          const list = it.list, ds = it.ds;
+          const dot = document.createElement('div');
+          dot.className = 'gantt-dot' + (list.every((t) => t.done) ? ' is-done' : '');
+          dot.style.left = (it.a * DAY_WIDTH + DAY_WIDTH / 2) + 'px';
+          dot.style.top = (top + 14) + 'px';
+          dot.style.background = color;
+          dot.title = list.length === 1 ? `${list[0].title}（${md(ds)}）` : `${md(ds)}：${list.length}件のタスク`;
+          dot.addEventListener('click', () => { if (list.length === 1) openTaskEdit(list[0].id); else openDotPicker(list); });
+          row.appendChild(dot);
+        }
       });
       ganttGrid.appendChild(row);
     });
@@ -1842,7 +1865,7 @@
       const line = document.createElement('div');
       line.className = 'gantt-today-line';
       line.style.left = (diffDays(start, today) * DAY_WIDTH + DAY_WIDTH / 2) + 'px';
-      line.style.height = (34 + rows.length * 40) + 'px';
+      line.style.height = (34 + layouts.reduce((n, l) => n + laneRowH(l.lanes), 0)) + 'px';
       ganttGrid.appendChild(line);
     }
   }
