@@ -43,7 +43,7 @@
   // SIDE-OPSの版（yyyymmddnn の数値）。どれかのアプリでデータの形（レコードの
   // 項目・DBの版）を変えたら必ず上げる。自分より新しい版の端末が書いたファイルを
   // 見つけたら同期を止める（古い版が新しい項目を知らずに上書きして消すのを防ぐ）
-  const SYNC_APP_BUILD = 2026112902; // 2026-11-29：RECON の DB を2に（スキの記録 likes・メンバー一覧 settings の membership）
+  const SYNC_APP_BUILD = 2026112903; // 2026-11-29：DONE MORE の DB を2に（categories・brands・workbenches・images、プロジェクト・タスクの項目）
   const FORMAT_VERSION = 1;
   const SYNC_DB_NAME = 'sideops_sync';
   const SYNC_DB_VERSION = 3; // 2：同期の記録（journal）を追加、3：同期のログ（runlog。かかった時間）を追加
@@ -83,7 +83,7 @@
     { name: 'sideops_prompt_gallery_red', label: 'PROMPTGALLERY RED', version: 2 },
     { name: 'sideops_scaffold', label: 'SCAFFOLD', version: 1 },
     { name: 'sideops_scribit', label: 'SCRIBIT', version: 1 },
-    { name: 'sideops_donemore', label: 'DONE MORE', version: 1 },
+    { name: 'sideops_donemore', label: 'DONE MORE', version: 2 }, // 2：カード表示へ作り直し（カテゴリ・ブランド・ワークベンチ・カードの画像。2026-11-29）
     { name: 'sideops_discotica', label: 'Discotica', version: 1 },
     { name: 'sideops_manuscript', label: 'MANUSCRIPT', version: 3 },
     { name: 'sideops_mindframe', label: 'MINDFRAME', version: 1, excludeStores: ['views'] }, // 表示位置・ズームは端末ごと

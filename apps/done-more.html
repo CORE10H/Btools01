@@ -45,11 +45,11 @@
 
   /* ---- top bar ---- */
   .app-bar {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    display: flex; align-items: center; gap: 10px;
     padding: 10px 16px; border-bottom: 1px solid var(--line-soft); flex-shrink: 0;
   }
-  .app-bar .app-title { font-family: var(--font-display); font-size: 13px; color: var(--cyan); letter-spacing: .04em; white-space: nowrap; }
-  .bar-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .app-bar .app-title { font-family: var(--font-display); font-size: 13px; color: var(--cyan); letter-spacing: .04em; white-space: nowrap; margin-right: auto; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  @media (max-width: 560px) { .app-bar { padding: 8px 12px; } }
 
   .view-toggle { display: flex; border: 1px solid var(--line); flex-shrink: 0; }
   .view-toggle button {
@@ -58,17 +58,6 @@
   }
   .view-toggle button:last-child { border-right: none; }
   .view-toggle button.active { color: var(--cyan); background: var(--cyan-dim); }
-  .bar-tools { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  /* 狭い画面（スマホの縦向きなど）では1段に収まらず、右にはみ出していた。
-     2段にする（2026-10-06）：1段目＝タイトルと☰、2段目＝一覧/ガントの切り替えと追加ボタン。
-     .bar-right を display: contents にして、中身を .app-bar の並びに直接参加させる */
-  @media (max-width: 560px) {
-    .app-bar { flex-wrap: wrap; row-gap: 8px; column-gap: 8px; padding: 8px 12px; }
-    .app-bar .app-title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    .bar-right { display: contents; }
-    .bar-tools { order: 1; flex: 1 1 100%; }
-    .bar-tools .view-toggle { margin-right: auto; }
-  }
 
   .btn {
     font-family: var(--font-body); font-size: 11px; color: var(--text-dim);
@@ -80,83 +69,101 @@
   .btn.primary:hover { background: var(--cyan-dim); }
   .btn.danger { border-color: var(--magenta-dim); color: var(--magenta); }
   .btn.danger:hover { background: var(--magenta-dim); }
+  .btn.small { font-size: 10.5px; padding: 4px 9px; }
   .btn:disabled { opacity: .35; cursor: not-allowed; }
   .btn:disabled:hover { border-color: var(--line); color: var(--text-dim); background: transparent; }
 
-  .menu-wrap { position: relative; flex-shrink: 0; }
-  .hamburger-btn {
-    width: 30px; height: 30px; background: transparent; border: 1px solid var(--line);
-    color: var(--text-dim); font-size: 14px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
+  /* 四角いアイコンボタン（＋・⚙・✕・↑↓・🗑） */
+  .icon-btn {
+    width: 30px; height: 30px; flex-shrink: 0; background: transparent; border: 1px solid var(--line);
+    color: var(--text-dim); font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 1;
   }
-  .hamburger-btn:hover, .hamburger-btn.is-active { border-color: var(--cyan-dim); color: var(--cyan); }
+  .icon-btn:hover, .icon-btn.is-active { border-color: var(--cyan-dim); color: var(--cyan); }
+  .icon-btn.danger:hover { border-color: var(--magenta-dim); color: var(--magenta); }
+  .icon-btn.sm { width: 24px; height: 24px; font-size: 11px; }
+  .icon-btn:disabled { opacity: .3; cursor: not-allowed; }
+  .icon-btn svg { width: 15px; height: 15px; }
+
+  .menu-wrap { position: relative; flex-shrink: 0; }
   .menu-panel {
-    position: absolute; top: calc(100% + 6px); right: 0; width: 200px;
+    position: absolute; top: calc(100% + 6px); right: 0; width: 220px;
     background: var(--panel); border: 1px solid var(--line); z-index: 40; display: none;
-    padding: 6px;
+    padding: 6px; box-shadow: 0 6px 20px rgba(var(--shadow-rgb), .5);
   }
   .menu-panel.is-open { display: block; }
   .menu-panel-item {
-    width: 100%; text-align: left; background: transparent; border: none;
+    display: block; width: 100%; text-align: left; background: transparent; border: none;
     color: var(--text-dim); font-size: 12px; padding: 9px 10px; cursor: pointer;
   }
   .menu-panel-item:hover { background: var(--bg-alt); color: var(--cyan); }
   .menu-panel-item.danger:hover { color: var(--magenta); }
+  .menu-sep { height: 1px; background: var(--line-soft); margin: 4px 2px; }
 
   .app-body { flex: 1; overflow: hidden; min-height: 0; position: relative; display: flex; flex-direction: column; }
 
   .empty-state {
-    height: 100%; display: flex; align-items: center; justify-content: center; text-align: center;
-    color: var(--text-faint); flex-direction: column; gap: 10px; padding: 40px;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    color: var(--text-faint); flex-direction: column; gap: 10px; padding: 40px 16px;
   }
   .empty-state .big { font-family: var(--font-display); font-size: 13px; color: var(--text-dim); letter-spacing: .04em; }
-  .empty-state .small { font-size: 11px; max-width: 340px; line-height: 1.8; }
+  .empty-state .small { font-size: 11px; max-width: 360px; line-height: 1.8; }
 
   /* =====================================================================
-     一覧ビュー
+     カードの一覧（カテゴリごとにプロジェクトのカードを並べる）
   ===================================================================== */
-  #listView { flex: 1; overflow-y: auto; padding: 16px; min-height: 0; }
-  .project-group { margin-bottom: 22px; }
-  .project-group:last-child { margin-bottom: 0; }
-  .project-group-head {
-    display: flex; align-items: center; gap: 10px; padding: 7px 10px;
-    background: var(--panel); border: 1px solid var(--line); border-left-width: 4px;
-    margin-bottom: 8px;
-  }
-  .project-group-head .pg-swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-  .project-group-head .pg-name { font-family: var(--font-display); font-size: 13px; letter-spacing: .03em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .project-group-head .pg-count { font-size: 10.5px; color: var(--text-faint); flex-shrink: 0; }
-  .project-group-head .pg-actions { display: flex; gap: 4px; flex-shrink: 0; opacity: 0; transition: opacity .12s ease; }
-  .project-group-head:hover .pg-actions { opacity: 1; }
-  .pg-actions button {
-    width: 20px; height: 20px; background: transparent; border: 1px solid var(--line);
-    color: var(--text-faint); font-size: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center;
-  }
-  .pg-actions button:hover { border-color: var(--cyan-dim); color: var(--cyan); }
-  .pg-actions button.pg-del:hover { border-color: var(--magenta-dim); color: var(--magenta); }
+  #boardView { flex: 1; overflow-y: auto; padding: 16px; min-height: 0; }
+  @media (max-width: 560px) { #boardView { padding: 14px 12px; } }
+  .cat-section { margin-bottom: 26px; }
+  .cat-section:last-child { margin-bottom: 4px; }
+  .cat-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .cat-name { font-size: 14px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cat-section.is-uncat .cat-name { color: var(--text-dim); font-weight: 500; }
+  .cat-count { font-family: var(--font-display); font-size: 12px; color: var(--cyan); flex-shrink: 0; }
+  .cat-head .icon-btn { margin-left: 2px; }
+  .cat-line { flex: 1; height: 1px; background: var(--line-soft); }
+  .cat-empty { font-size: 11px; color: var(--text-faint); padding: 14px 12px; border: 1px dashed var(--line); line-height: 1.7; }
 
-  .task-row {
-    display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 18px;
-    border: 1px solid var(--line-soft); border-top: none; background: var(--bg-alt);
-    cursor: pointer;
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+  .p-card {
+    --brand: var(--line-soft);
+    background: var(--bg-alt); border: 2px solid var(--brand); cursor: pointer; text-align: left;
+    display: flex; flex-direction: column; overflow: hidden; padding: 0; position: relative;
+    transition: transform .12s ease, box-shadow .12s ease;
   }
-  .project-group .task-row:first-of-type { border-top: 1px solid var(--line-soft); }
-  .task-row:hover { background: var(--panel-hi); }
-  .task-row.is-done { opacity: .5; }
-  .task-row .t-check {
-    width: 16px; height: 16px; flex-shrink: 0; cursor: pointer; accent-color: var(--cyan);
+  .p-card.no-brand { border-width: 1px; }
+  .p-card:hover, .p-card:focus-visible { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(var(--shadow-rgb), .45); outline: none; }
+  .pc-cover {
+    position: relative; aspect-ratio: 16 / 9; overflow: hidden; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 28%, var(--panel)) 0%, var(--panel) 70%);
   }
-  .task-row .t-title { flex: 1; font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .task-row.is-done .t-title { text-decoration: line-through; }
-  .task-row .t-dates { font-size: 10.5px; color: var(--text-faint); flex-shrink: 0; white-space: nowrap; }
-  .task-row .t-del {
-    width: 20px; height: 20px; background: transparent; border: 1px solid var(--line);
-    color: var(--text-faint); font-size: 10px; cursor: pointer; opacity: 0; transition: opacity .12s ease;
-    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  .p-card.no-brand .pc-cover { background: var(--panel); }
+  .pc-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .pc-cover img.sideops-framed { position: absolute; max-width: none; object-fit: fill; }
+  .pc-type { font-size: 19px; font-weight: 600; letter-spacing: .06em; color: var(--text-dim); padding: 0 16px; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .pc-brand {
+    position: absolute; left: 8px; top: 8px; font-size: 10px; padding: 2px 8px; max-width: calc(100% - 70px);
+    background: var(--brand); color: var(--on-accent); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
-  .task-row:hover .t-del { opacity: 1; }
-  .task-row .t-del:hover { border-color: var(--magenta-dim); color: var(--magenta); }
-  .project-empty-hint { padding: 10px 18px; font-size: 11px; color: var(--text-faint); border: 1px solid var(--line-soft); border-top: none; background: var(--bg-alt); }
+  .pc-ratio {
+    position: absolute; right: 8px; top: 8px; font-family: var(--font-display); font-size: 12px; font-weight: 700;
+    padding: 1px 7px; background: rgba(var(--bg-rgb), .72); color: var(--text); letter-spacing: .03em;
+  }
+  .pc-stamp {
+    position: absolute; right: 10px; bottom: 10px; font-family: var(--font-display); font-weight: 700; font-size: 15px; letter-spacing: .14em;
+    color: var(--cyan); border: 2px solid var(--cyan); padding: 0 8px; transform: rotate(-8deg); background: rgba(var(--bg-rgb), .65);
+  }
+  .pc-info { padding: 9px 12px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .pc-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pc-bar { height: 4px; background: var(--line-soft); overflow: hidden; }
+  .pc-bar > i { display: block; height: 100%; background: var(--brand); transition: width .3s ease; }
+  .p-card.no-brand .pc-bar > i { background: var(--cyan); }
+  .pc-next { font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pc-next b { color: var(--text-faint); font-weight: 500; margin-right: 4px; }
+  .pc-sched { font-size: 11px; color: var(--text-faint); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .pc-sched .rel { font-family: var(--font-display); font-size: 12px; font-weight: 600; color: var(--text-dim); }
+  .pc-sched.is-soon .rel { color: var(--amber); }
+  .pc-sched.is-over .rel { color: var(--magenta); }
+  .pc-sched.is-done .rel { color: var(--cyan); }
 
   /* =====================================================================
      ガントビュー
@@ -173,9 +180,10 @@
   }
   .gantt-side-row {
     height: 40px; flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 0 10px;
-    border-bottom: 1px solid var(--line-soft); font-size: 11.5px; overflow: hidden;
+    border-bottom: 1px solid var(--line-soft); font-size: 11.5px; overflow: hidden; cursor: pointer;
   }
-  .gantt-side-row .pg-swatch { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .gantt-side-row:hover { background: var(--panel-hi); }
+  .pg-swatch { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
   .gantt-side-row span.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .gantt-scroll { flex: 1; overflow: auto; min-width: 0; position: relative; }
@@ -190,16 +198,13 @@
   }
   .gantt-day-col.is-today { color: var(--cyan); font-weight: 600; }
   .gantt-day-col.is-weekend { background: rgba(var(--text-rgb), .03); }
-
   .gantt-body-row { display: flex; height: 40px; position: relative; border-bottom: 1px solid var(--line-soft); }
   .gantt-cell { flex-shrink: 0; border-right: 1px solid var(--line-soft); }
   .gantt-cell.is-weekend { background: rgba(var(--text-rgb), .03); }
-
   .gantt-today-line {
     position: absolute; top: 0; bottom: 0; width: 1px; background: var(--magenta);
     z-index: 4; pointer-events: none; box-shadow: 0 0 6px rgba(var(--magenta-rgb),.6);
   }
-
   .gantt-bar {
     position: absolute; top: 6px; height: 28px; border-radius: 3px;
     display: flex; align-items: center; padding: 0 8px; overflow: hidden;
@@ -211,7 +216,6 @@
   .gantt-bar.is-done { opacity: .45; }
   .gantt-bar.is-done span { text-decoration: line-through; }
   .gantt-bar:hover { filter: brightness(1.18); }
-
   .gantt-dot {
     position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%;
     transform: translate(-50%, -50%); cursor: pointer; border: 2px solid rgba(0,0,0,.35);
@@ -219,45 +223,47 @@
   }
   .gantt-dot.is-done { opacity: .45; }
   .gantt-dot:hover { filter: brightness(1.25); }
-
-  .dot-pick-item {
-    display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--bg-alt);
-    border: 1px solid var(--line); cursor: pointer; font-size: 12px; text-align: left;
-  }
-  .dot-pick-item:hover { border-color: var(--cyan-dim); color: var(--cyan); }
-  .dot-pick-item .dpi-swatch { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
-  .dot-pick-item span.dpi-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
   .gantt-empty-hint {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     color: var(--text-faint); font-size: 11px; text-align: center; padding: 30px; pointer-events: none;
   }
+  .dot-pick-item {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--bg-alt);
+    border: 1px solid var(--line); cursor: pointer; font-size: 12px; text-align: left; width: 100%;
+  }
+  .dot-pick-item:hover { border-color: var(--cyan-dim); color: var(--cyan); }
+  .dot-pick-item span.dpi-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* =====================================================================
-     プロジェクト作成モーダル
+     モーダル共通
   ===================================================================== */
   .modal-overlay {
     position: fixed; inset: 0; background: rgba(var(--scrim-rgb),.6); display: none;
     align-items: center; justify-content: center; z-index: 50; padding: 20px;
   }
   .modal-overlay.is-open { display: flex; }
+  @media (max-width: 560px) { .modal-overlay { padding: 12px; } }
   .modal {
-    width: 100%; max-width: 380px; background: var(--panel); border: 1px solid var(--line);
+    width: 100%; max-width: 400px; background: var(--panel); border: 1px solid var(--line);
     padding: 18px 20px 20px; max-height: 90vh; overflow-y: auto;
   }
+  @media (max-width: 560px) { .modal { padding: 16px 14px 16px; } }
   .modal-head {
-    display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 16px;
     padding-bottom: 10px; border-bottom: 1px solid var(--line-soft);
   }
-  .modal-title { font-family: var(--font-display); font-size: 13px; color: var(--text); letter-spacing: .04em; }
+  .modal-title { font-family: var(--font-display); font-size: 13px; color: var(--text); letter-spacing: .04em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .modal-close {
-    width: 22px; height: 22px; background: transparent; border: 1px solid var(--line);
+    width: 26px; height: 26px; flex-shrink: 0; background: transparent; border: 1px solid var(--line);
     color: var(--text-faint); font-size: 12px; cursor: pointer;
   }
   .modal-close:hover { border-color: var(--magenta-dim); color: var(--magenta); }
 
   .field-group { margin-bottom: 14px; }
-  .field-label { font-size: 10.5px; color: var(--text-faint); margin-bottom: 5px; letter-spacing: .03em; }
+  .field-label { font-size: 10.5px; color: var(--text-faint); margin-bottom: 5px; letter-spacing: .03em; display: flex; align-items: center; gap: 8px; }
+  .field-label .link-btn { margin-left: auto; }
+  .link-btn { background: none; border: none; color: var(--text-faint); font-size: 10.5px; cursor: pointer; text-decoration: underline; padding: 0; }
+  .link-btn:hover { color: var(--cyan); }
   .field-input, .field-select {
     width: 100%; background: var(--bg-alt); border: 1px solid var(--line); padding: 8px 10px;
     font-size: 12px; color: var(--text); outline: none;
@@ -265,21 +271,89 @@
   .field-input:focus, .field-select:focus { border-color: var(--cyan-dim); }
   .field-row { display: flex; gap: 10px; }
   .field-row .field-group { flex: 1; min-width: 0; }
-  .field-error {
-    font-size: 10.5px; color: var(--magenta); margin-top: 5px; line-height: 1.6; display: none;
-  }
+  .field-note { font-size: 10.5px; color: var(--text-faint); margin-top: 5px; line-height: 1.6; }
+  .field-error { font-size: 10.5px; color: var(--magenta); margin: -4px 0 10px; line-height: 1.6; display: none; }
   .field-error.is-shown { display: block; }
+  .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
 
-  .color-swatch-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 4px; }
-  .color-swatch {
-    width: 22px; height: 22px; border-radius: 50%; cursor: pointer; border: 2px solid transparent;
+  /* チップ（ブランド・ワークベンチを選ぶ） */
+  .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 11px; padding: 5px 10px; border: 1px solid var(--line); background: var(--bg-alt); color: var(--text-dim);
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
   }
+  .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip:hover { border-color: var(--cyan-dim); }
+  .chip.is-on { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-dim); }
+  .chip.brand-chip.is-on { border-color: var(--chip-c, var(--cyan)); background: color-mix(in srgb, var(--chip-c, var(--cyan)) 22%, var(--bg-alt)); color: var(--text); }
+  .chip.add-chip { border-style: dashed; color: var(--text-faint); }
+  .chip-add-input { width: 130px; font-size: 11px; padding: 5px 8px; background: var(--bg-alt); border: 1px solid var(--cyan-dim); color: var(--text); outline: none; }
+  .seg { display: flex; border: 1px solid var(--line); width: fit-content; margin-bottom: 8px; }
+  .seg button { background: transparent; border: none; border-right: 1px solid var(--line); font-size: 11px; color: var(--text-dim); padding: 6px 12px; cursor: pointer; }
+  .seg button:last-child { border-right: none; }
+  .seg button.is-on { background: var(--cyan-dim); color: var(--cyan); }
+
+  .color-swatch-row { display: flex; flex-wrap: wrap; gap: 7px; }
+  .color-swatch { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; padding: 0; }
   .color-swatch.is-selected { border-color: var(--text); }
 
-  .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  /* 表紙画像の欄 */
+  .cover-edit { display: flex; gap: 10px; align-items: flex-start; }
+  .cover-prev { width: 140px; aspect-ratio: 16 / 9; background: var(--bg-alt); border: 1px dashed var(--line); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--text-faint); flex-shrink: 0; }
+  .cover-prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cover-prev img.sideops-framed { position: absolute; max-width: none; object-fit: fill; }
+  .cover-btns { display: flex; flex-direction: column; gap: 6px; }
 
-  /* 完了したタスクを片付ける：完了済みのタスクだけを並べ、チェックしたものを消す */
-  .btn.small { font-size: 10.5px; padding: 4px 9px; }
+  /* =====================================================================
+     カードを開いたときのパネル（タスクの一覧）
+  ===================================================================== */
+  .proj-modal { max-width: 480px; padding: 0; border-top: 4px solid var(--brand, var(--line)); display: flex; flex-direction: column; overflow: hidden; }
+  .pm-head { display: flex; align-items: flex-start; gap: 8px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line-soft); position: relative; }
+  .pm-titles { flex: 1; min-width: 0; }
+  .pm-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pm-sub { font-size: 10.5px; color: var(--text-faint); margin-top: 3px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .pm-sub .brand-tag { color: var(--on-accent); background: var(--brand, var(--line)); padding: 0 6px; font-weight: 600; }
+  .pm-tools { display: flex; gap: 6px; flex-shrink: 0; }
+  .pm-prog { padding: 8px 16px 10px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line-soft); }
+  .pm-prog .pc-bar { flex: 1; }
+  .pm-prog .pc-bar > i { background: var(--brand, var(--cyan)); }
+  .pm-prog .num { font-family: var(--font-display); font-size: 13px; font-weight: 600; color: var(--text-dim); flex-shrink: 0; }
+  .pm-gear-menu { position: absolute; right: 16px; top: 48px; width: 230px; z-index: 5; }
+  .pm-modebar { display: flex; align-items: center; gap: 6px; padding: 8px 16px; background: var(--panel-hi); border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; font-size: 11px; color: var(--text-dim); }
+  .pm-modebar .lead { margin-right: auto; }
+  .pm-modebar strong { color: var(--magenta); font-family: var(--font-display); font-size: 14px; }
+  .pm-list { overflow-y: auto; flex: 1; min-height: 80px; max-height: 60vh; }
+  .pm-empty { padding: 26px 16px; text-align: center; font-size: 11.5px; color: var(--text-faint); line-height: 1.8; }
+  .t-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 16px; border-bottom: 1px solid var(--line-soft); }
+  .t-row:last-child { border-bottom: none; }
+  .t-row.is-done .t-title { text-decoration: line-through; color: var(--text-faint); }
+  .t-row.is-picked { background: rgba(var(--magenta-dim-rgb), .4); }
+  .t-check { width: 18px; height: 18px; margin-top: 1px; flex-shrink: 0; cursor: pointer; accent-color: var(--cyan); }
+  .t-row.mode-select .t-check { accent-color: var(--magenta); }
+  .t-main { flex: 1; min-width: 0; }
+  .t-title { display: block; width: 100%; text-align: left; background: none; border: none; font-size: 12.5px; color: var(--text); cursor: pointer; padding: 0; line-height: 1.5; word-break: break-word; }
+  .t-title:hover { color: var(--cyan); }
+  .t-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; align-items: center; }
+  .wb-tag { font-size: 10px; padding: 1px 6px; border: 1px solid var(--line); color: var(--text-dim); }
+  .t-dates { font-size: 10.5px; color: var(--text-faint); }
+  .t-dates.is-over { color: var(--magenta); }
+  .t-move { display: flex; gap: 4px; flex-shrink: 0; }
+
+  /* 管理（カテゴリ・ブランド・ワークベンチ）とプロジェクトの削除の一覧 */
+  .mg-list { border: 1px solid var(--line-soft); margin-bottom: 12px; max-height: 50vh; overflow-y: auto; }
+  .mg-row { display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; }
+  .mg-row:last-child { border-bottom: none; }
+  .mg-row .field-input { flex: 1; min-width: 120px; padding: 6px 8px; }
+  .mg-row .mg-colors { flex-basis: 100%; padding: 2px 0 2px; }
+  .mg-row .mg-colors .color-swatch { width: 18px; height: 18px; }
+  .mg-row .mg-label { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mg-row .mg-sub { font-size: 10.5px; color: var(--text-faint); flex-shrink: 0; }
+  .mg-empty { padding: 16px 12px; font-size: 11.5px; color: var(--text-faint); text-align: center; }
+  .mg-group { padding: 6px 8px; font-size: 10.5px; color: var(--text-faint); background: var(--panel-hi); border-bottom: 1px solid var(--line-soft); }
+  .mg-add { display: flex; gap: 8px; }
+  .mg-add .field-input { flex: 1; min-width: 0; }
+
+  /* 完了したタスクを片付ける */
   .cleanup-modal { max-width: 460px; }
   .cleanup-lead { font-size: 11px; color: var(--text-dim); line-height: 1.7; margin-bottom: 10px; }
   .cleanup-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -289,63 +363,60 @@
   .cleanup-empty { padding: 18px 12px; font-size: 11.5px; color: var(--text-faint); text-align: center; }
   .cleanup-group-head { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--panel-hi); font-size: 11.5px; cursor: pointer; border-top: 1px solid var(--line-soft); }
   .cleanup-group-head:first-child { border-top: none; }
-  .cleanup-group-head .pg-swatch { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
   .cleanup-group-head .cg-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cleanup-group-head .cg-count { font-size: 10.5px; color: var(--text-faint); flex-shrink: 0; }
   .cleanup-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px 7px 18px; border-top: 1px solid var(--line-soft); cursor: pointer; font-size: 12px; }
   .cleanup-row:hover { background: var(--panel-hi); }
   .cleanup-row.is-picked { background: rgba(var(--magenta-dim-rgb), .4); }
   .cleanup-row input, .cleanup-group-head input { width: 15px; height: 15px; accent-color: var(--magenta); flex-shrink: 0; cursor: pointer; margin: 0; }
-  .cleanup-row .t-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); }
-  .cleanup-row .t-dates { font-size: 10.5px; color: var(--text-faint); flex-shrink: 0; white-space: nowrap; }
+  .cleanup-row .c-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim); }
 
   .toast {
     position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(8px);
     background: var(--panel); border: 1px solid var(--cyan-dim); color: var(--cyan);
     font-size: 11px; padding: 8px 16px; opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease;
-    z-index: 60; max-width: 80vw; text-align: center;
+    z-index: 90; max-width: 86vw; text-align: center; line-height: 1.6;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .toast.is-error { border-color: var(--magenta-dim); color: var(--magenta); }
 
   .confirm-overlay {
     position: fixed; inset: 0; background: rgba(var(--scrim-rgb),.6); display: none;
-    align-items: center; justify-content: center; z-index: 70; padding: 20px;
+    align-items: center; justify-content: center; z-index: 80; padding: 20px;
   }
   .confirm-overlay.is-open { display: flex; }
-  .confirm-box {
-    width: 100%; max-width: 320px; background: var(--panel); border: 1px solid var(--magenta-dim); padding: 16px 18px;
-  }
-  .confirm-box .cf-msg { font-size: 12px; color: var(--text-dim); line-height: 1.6; margin-bottom: 14px; white-space: pre-line; }
+  .confirm-box { width: 100%; max-width: 340px; background: var(--panel); border: 1px solid var(--line); padding: 16px 18px; }
+  .confirm-box.is-danger { border-color: var(--magenta-dim); }
+  .confirm-box .cf-msg { font-size: 12px; color: var(--text-dim); line-height: 1.7; margin-bottom: 14px; white-space: pre-line; }
   .confirm-box .cf-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  input[type="file"].hidden-file { display: none; }
 </style>
 <script src="sideops-theme-bridge.js"></script>
+<script src="sideops-frame.js"></script>
 </head>
 <body>
 <div class="app-shell">
   <div class="app-bar">
     <span class="app-title">// DONE MORE</span>
-    <div class="bar-right">
-      <div class="bar-tools">
-        <div class="view-toggle">
-          <button type="button" id="tabListBtn" class="active">一覧</button>
-          <button type="button" id="tabGanttBtn">ガント</button>
-        </div>
-        <button class="btn" id="addProjectBtn">＋ プロジェクト</button>
-        <button class="btn primary" id="addTaskBtn">＋ タスク</button>
-      </div>
-      <div class="menu-wrap">
-        <button class="hamburger-btn" id="hamburgerBtn" title="設定メニュー">☰</button>
-        <div class="menu-panel" id="menuPanel">
-          <button class="menu-panel-item" id="menuItemProjectManage" type="button">プロジェクト管理</button>
-          <button class="menu-panel-item" id="menuItemCleanup" type="button">完了したタスクを片付ける</button>
-        </div>
+    <div class="view-toggle">
+      <button type="button" id="tabBoardBtn" class="active">カード</button>
+      <button type="button" id="tabGanttBtn">ガント</button>
+    </div>
+    <div class="menu-wrap">
+      <button class="icon-btn" id="hamburgerBtn" type="button" title="メニュー" aria-label="メニュー">☰</button>
+      <div class="menu-panel" id="menuPanel">
+        <button class="menu-panel-item" data-menu="category" type="button">カテゴリを追加・管理</button>
+        <button class="menu-panel-item" data-menu="brand" type="button">ブランドの管理</button>
+        <button class="menu-panel-item" data-menu="workbench" type="button">ワークベンチの管理</button>
+        <div class="menu-sep"></div>
+        <button class="menu-panel-item danger" data-menu="projdel" type="button">プロジェクトを削除</button>
+        <button class="menu-panel-item danger" data-menu="cleanup" type="button">完了したタスクを片付ける</button>
       </div>
     </div>
   </div>
 
   <div class="app-body">
-    <div id="listView"></div>
+    <div id="boardView"></div>
     <div id="ganttView" style="display:none;">
       <div class="gantt-side" id="ganttSide"></div>
       <div class="gantt-scroll" id="ganttScroll">
@@ -355,84 +426,171 @@
   </div>
 </div>
 
-<!-- プロジェクト作成／編集モーダル -->
-<div class="modal-overlay" id="projectModalOverlay">
+<!-- カードを開いたときのパネル：タスクの一覧・＋（タスクを追加）・⚙ -->
+<div class="modal-overlay" id="projOverlay">
+  <div class="modal proj-modal" id="projModal">
+    <div class="pm-head">
+      <div class="pm-titles">
+        <div class="pm-name" id="pmName"></div>
+        <div class="pm-sub" id="pmSub"></div>
+      </div>
+      <div class="pm-tools">
+        <button class="icon-btn" id="pmAddBtn" type="button" title="タスクを追加" aria-label="タスクを追加">＋</button>
+        <button class="icon-btn" id="pmGearBtn" type="button" title="このプロジェクトの操作" aria-label="このプロジェクトの操作">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button class="modal-close" id="pmCloseBtn" type="button" aria-label="閉じる">✕</button>
+      </div>
+      <div class="menu-panel pm-gear-menu" id="pmGearMenu">
+        <button class="menu-panel-item" data-gear="edit" type="button">プロジェクトを編集</button>
+        <button class="menu-panel-item" data-gear="reorder" type="button">タスクの順番を入れ替える</button>
+        <button class="menu-panel-item danger" data-gear="select" type="button">タスクを選んでまとめて削除</button>
+        <div class="menu-sep"></div>
+        <button class="menu-panel-item danger" data-gear="delete" type="button">プロジェクトを削除</button>
+      </div>
+    </div>
+    <div class="pm-prog" id="pmProg"></div>
+    <div class="pm-modebar" id="pmModeBar" style="display:none;"></div>
+    <div class="pm-list" id="pmList"></div>
+  </div>
+</div>
+
+<!-- プロジェクトの追加・編集 -->
+<div class="modal-overlay" id="projEditOverlay">
   <div class="modal">
     <div class="modal-head">
-      <span class="modal-title" id="projectModalTitle">新しいプロジェクト</span>
-      <button class="modal-close" id="projectModalCloseBtn">✕</button>
+      <span class="modal-title" id="peTitle">新しいプロジェクト</span>
+      <button class="modal-close" id="peCloseBtn" type="button" aria-label="閉じる">✕</button>
     </div>
     <div class="field-group">
-      <div class="field-label">プロジェクト名</div>
-      <input type="text" class="field-input" id="projectNameInput" maxlength="40" placeholder="例：アルファロメオ">
+      <div class="field-label">プロジェクト名（作品名）</div>
+      <input type="text" class="field-input" id="peName" maxlength="40" placeholder="例：作品A">
     </div>
     <div class="field-group">
-      <div class="field-label">カラー</div>
-      <div class="color-swatch-row" id="projectColorRow"></div>
+      <div class="field-label">カテゴリ</div>
+      <select class="field-select" id="peCategory"></select>
     </div>
-    <div class="field-error" id="projectFormError"></div>
+    <div class="field-group">
+      <div class="field-label">ブランド（誰の名義で出すか・カードの枠の色）<button class="link-btn" type="button" data-manage="brand">ブランドの管理</button></div>
+      <div class="chip-row" id="peBrands"></div>
+    </div>
+    <div class="field-group">
+      <div class="field-label">ワークベンチ（タスクを足すときの初期値）</div>
+      <div class="chip-row" id="peWorkbenches"></div>
+    </div>
+    <div class="field-group">
+      <div class="field-label">日程（カードの下に出る）</div>
+      <div class="seg" id="peSchedSeg">
+        <button type="button" data-sched="none">なし</button>
+        <button type="button" data-sched="deadline">締切日</button>
+        <button type="button" data-sched="period">予定期間</button>
+      </div>
+      <div class="field-row" id="peDeadlineRow">
+        <div class="field-group" style="margin-bottom:0;"><input type="date" class="field-input" id="peDeadline" aria-label="締切日"></div>
+      </div>
+      <div class="field-row" id="pePeriodRow">
+        <div class="field-group" style="margin-bottom:0;"><input type="date" class="field-input" id="pePeriodStart" aria-label="開始日"></div>
+        <div class="field-group" style="margin-bottom:0;"><input type="date" class="field-input" id="pePeriodEnd" aria-label="終了日"></div>
+      </div>
+      <div class="field-note" id="peSchedNote"></div>
+    </div>
+    <div class="field-group">
+      <div class="field-label">カードの画像（16:9）</div>
+      <div class="cover-edit">
+        <div class="cover-prev" id="peCoverPrev">画像なし</div>
+        <div class="cover-btns">
+          <button class="btn small" id="peCoverPick" type="button">画像を選ぶ</button>
+          <button class="btn small" id="peCoverFrame" type="button">見え方</button>
+          <button class="btn small danger" id="peCoverRemove" type="button">外す</button>
+        </div>
+      </div>
+      <input type="file" class="hidden-file" id="peCoverFile" accept="image/png,image/jpeg,image/webp,image/gif">
+    </div>
+    <div class="field-error" id="peError"></div>
     <div class="modal-footer">
-      <button class="btn" id="projectCancelBtn">キャンセル</button>
-      <button class="btn primary" id="projectSaveBtn">保存</button>
+      <button class="btn" id="peCancelBtn" type="button">キャンセル</button>
+      <button class="btn primary" id="peSaveBtn" type="button">保存</button>
     </div>
   </div>
 </div>
 
-<!-- タスク作成／編集モーダル -->
-<div class="modal-overlay" id="taskModalOverlay">
+<!-- タスクの追加・編集 -->
+<div class="modal-overlay" id="taskOverlay">
   <div class="modal">
     <div class="modal-head">
-      <span class="modal-title" id="taskModalTitle">新しいタスク</span>
-      <button class="modal-close" id="taskModalCloseBtn">✕</button>
-    </div>
-    <div class="field-group">
-      <div class="field-label">所属プロジェクト</div>
-      <select class="field-select" id="taskProjectSelect"></select>
+      <span class="modal-title" id="tkTitle">新しいタスク</span>
+      <button class="modal-close" id="tkCloseBtn" type="button" aria-label="閉じる">✕</button>
     </div>
     <div class="field-group">
       <div class="field-label">タスク名</div>
-      <input type="text" class="field-input" id="taskTitleInput" maxlength="60" placeholder="例：プロット作成：アーサー王の帰還">
+      <input type="text" class="field-input" id="tkName" maxlength="60" placeholder="例：この作品を推敲する">
+    </div>
+    <div class="field-group">
+      <div class="field-label">ワークベンチ（どこで作業するか・いくつでも）</div>
+      <div class="chip-row" id="tkWorkbenches"></div>
     </div>
     <div class="field-row">
       <div class="field-group">
-        <div class="field-label">開始日</div>
-        <input type="date" class="field-input" id="taskStartInput">
+        <div class="field-label">開始日（なくてもよい）</div>
+        <input type="date" class="field-input" id="tkStart">
       </div>
       <div class="field-group">
-        <div class="field-label">終了日</div>
-        <input type="date" class="field-input" id="taskEndInput">
+        <div class="field-label">終了日（なくてもよい）</div>
+        <input type="date" class="field-input" id="tkEnd">
       </div>
     </div>
-    <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-dim); margin-bottom:14px; cursor:pointer;">
-      <input type="checkbox" id="taskDoneInput" style="accent-color:var(--cyan); width:15px; height:15px;">
+    <div class="field-group">
+      <div class="field-label">プロジェクト</div>
+      <select class="field-select" id="tkProject"></select>
+    </div>
+    <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-dim); margin-bottom:14px; cursor:pointer;" id="tkDoneWrap">
+      <input type="checkbox" id="tkDone" style="accent-color:var(--cyan); width:15px; height:15px;">
       完了済みにする
     </label>
-    <div class="field-error" id="taskFormError"></div>
+    <div class="field-error" id="tkError"></div>
     <div class="modal-footer">
-      <button class="btn danger" id="taskDeleteBtn" style="margin-right:auto; display:none;">削除</button>
-      <button class="btn" id="taskCancelBtn">キャンセル</button>
-      <button class="btn primary" id="taskSaveBtn">保存</button>
+      <button class="btn danger" id="tkDeleteBtn" type="button" style="margin-right:auto; display:none;">このタスクを削除</button>
+      <button class="btn" id="tkCancelBtn" type="button">キャンセル</button>
+      <button class="btn" id="tkSaveMoreBtn" type="button">保存して続けて追加</button>
+      <button class="btn primary" id="tkSaveBtn" type="button">保存</button>
     </div>
   </div>
 </div>
 
-<!-- プロジェクト管理モーダル -->
-<div class="modal-overlay" id="projectManageOverlay">
-  <div class="modal">
+<!-- 管理（カテゴリ・ブランド・ワークベンチ） -->
+<div class="modal-overlay" id="masterOverlay">
+  <div class="modal" style="max-width:440px;">
     <div class="modal-head">
-      <span class="modal-title">プロジェクト管理</span>
-      <button class="modal-close" id="projectManageCloseBtn">✕</button>
+      <span class="modal-title" id="mgTitle"></span>
+      <button class="modal-close" id="mgCloseBtn" type="button" aria-label="閉じる">✕</button>
     </div>
-    <div id="projectManageList"></div>
+    <div class="field-note" id="mgLead" style="margin:-6px 0 10px;"></div>
+    <div class="mg-list" id="mgList"></div>
+    <div class="mg-add">
+      <input type="text" class="field-input" id="mgAddInput" maxlength="30">
+      <button class="btn primary" id="mgAddBtn" type="button">追加</button>
+    </div>
   </div>
 </div>
 
-<!-- 完了したタスクを片付けるモーダル（完了済みのタスクだけを並べる。まだ終わっていないタスクは出さない） -->
+<!-- プロジェクトを削除（☰から） -->
+<div class="modal-overlay" id="projDelOverlay">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-head">
+      <span class="modal-title">プロジェクトを削除</span>
+      <button class="modal-close" id="pdCloseBtn" type="button" aria-label="閉じる">✕</button>
+    </div>
+    <div class="field-note" style="margin:-6px 0 10px;">消すプロジェクトの🗑を押してください。そのプロジェクトのタスクとカードの画像も一緒に消えます。</div>
+    <div class="mg-list" id="pdList"></div>
+  </div>
+</div>
+
+<!-- 完了したタスクを片付ける -->
 <div class="modal-overlay" id="cleanupOverlay">
   <div class="modal cleanup-modal">
     <div class="modal-head">
       <span class="modal-title">完了したタスクを片付ける</span>
-      <button class="modal-close" id="cleanupCloseBtn">✕</button>
+      <button class="modal-close" id="cleanupCloseBtn" type="button" aria-label="閉じる">✕</button>
     </div>
     <div class="cleanup-lead">完了にしたタスクだけが並んでいます（まだ終わっていないタスクは出てきません）。消すものにチェックを入れてください。</div>
     <div class="cleanup-tools">
@@ -448,24 +606,24 @@
   </div>
 </div>
 
-<!-- 削除確認ダイアログ -->
-<div class="confirm-overlay" id="confirmOverlay">
-  <div class="confirm-box">
-    <div class="cf-msg" id="confirmMsg"></div>
-    <div class="cf-actions">
-      <button class="btn" id="confirmCancelBtn">キャンセル</button>
-      <button class="btn danger" id="confirmDeleteBtn">削除する</button>
-    </div>
-  </div>
-</div>
-
-<!-- 単日タスクが同じ日に複数重なっている場合の選択ポップアップ -->
+<!-- 単日タスクが同じ日に重なっているときの選択 -->
 <div class="confirm-overlay" id="dotPickOverlay">
   <div class="confirm-box" style="max-width:280px;">
     <div class="cf-msg" style="margin-bottom:10px;">この日のタスク</div>
     <div id="dotPickList" style="display:flex; flex-direction:column; gap:6px; margin-bottom:12px;"></div>
     <div class="cf-actions">
-      <button class="btn" id="dotPickCancelBtn">閉じる</button>
+      <button class="btn" id="dotPickCancelBtn" type="button">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<!-- 確認ダイアログ -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-box" id="confirmBox">
+    <div class="cf-msg" id="confirmMsg"></div>
+    <div class="cf-actions">
+      <button class="btn" id="confirmCancelBtn" type="button">キャンセル</button>
+      <button class="btn primary" id="confirmOkBtn" type="button">OK</button>
     </div>
   </div>
 </div>
@@ -477,128 +635,82 @@
   'use strict';
 
   /* =====================================================================
-     IndexedDB レイヤー（SIDE-OPS制作資料 8章「定型パターン」に準拠）
-     DB: sideops_donemore
-       - projects : { id, name, color, createdAt }
-       - tasks    : { id, projectId, title, startDate, endDate, done, createdAt, updatedAt }
-         startDate / endDate は 'YYYY-MM-DD' 文字列（タイムゾーン起因のズレを避けるため終日固定）
+     IndexedDB（DB: sideops_donemore）
+     版2（2026-11-29）：カード表示への作り直し。版1からの更新時に、版1のデータ（projects・tasks）を一度だけ全部消す（ユーザーの指定）
+       categories : { id, name, order, createdAt, updatedAt }                … 作品のジャンル（小説・音楽・アプリ）
+       brands     : { id, name, color, order, createdAt, updatedAt }         … 誰の名義で出すか。カードの枠の色
+       workbenches: { id, name, order, createdAt, updatedAt }                … どこで作業するか（grok・gemini…）
+       projects   : { id, name, categoryId, brandId, workbenchIds[], schedType('none'|'deadline'|'period'),
+                      deadline, periodStart, periodEnd, createdAt, updatedAt } … 作品ごとに1つ。categoryId='' は未分類
+       tasks      : { id, projectId, title, workbenchIds[], startDate, endDate, done, order, createdAt, updatedAt }
+                    日付は 'YYYY-MM-DD'（終日）。日付なしは ''。order はプロジェクトの中の並び順
+       images     : { id(=projectId), blob, type, name, w, h, thumb{ar,z,cx,cy}, updatedAt } … カードの画像（16:9）
   ===================================================================== */
   const DB_NAME = 'sideops_donemore';
-  const DB_VERSION = 1;
-  const STORE_PROJECTS = 'projects';
-  const STORE_TASKS = 'tasks';
+  const DB_VERSION = 2;
+  const S = { cat: 'categories', brand: 'brands', wb: 'workbenches', proj: 'projects', task: 'tasks', img: 'images' };
   let db = null;
 
   function openDb() {
     return new Promise((resolve, reject) => {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = (ev) => {
-        const _db = ev.target.result;
-        if (!_db.objectStoreNames.contains(STORE_PROJECTS)) {
-          _db.createObjectStore(STORE_PROJECTS, { keyPath: 'id' });
-        }
-        if (!_db.objectStoreNames.contains(STORE_TASKS)) {
-          const store = _db.createObjectStore(STORE_TASKS, { keyPath: 'id' });
-          store.createIndex('projectId', 'projectId', { unique: false });
+        const d = ev.target.result;
+        const tx = ev.target.transaction;
+        if (!d.objectStoreNames.contains(S.proj)) d.createObjectStore(S.proj, { keyPath: 'id' });
+        if (!d.objectStoreNames.contains(S.task)) d.createObjectStore(S.task, { keyPath: 'id' }).createIndex('projectId', 'projectId', { unique: false });
+        [S.cat, S.brand, S.wb, S.img].forEach((n) => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'id' }); });
+        // 版1 → 版2：古いデータを一度だけ消す（版2以降の更新では消さない）
+        if (ev.oldVersion === 1) {
+          tx.objectStore(S.proj).clear();
+          tx.objectStore(S.task).clear();
         }
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
+      req.onblocked = () => showToast('ほかの画面で DONE MORE が開いています。閉じてから開き直してください', true);
     });
-  }
-
-  function store(name, mode) {
-    const tx = db.transaction(name, mode);
-    return tx.objectStore(name);
   }
   function getAll(name) {
     return new Promise((resolve, reject) => {
-      const req = store(name, 'readonly').getAll();
+      const req = db.transaction(name, 'readonly').objectStore(name).getAll();
       req.onsuccess = () => resolve(req.result || []);
       req.onerror = () => reject(req.error);
     });
   }
-  function put(name, value) {
+  // 書き込みはまとめて1つのトランザクションで（途中で失敗したら何も変わらない）
+  function write(storeNames, fn) {
     return new Promise((resolve, reject) => {
-      const req = store(name, 'readwrite').put(value);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
+      const tx = db.transaction(storeNames, 'readwrite');
+      const st = (n) => tx.objectStore(n);
+      try { fn(st); } catch (e) { try { tx.abort(); } catch (_) {} reject(e); return; }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('書き込みが中止されました'));
     });
   }
-  function del(name, id) {
-    return new Promise((resolve, reject) => {
-      const req = store(name, 'readwrite').delete(id);
-      req.onsuccess = () => resolve();
-      req.onerror = () => reject(req.error);
-    });
-  }
+  const putOne = (name, v) => write([name], (st) => st(name).put(v));
 
-  /* ===================== state ===================== */
-  let projects = [];
-  let tasks = [];
-  let currentView = 'list'; // 'list' | 'gantt'
-  let editingProjectId = null; // null = 新規
-  let editingTaskId = null;    // null = 新規
-  let deleteTarget = null;     // { type: 'project'|'task', id } または { type: 'tasks', ids, twice }（完了したタスクの片付け）
-  const cleanupPicked = new Set(); // 片付けの画面でチェックしたタスクのID
-  const BULK_DELETE_TWICE = 20;    // この件数以上をまとめて消すときは、削除ボタンを2回押させる
+  /* ===================== 状態 ===================== */
+  let categories = [], brands = [], workbenches = [], projects = [], tasks = [];
+  const images = new Map(); // projectId -> 画像の記録
+  let currentView = 'board';
+  let openProjectId = null;  // パネルで開いているプロジェクト
+  let pmMode = 'normal';     // 'normal' | 'select' | 'reorder'
+  const pmPicked = new Set();
+  const cleanupPicked = new Set();
+  const BULK_DELETE_TWICE = 20; // この件数以上をまとめて消すときは、削除ボタンを2回押させる
+  const COLORS = ['#00f0d0', '#ff2f6e', '#ffb020', '#7c9eff', '#c792ea', '#66d97a', '#ff8a5c', '#5cc8ff', '#f5f9fa', '#9aa5ab'];
+  const UNCAT = '';
+  const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+  const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+  const COVER_ASPECT = 16 / 9;
+  const LAST_BRAND_KEY = 'donemore_last_brand'; // 新しいプロジェクトのブランドの初期値（端末ごとの便利機能）
 
-  const PROJECT_COLORS = ['#00f0d0', '#ff2f6e', '#ffb020', '#7c9eff', '#c792ea', '#66d97a', '#ff8a5c', '#5cc8ff'];
-
-  /* ===================== DOM refs ===================== */
-  const tabListBtn = document.getElementById('tabListBtn');
-  const tabGanttBtn = document.getElementById('tabGanttBtn');
-  const listView = document.getElementById('listView');
-  const ganttView = document.getElementById('ganttView');
-  const ganttSide = document.getElementById('ganttSide');
-  const ganttScroll = document.getElementById('ganttScroll');
-  const ganttGrid = document.getElementById('ganttGrid');
-
-  const addProjectBtn = document.getElementById('addProjectBtn');
-  const addTaskBtn = document.getElementById('addTaskBtn');
-
-  const hamburgerBtn = document.getElementById('hamburgerBtn');
-  const menuPanel = document.getElementById('menuPanel');
-  const menuItemProjectManage = document.getElementById('menuItemProjectManage');
-
-  const projectModalOverlay = document.getElementById('projectModalOverlay');
-  const projectModalTitle = document.getElementById('projectModalTitle');
-  const projectModalCloseBtn = document.getElementById('projectModalCloseBtn');
-  const projectNameInput = document.getElementById('projectNameInput');
-  const projectColorRow = document.getElementById('projectColorRow');
-  const projectFormError = document.getElementById('projectFormError');
-  const projectCancelBtn = document.getElementById('projectCancelBtn');
-  const projectSaveBtn = document.getElementById('projectSaveBtn');
-  let selectedProjectColor = PROJECT_COLORS[0];
-
-  const taskModalOverlay = document.getElementById('taskModalOverlay');
-  const taskModalTitle = document.getElementById('taskModalTitle');
-  const taskModalCloseBtn = document.getElementById('taskModalCloseBtn');
-  const taskProjectSelect = document.getElementById('taskProjectSelect');
-  const taskTitleInput = document.getElementById('taskTitleInput');
-  const taskStartInput = document.getElementById('taskStartInput');
-  const taskEndInput = document.getElementById('taskEndInput');
-  const taskDoneInput = document.getElementById('taskDoneInput');
-  const taskFormError = document.getElementById('taskFormError');
-  const taskDeleteBtn = document.getElementById('taskDeleteBtn');
-  const taskCancelBtn = document.getElementById('taskCancelBtn');
-  const taskSaveBtn = document.getElementById('taskSaveBtn');
-
-  const projectManageOverlay = document.getElementById('projectManageOverlay');
-  const projectManageCloseBtn = document.getElementById('projectManageCloseBtn');
-  const projectManageList = document.getElementById('projectManageList');
-
-  const confirmOverlay = document.getElementById('confirmOverlay');
-  const confirmMsg = document.getElementById('confirmMsg');
-  const confirmCancelBtn = document.getElementById('confirmCancelBtn');
-  const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
-
-  const dotPickOverlay = document.getElementById('dotPickOverlay');
-  const dotPickList = document.getElementById('dotPickList');
-  const dotPickCancelBtn = document.getElementById('dotPickCancelBtn');
-
-  const toastEl = document.getElementById('toast');
-  let toastTimer = null;
+  const $ = (id) => document.getElementById(id);
+  const boardView = $('boardView'), ganttView = $('ganttView');
+  const toastEl = $('toast');
+  let toastTimer = 0;
 
   /* ===================== ユーティリティ ===================== */
   function showToast(msg, isError) {
@@ -606,809 +718,1154 @@
     toastEl.classList.toggle('is-error', !!isError);
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
   }
-
   function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[c]));
+    return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
-
-  function genId() {
-    return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
-  }
-
-  // 'YYYY-MM-DD' <-> Date（ローカル日付として扱い、UTC変換によるズレを避ける）
-  function parseDateStr(s) {
-    const [y, m, d] = s.split('-').map(Number);
-    return new Date(y, m - 1, d);
-  }
-  function formatDateStr(date) {
-    const pad = (n) => String(n).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-  }
-  function todayStr() {
-    return formatDateStr(new Date());
-  }
-  function diffDays(aStr, bStr) {
-    return Math.round((parseDateStr(bStr) - parseDateStr(aStr)) / 86400000);
-  }
-  function formatDateShort(s) {
+  // 色はCSSに入れるので、決まった形（#rrggbb）以外は使わない
+  const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(String(c || '')) ? c : '');
+  function genId() { return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9); }
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const isDate = (s) => DATE_RE.test(String(s || ''));
+  function parseDateStr(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+  function formatDateStr(date) { const p = (n) => String(n).padStart(2, '0'); return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`; }
+  function todayStr() { return formatDateStr(new Date()); }
+  function diffDays(a, b) { return Math.round((parseDateStr(b) - parseDateStr(a)) / 86400000); }
+  function md(s) {
     const d = parseDateStr(s);
-    return `${d.getMonth() + 1}/${d.getDate()}`;
+    return (d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '/' : '') + `${d.getMonth() + 1}/${d.getDate()}`;
+  }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 保存できない環境は無視 */ } }
+
+  const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.createdAt || 0) - (b.createdAt || 0);
+  const nextOrder = (list) => list.reduce((m, x) => Math.max(m, x.order ?? 0), 0) + 1;
+  const getProject = (id) => projects.find((p) => p.id === id) || null;
+  const getBrand = (id) => (id ? brands.find((b) => b.id === id) || null : null);
+  const getCategory = (id) => (id ? categories.find((c) => c.id === id) || null : null);
+  const wbName = (id) => { const w = workbenches.find((x) => x.id === id); return w ? w.name : null; };
+  const brandColor = (p) => { const b = p && getBrand(p.brandId); return b ? safeColor(b.color) : ''; };
+  function tasksOfProject(pid) { return tasks.filter((t) => t.projectId === pid).sort(byOrder); }
+  function catIdOf(p) { return getCategory(p.categoryId) ? p.categoryId : UNCAT; } // 消えたカテゴリを指していたら未分類
+  function projectsInCategory(cid) { return projects.filter((p) => catIdOf(p) === cid).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); }
+  function orderedProjects() {
+    const out = [];
+    categories.slice().sort(byOrder).forEach((c) => out.push(...projectsInCategory(c.id)));
+    out.push(...projectsInCategory(UNCAT));
+    return out;
   }
 
-  function getProject(id) {
-    return projects.find(p => p.id === id) || null;
+  /* ---- 画像（オブジェクトURLは使い回す） ---- */
+  const urlCache = new Map();
+  function imageUrl(pid) {
+    const rec = images.get(pid);
+    if (!rec || !rec.blob) return null;
+    const c = urlCache.get(pid);
+    if (c && c.blob === rec.blob) return c.url;
+    if (c) URL.revokeObjectURL(c.url);
+    const url = URL.createObjectURL(rec.blob);
+    urlCache.set(pid, { blob: rec.blob, url });
+    return url;
   }
-  function tasksOfProject(projectId) {
-    return tasks.filter(t => t.projectId === projectId)
-      .sort((a, b) => a.startDate < b.startDate ? -1 : (a.startDate > b.startDate ? 1 : 0));
-  }
+  function dropUrl(pid) { const c = urlCache.get(pid); if (c) { URL.revokeObjectURL(c.url); urlCache.delete(pid); } }
+  function frameImg(img, thumb) { if (window.SideOpsFrame) window.SideOpsFrame.applyImg(img, thumb, COVER_ASPECT); }
 
-  /* =====================================================================
-     フールプルーフ：同一プロジェクト内の日付重複チェック
-     「終了日＝次の開始日」は許容（境界共有はOK）。それ以外の重なりはNG。
-     判定式: 新開始 < 既存終了 かつ 新終了 > 既存開始 → 重複
-  ===================================================================== */
-  function findOverlappingTask(projectId, startDate, endDate, excludeTaskId) {
-    const siblings = tasks.filter(t => t.projectId === projectId && t.id !== excludeTaskId);
-    for (const t of siblings) {
-      const overlap = (startDate < t.endDate) && (endDate > t.startDate);
-      if (overlap) return t;
+  /* ---- 確認ダイアログ（Promise）。opts.twice：OKを2回押させる ---- */
+  const confirmOverlay = $('confirmOverlay'), confirmBox = $('confirmBox'), confirmMsg = $('confirmMsg');
+  const confirmOkBtn = $('confirmOkBtn'), confirmCancelBtn = $('confirmCancelBtn');
+  let confirmResolve = null, confirmTwice = false, confirmArmed = false, confirmArmTimer = 0;
+  function ask(message, o) {
+    o = o || {};
+    if (confirmResolve) closeConfirm(false);
+    confirmMsg.textContent = message + (o.twice ? '\n\n件数が多いため、削除ボタンは2回押します。' : '');
+    confirmOkBtn.textContent = o.ok || 'OK';
+    confirmOkBtn.className = 'btn ' + (o.danger ? 'danger' : 'primary');
+    confirmBox.classList.toggle('is-danger', !!o.danger);
+    confirmTwice = !!o.twice; confirmArmed = false; clearTimeout(confirmArmTimer); confirmOkBtn.disabled = false;
+    confirmOverlay.classList.add('is-open');
+    setTimeout(() => confirmCancelBtn.focus(), 0);
+    return new Promise((resolve) => { confirmResolve = resolve; });
+  }
+  function closeConfirm(result) {
+    confirmOverlay.classList.remove('is-open');
+    clearTimeout(confirmArmTimer); confirmOkBtn.disabled = false; confirmTwice = false; confirmArmed = false;
+    const r = confirmResolve; confirmResolve = null;
+    if (r) r(result);
+  }
+  confirmOkBtn.addEventListener('click', () => {
+    if (confirmTwice && !confirmArmed) {
+      confirmArmed = true;
+      confirmOkBtn.textContent = 'もう一度押すと削除します';
+      confirmOkBtn.disabled = true;
+      confirmArmTimer = setTimeout(() => { confirmOkBtn.disabled = false; }, 700);
+      return;
     }
-    return null;
-  }
+    closeConfirm(true);
+  });
+  confirmCancelBtn.addEventListener('click', () => closeConfirm(false));
+  confirmOverlay.addEventListener('click', (e) => { if (e.target === confirmOverlay) closeConfirm(false); });
 
-  /* ===================== 初期化〜フォールバック（8.3節の型） ===================== */
-  openDb().then(async (_db) => {
-    db = _db;
-    await loadAndRender();
-  }).catch((err) => {
-    console.error('DONE MORE用DBの初期化に失敗しました', err);
-    projects = [];
-    tasks = [];
-    listView.innerHTML = `<div class="empty-state">
-      <div class="big">保存機能を利用できません</div>
-      <div class="small">このブラウザ／モードではIndexedDBが利用できないため、タスクは保存されません。プライベートブラウジングモードなどをご確認ください。</div>
-    </div>`;
+  /* ---- 重なったモーダルは、後から開いたものから閉じる（Esc・スマホの戻るボタン） ---- */
+  const layerStack = [];
+  function openLayer(el, onClose) {
+    const i = layerStack.findIndex((l) => l.el === el);
+    if (i >= 0) layerStack.splice(i, 1);
+    layerStack.push({ el, onClose });
+    el.classList.add('is-open');
+  }
+  function closeLayer(el) {
+    const i = layerStack.findIndex((l) => l.el === el);
+    if (i >= 0) layerStack.splice(i, 1);
+    el.classList.remove('is-open');
+  }
+  const isOpen = (el) => el.classList.contains('is-open');
+  function closeTop() {
+    if (isOpen(confirmOverlay)) { closeConfirm(false); return; }
+    if (isOpen($('dotPickOverlay'))) { $('dotPickOverlay').classList.remove('is-open'); return; }
+    if (isOpen(pmGearMenu)) { closeGear(); return; }
+    if (isOpen(menuPanel)) { closeMenu(); return; }
+    const top = layerStack[layerStack.length - 1];
+    if (top) top.onClose();
+  }
+  // スマホの戻るボタン（apps/sideops-theme-bridge.js）からも、同じ順で1つずつ閉じる。
+  // 選ぶ・入れ替えの途中は、パネルを閉じずに普段の表示へ戻す（ブリッジの既定の閉じ方だと、パネルごと閉じてしまう）
+  window.SideOpsBack = () => {
+    if (document.querySelector('.sideops-frame-overlay.is-open')) return false;
+    if (!isOpen(confirmOverlay) && !isOpen($('dotPickOverlay')) && !isOpen(pmGearMenu) && !layerStack.length) return false;
+    closeTop();
+    return true;
+  };
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (document.querySelector('.sideops-frame-overlay.is-open')) return; // 見え方の調整画面は自分で閉じる
+    closeTop();
+  });
+  // 背景（モーダルの外）を押したら、そのモーダルを閉じる
+  ['projOverlay', 'projEditOverlay', 'taskOverlay', 'masterOverlay', 'projDelOverlay', 'cleanupOverlay'].forEach((id) => {
+    const el = $(id);
+    el.addEventListener('click', (e) => {
+      if (e.target !== el) return;
+      const l = layerStack.find((x) => x.el === el);
+      if (l) l.onClose(); else el.classList.remove('is-open');
+    });
   });
 
-  async function loadAndRender() {
+  /* ===================== 初期化 ===================== */
+  openDb().then(async (d) => {
+    db = d;
+    db.onversionchange = () => { db.close(); showToast('DONE MORE が新しくなりました。開き直してください', true); };
+    await loadAll();
+    renderAll();
+  }).catch((err) => {
+    console.error('DONE MORE用DBの初期化に失敗しました', err);
+    boardView.innerHTML = `<div class="empty-state"><div class="big">保存機能を利用できません</div>
+      <div class="small">このブラウザ／モードではIndexedDBが利用できないため、保存されません。プライベートブラウジングモードなどをご確認ください。</div></div>`;
+  });
+
+  async function loadAll() {
     try {
-      projects = await getAll(STORE_PROJECTS);
-      tasks = await getAll(STORE_TASKS);
+      [categories, brands, workbenches, projects, tasks] = await Promise.all([S.cat, S.brand, S.wb, S.proj, S.task].map(getAll));
+      const imgs = await getAll(S.img);
+      images.clear();
+      imgs.forEach((r) => { if (r && r.id && r.blob) images.set(r.id, r); });
     } catch (err) {
       console.error('データ読み込みに失敗しました', err);
-      projects = []; tasks = [];
+      categories = []; brands = []; workbenches = []; projects = []; tasks = [];
     }
-    projects.sort((a, b) => a.createdAt - b.createdAt);
-    renderAll();
+    // 壊れた・足りない項目を補う（同期で届いた古い形のデータでも落ちないように）
+    projects.forEach((p) => { if (!Array.isArray(p.workbenchIds)) p.workbenchIds = []; if (!p.schedType) p.schedType = 'none'; });
+    tasks.forEach((t) => { if (!Array.isArray(t.workbenchIds)) t.workbenchIds = []; if (!isDate(t.startDate)) t.startDate = ''; if (!isDate(t.endDate)) t.endDate = ''; });
   }
 
   function renderAll() {
-    if (currentView === 'list') renderListView();
-    else renderGanttView();
+    if (currentView === 'board') renderBoard(); else renderGantt();
+    if (isOpen(projOverlay)) renderProjPanel();
   }
 
-  /* ===================== タブ切り替え ===================== */
-  function switchView(view) {
-    currentView = view;
-    tabListBtn.classList.toggle('active', view === 'list');
-    tabGanttBtn.classList.toggle('active', view === 'gantt');
-    listView.style.display = view === 'list' ? '' : 'none';
-    ganttView.style.display = view === 'gantt' ? 'flex' : 'none';
+  /* ===================== 表示の切り替え ===================== */
+  function switchView(v) {
+    currentView = v;
+    $('tabBoardBtn').classList.toggle('active', v === 'board');
+    $('tabGanttBtn').classList.toggle('active', v === 'gantt');
+    boardView.style.display = v === 'board' ? '' : 'none';
+    ganttView.style.display = v === 'gantt' ? 'flex' : 'none';
     renderAll();
   }
-  tabListBtn.addEventListener('click', () => switchView('list'));
-  tabGanttBtn.addEventListener('click', () => switchView('gantt'));
+  $('tabBoardBtn').addEventListener('click', () => switchView('board'));
+  $('tabGanttBtn').addEventListener('click', () => switchView('gantt'));
 
   /* =====================================================================
-     一覧ビュー
+     日程（カードの下に出す文）
+     締切日 → 「締切 12/5」＋「あと6日」／予定期間 → 「12/1〜12/20」＋「残り9日」
+     どちらもなければ、タスクの日付の幅（最初〜最後）。それもなければ「日程未定」
   ===================================================================== */
-  function renderListView() {
-    if (projects.length === 0) {
-      listView.innerHTML = `<div class="empty-state">
-        <div class="big">まだプロジェクトがありません</div>
-        <div class="small">右上の「＋ プロジェクト」から作成し、そのあと「＋ タスク」でタスクを追加してください。</div>
-      </div>`;
-      return;
-    }
-
-    listView.innerHTML = '';
-    projects.forEach(proj => {
-      const group = document.createElement('div');
-      group.className = 'project-group';
-
-      const head = document.createElement('div');
-      head.className = 'project-group-head';
-      head.style.borderLeftColor = proj.color;
-      const list = tasksOfProject(proj.id);
-      head.innerHTML = `
-        <span class="pg-swatch" style="background:${proj.color};"></span>
-        <span class="pg-name">${escapeHtml(proj.name)}</span>
-        <span class="pg-count">${list.length}件</span>
-        <span class="pg-actions">
-          <button type="button" class="pg-edit" title="プロジェクトを編集">✎</button>
-          <button type="button" class="pg-del" title="プロジェクトを削除">🗑</button>
-        </span>
-      `;
-      head.querySelector('.pg-edit').addEventListener('click', () => openProjectModal(proj.id));
-      head.querySelector('.pg-del').addEventListener('click', () => requestDeleteProject(proj.id));
-      group.appendChild(head);
-
-      if (list.length === 0) {
-        const hint = document.createElement('div');
-        hint.className = 'project-empty-hint';
-        hint.textContent = 'タスクがまだありません。';
-        group.appendChild(hint);
-      } else {
-        list.forEach(task => {
-          const row = document.createElement('div');
-          row.className = 'task-row' + (task.done ? ' is-done' : '');
-          row.innerHTML = `
-            <input type="checkbox" class="t-check" ${task.done ? 'checked' : ''}>
-            <span class="t-title">${escapeHtml(task.title)}</span>
-            <span class="t-dates">${formatDateShort(task.startDate)} 〜 ${formatDateShort(task.endDate)}</span>
-            <button type="button" class="t-del" title="削除">🗑</button>
-          `;
-          row.querySelector('.t-check').addEventListener('click', (e) => {
-            e.stopPropagation();
-            toggleTaskDone(task.id);
-          });
-          row.querySelector('.t-del').addEventListener('click', (e) => {
-            e.stopPropagation();
-            requestDeleteTask(task.id);
-          });
-          row.addEventListener('click', () => openTaskModal(task.id));
-          group.appendChild(row);
-        });
-      }
-
-      listView.appendChild(group);
-    });
-  }
-
-  async function toggleTaskDone(taskId) {
-    const task = tasks.find(t => t.id === taskId);
-    if (!task) return;
-    task.done = !task.done;
-    task.updatedAt = Date.now();
-    try {
-      await put(STORE_TASKS, task);
-    } catch (err) {
-      console.error('タスクの更新に失敗しました', err);
-      task.done = !task.done; // ロールバック
-      showToast('保存に失敗しました', true);
-    }
-    renderAll();
-  }
-
-  /* =====================================================================
-     ガントビュー（自前実装・最小限機能）
-     行＝プロジェクト。同一行に複数タスクのバーを時系列で配置。
-     日付軸はCSS gridではなく固定px幅の絶対配置（横スクロール・当日線の実装が単純になるため）
-  ===================================================================== */
-  const DAY_WIDTH = 34; // 1日あたりの幅(px)
-  const RANGE_PADDING_DAYS = 3; // データの前後に余白を持たせる
-  const MAX_BAR_DAYS = 366; // フールプルーフ：異常に長い期間のバーで描画全体が壊れないよう上限
-
-  function computeGanttRange() {
-    if (tasks.length === 0) {
-      const today = todayStr();
-      return { start: today, end: formatDateStr(new Date(Date.now() + 13 * 86400000)) };
-    }
-    let minS = tasks[0].startDate, maxE = tasks[0].endDate;
-    tasks.forEach(t => {
-      if (t.startDate < minS) minS = t.startDate;
-      if (t.endDate > maxE) maxE = t.endDate;
-    });
-    const start = formatDateStr(new Date(parseDateStr(minS).getTime() - RANGE_PADDING_DAYS * 86400000));
-    const end = formatDateStr(new Date(parseDateStr(maxE).getTime() + RANGE_PADDING_DAYS * 86400000));
-    return { start, end };
-  }
-
-  function renderGanttView() {
-    if (projects.length === 0) {
-      ganttSide.innerHTML = '';
-      ganttGrid.innerHTML = '<div class="gantt-empty-hint">まだプロジェクトがありません。「＋ プロジェクト」から作成してください。</div>';
-      return;
-    }
-
-    const { start, end } = computeGanttRange();
-    const totalDays = Math.max(1, diffDays(start, end) + 1);
-    const totalWidth = totalDays * DAY_WIDTH;
+  function scheduleInfo(p) {
+    const list = tasksOfProject(p.id);
+    const allDone = list.length > 0 && list.every((t) => t.done);
     const today = todayStr();
-
-    // ---- 左側：プロジェクト名リスト ----
-    ganttSide.innerHTML = '<div class="gantt-side-head">プロジェクト</div>';
-    projects.forEach(proj => {
-      const row = document.createElement('div');
-      row.className = 'gantt-side-row';
-      row.innerHTML = `<span class="pg-swatch" style="background:${proj.color};"></span><span class="name">${escapeHtml(proj.name)}</span>`;
-      ganttSide.appendChild(row);
-    });
-
-    // ---- 右側：日付ヘッダー + 行 ----
-    ganttGrid.style.width = totalWidth + 'px';
-    ganttGrid.innerHTML = '';
-
-    const headerRow = document.createElement('div');
-    headerRow.className = 'gantt-header-row';
-    headerRow.style.width = totalWidth + 'px';
-    for (let i = 0; i < totalDays; i++) {
-      const d = new Date(parseDateStr(start).getTime() + i * 86400000);
-      const dStr = formatDateStr(d);
-      const isWeekend = d.getDay() === 0 || d.getDay() === 6;
-      const col = document.createElement('div');
-      col.className = 'gantt-day-col' + (isWeekend ? ' is-weekend' : '') + (dStr === today ? ' is-today' : '');
-      col.style.width = DAY_WIDTH + 'px';
-      col.textContent = `${d.getMonth() + 1}/${d.getDate()}`;
-      headerRow.appendChild(col);
-    }
-    ganttGrid.appendChild(headerRow);
-
-    const bodyWrap = document.createElement('div');
-    bodyWrap.style.position = 'relative';
-
-    projects.forEach(proj => {
-      const bodyRow = document.createElement('div');
-      bodyRow.className = 'gantt-body-row';
-      bodyRow.style.width = totalWidth + 'px';
-      for (let i = 0; i < totalDays; i++) {
-        const d = new Date(parseDateStr(start).getTime() + i * 86400000);
-        const isWeekend = d.getDay() === 0 || d.getDay() === 6;
-        const cell = document.createElement('div');
-        cell.className = 'gantt-cell' + (isWeekend ? ' is-weekend' : '');
-        cell.style.width = DAY_WIDTH + 'px';
-        bodyRow.appendChild(cell);
-      }
-
-      // ---- 単日タスク（開始日＝終了日）は日付ごとにグルーピングし、●として1個だけ描画 ----
-      const singleDayByDate = new Map(); // dateStr -> [task, ...]
-      const multiDayTasks = [];
-      tasksOfProject(proj.id).forEach(task => {
-        // フールプルーフ：終了日<開始日、または表示範囲外に大きく外れた異常データは描画スキップ
-        if (task.endDate < task.startDate) return;
-        if (task.startDate === task.endDate) {
-          const list = singleDayByDate.get(task.startDate) || [];
-          list.push(task);
-          singleDayByDate.set(task.startDate, list);
-        } else {
-          multiDayTasks.push(task);
-        }
-      });
-
-      // ---- 複数日タスク：境界日（開始日・終了日）のみ半分幅、中間日はフル幅で描画 ----
-      multiDayTasks.forEach(task => {
-        let barDays = diffDays(task.startDate, task.endDate) + 1;
-        if (barDays > MAX_BAR_DAYS) barDays = MAX_BAR_DAYS;
-        const offsetDays = diffDays(start, task.startDate);
-        if (offsetDays + barDays < 0 || offsetDays > totalDays) return; // 完全に範囲外
-
-        // 開始日は右半分から、終了日は左半分までなので、
-        // バー全体の左端は「開始日マスの中央」、右端は「終了日マスの中央」になる
-        const left = offsetDays * DAY_WIDTH + DAY_WIDTH / 2;
-        const right = (offsetDays + barDays - 1) * DAY_WIDTH + DAY_WIDTH / 2;
-        const width = Math.max(DAY_WIDTH / 2 - 2, right - left - 2);
-
-        const bar = document.createElement('div');
-        bar.className = 'gantt-bar' + (task.done ? ' is-done' : '');
-        bar.style.left = left + 'px';
-        bar.style.width = width + 'px';
-        bar.style.background = proj.color;
-        bar.style.color = '#0a0a0a';
-        bar.title = `${task.title}（${formatDateShort(task.startDate)}〜${formatDateShort(task.endDate)}）`;
-        bar.innerHTML = `<span>${escapeHtml(task.title)}</span>`;
-        bar.addEventListener('click', () => openTaskModal(task.id));
-        bodyRow.appendChild(bar);
-      });
-
-      // ---- 単日タスク：日付マスの中央に●として描画。同日に複数あっても●は1個だけ ----
-      singleDayByDate.forEach((list, dateStr) => {
-        const offsetDays = diffDays(start, dateStr);
-        if (offsetDays < 0 || offsetDays > totalDays) return; // 範囲外
-
-        const anyDone = list.every(t => t.done);
-        const dot = document.createElement('div');
-        dot.className = 'gantt-dot' + (anyDone ? ' is-done' : '');
-        dot.style.left = (offsetDays * DAY_WIDTH + DAY_WIDTH / 2) + 'px';
-        dot.style.background = proj.color;
-        dot.title = list.length === 1
-          ? `${list[0].title}（${formatDateShort(dateStr)}）`
-          : `${formatDateShort(dateStr)}：${list.length}件のタスク`;
-        dot.addEventListener('click', () => {
-          if (list.length === 1) {
-            openTaskModal(list[0].id);
-          } else {
-            openDotPicker(list);
-          }
-        });
-        bodyRow.appendChild(dot);
-      });
-
-      bodyWrap.appendChild(bodyRow);
-    });
-
-    ganttGrid.appendChild(bodyWrap);
-
-    // ---- 当日ライン ----
-    if (today >= start && today <= end) {
-      const line = document.createElement('div');
-      line.className = 'gantt-today-line';
-      line.style.left = (diffDays(start, today) * DAY_WIDTH + DAY_WIDTH / 2) + 'px';
-      line.style.height = (34 + projects.length * 40) + 'px';
-      ganttGrid.appendChild(line);
-    }
-  }
-
-  // ---- 同一日に単日タスクが複数重なっている場合の選択ポップアップ ----
-  function openDotPicker(taskList) {
-    dotPickList.innerHTML = '';
-    taskList.forEach(task => {
-      const proj = getProject(task.projectId);
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'dot-pick-item';
-      item.innerHTML = `
-        <span class="dpi-swatch" style="background:${proj ? proj.color : '#888'};"></span>
-        <span class="dpi-title">${escapeHtml(task.title)}${task.done ? '（完了）' : ''}</span>
-      `;
-      item.addEventListener('click', () => {
-        closeDotPicker();
-        openTaskModal(task.id);
-      });
-      dotPickList.appendChild(item);
-    });
-    dotPickOverlay.classList.add('is-open');
-  }
-  function closeDotPicker() { dotPickOverlay.classList.remove('is-open'); }
-  dotPickCancelBtn.addEventListener('click', closeDotPicker);
-  dotPickOverlay.addEventListener('click', (e) => { if (e.target === dotPickOverlay) closeDotPicker(); });
-
-  /* =====================================================================
-     プロジェクト作成／編集モーダル
-  ===================================================================== */
-  function renderProjectColorRow() {
-    projectColorRow.innerHTML = '';
-    PROJECT_COLORS.forEach(c => {
-      const sw = document.createElement('div');
-      sw.className = 'color-swatch' + (c === selectedProjectColor ? ' is-selected' : '');
-      sw.style.background = c;
-      sw.addEventListener('click', () => {
-        selectedProjectColor = c;
-        renderProjectColorRow();
-      });
-      projectColorRow.appendChild(sw);
-    });
-  }
-
-  function openProjectModal(projectId) {
-    editingProjectId = projectId || null;
-    projectFormError.classList.remove('is-shown');
-    if (projectId) {
-      const proj = getProject(projectId);
-      if (!proj) return;
-      projectModalTitle.textContent = 'プロジェクトを編集';
-      projectNameInput.value = proj.name;
-      selectedProjectColor = proj.color;
+    let text = '', rel = '', cls = '';
+    const judge = (endStr) => {
+      const n = diffDays(today, endStr);
+      if (allDone) { cls = 'is-done'; return '完了'; }
+      if (n < 0) { cls = 'is-over'; return `${-n}日超過`; }
+      if (n <= 3) cls = 'is-soon';
+      return n === 0 ? '今日まで' : `あと${n}日`;
+    };
+    if (p.schedType === 'deadline' && isDate(p.deadline)) {
+      text = `締切 ${md(p.deadline)}`; rel = judge(p.deadline);
+    } else if (p.schedType === 'period' && isDate(p.periodStart) && isDate(p.periodEnd)) {
+      text = `${md(p.periodStart)}〜${md(p.periodEnd)}`;
+      if (!allDone && today < p.periodStart) rel = `${diffDays(today, p.periodStart)}日後に開始`;
+      else rel = judge(p.periodEnd);
     } else {
-      projectModalTitle.textContent = '新しいプロジェクト';
-      projectNameInput.value = '';
-      // 既存プロジェクト数に応じて未使用色を軽く回す（誤って同じ色ばかりにならないための配慮）
-      selectedProjectColor = PROJECT_COLORS[projects.length % PROJECT_COLORS.length];
-    }
-    renderProjectColorRow();
-    projectModalOverlay.classList.add('is-open');
-    setTimeout(() => projectNameInput.focus(), 30);
-  }
-  function closeProjectModal() { projectModalOverlay.classList.remove('is-open'); }
-
-  addProjectBtn.addEventListener('click', () => openProjectModal(null));
-  projectModalCloseBtn.addEventListener('click', closeProjectModal);
-  projectCancelBtn.addEventListener('click', closeProjectModal);
-  projectModalOverlay.addEventListener('click', (e) => { if (e.target === projectModalOverlay) closeProjectModal(); });
-
-  projectSaveBtn.addEventListener('click', async () => {
-    const name = projectNameInput.value.trim();
-    if (!name) {
-      projectFormError.textContent = 'プロジェクト名を入力してください。';
-      projectFormError.classList.add('is-shown');
-      return;
-    }
-    projectFormError.classList.remove('is-shown');
-
-    const proj = editingProjectId
-      ? getProject(editingProjectId)
-      : { id: genId(), createdAt: Date.now() };
-    if (!proj) return;
-    proj.name = name;
-    proj.color = selectedProjectColor;
-
-    try {
-      await put(STORE_PROJECTS, proj);
-      if (!editingProjectId) projects.push(proj);
-      projects.sort((a, b) => a.createdAt - b.createdAt);
-      closeProjectModal();
-      renderAll();
-      showToast(editingProjectId ? 'プロジェクトを更新しました' : 'プロジェクトを作成しました');
-    } catch (err) {
-      console.error('プロジェクトの保存に失敗しました', err);
-      showToast('保存に失敗しました', true);
-    }
-  });
-
-  /* =====================================================================
-     タスク作成／編集モーダル
-  ===================================================================== */
-  function populateTaskProjectSelect(preselectId) {
-    taskProjectSelect.innerHTML = '';
-    projects.forEach(p => {
-      const opt = document.createElement('option');
-      opt.value = p.id;
-      opt.textContent = p.name;
-      taskProjectSelect.appendChild(opt);
-    });
-    if (preselectId) taskProjectSelect.value = preselectId;
-  }
-
-  function openTaskModal(taskId, defaultProjectId) {
-    if (projects.length === 0) {
-      showToast('先にプロジェクトを作成してください', true);
-      return;
-    }
-    editingTaskId = taskId || null;
-    taskFormError.classList.remove('is-shown');
-    populateTaskProjectSelect();
-
-    if (taskId) {
-      const task = tasks.find(t => t.id === taskId);
-      if (!task) return;
-      taskModalTitle.textContent = 'タスクを編集';
-      taskProjectSelect.value = task.projectId;
-      taskTitleInput.value = task.title;
-      taskStartInput.value = task.startDate;
-      taskEndInput.value = task.endDate;
-      taskDoneInput.checked = !!task.done;
-      taskDeleteBtn.style.display = '';
-    } else {
-      taskModalTitle.textContent = '新しいタスク';
-      if (defaultProjectId) taskProjectSelect.value = defaultProjectId;
-      taskTitleInput.value = '';
-      taskStartInput.value = todayStr();
-      taskEndInput.value = todayStr();
-      taskDoneInput.checked = false;
-      taskDeleteBtn.style.display = 'none';
-    }
-    taskModalOverlay.classList.add('is-open');
-    setTimeout(() => taskTitleInput.focus(), 30);
-  }
-  function closeTaskModal() { taskModalOverlay.classList.remove('is-open'); }
-
-  addTaskBtn.addEventListener('click', () => openTaskModal(null));
-  taskModalCloseBtn.addEventListener('click', closeTaskModal);
-  taskCancelBtn.addEventListener('click', closeTaskModal);
-  taskModalOverlay.addEventListener('click', (e) => { if (e.target === taskModalOverlay) closeTaskModal(); });
-
-  taskSaveBtn.addEventListener('click', async () => {
-    const projectId = taskProjectSelect.value;
-    const title = taskTitleInput.value.trim();
-    const startDate = taskStartInput.value;
-    const endDate = taskEndInput.value;
-    const done = taskDoneInput.checked;
-
-    // ---- フールプルーフ：入力バリデーション ----
-    if (!projectId) {
-      taskFormError.textContent = 'プロジェクトを選択してください。';
-      taskFormError.classList.add('is-shown');
-      return;
-    }
-    if (!title) {
-      taskFormError.textContent = 'タスク名を入力してください。';
-      taskFormError.classList.add('is-shown');
-      return;
-    }
-    if (!startDate || !endDate) {
-      taskFormError.textContent = '開始日・終了日を入力してください。';
-      taskFormError.classList.add('is-shown');
-      return;
-    }
-    if (endDate < startDate) {
-      taskFormError.textContent = '終了日は開始日より後の日付にしてください。';
-      taskFormError.classList.add('is-shown');
-      return;
-    }
-    // ---- フールプルーフ：同一プロジェクト内の日付重複チェック（境界共有はOK） ----
-    const overlapping = findOverlappingTask(projectId, startDate, endDate, editingTaskId);
-    if (overlapping) {
-      taskFormError.textContent = `同じプロジェクト内の「${overlapping.title}」（${formatDateShort(overlapping.startDate)}〜${formatDateShort(overlapping.endDate)}）と期間が重なっています。日付を調整してください。`;
-      taskFormError.classList.add('is-shown');
-      return;
-    }
-    taskFormError.classList.remove('is-shown');
-
-    const task = editingTaskId
-      ? tasks.find(t => t.id === editingTaskId)
-      : { id: genId(), createdAt: Date.now() };
-    if (!task) return;
-    task.projectId = projectId;
-    task.title = title;
-    task.startDate = startDate;
-    task.endDate = endDate;
-    task.done = done;
-    task.updatedAt = Date.now();
-
-    try {
-      await put(STORE_TASKS, task);
-      if (!editingTaskId) tasks.push(task);
-      closeTaskModal();
-      renderAll();
-      showToast(editingTaskId ? 'タスクを更新しました' : 'タスクを作成しました');
-    } catch (err) {
-      console.error('タスクの保存に失敗しました', err);
-      showToast('保存に失敗しました', true);
-    }
-  });
-
-  taskDeleteBtn.addEventListener('click', () => {
-    if (!editingTaskId) return;
-    closeTaskModal();
-    requestDeleteTask(editingTaskId);
-  });
-
-  /* =====================================================================
-     削除確認（プロジェクト／タスク共通ダイアログ）
-  ===================================================================== */
-  function requestDeleteTask(taskId) {
-    const task = tasks.find(t => t.id === taskId);
-    if (!task) return;
-    deleteTarget = { type: 'task', id: taskId };
-    confirmMsg.textContent = `タスク「${task.title}」を削除します。\nこの操作は取り消せません。`;
-    confirmOverlay.classList.add('is-open');
-  }
-
-  function requestDeleteProject(projectId) {
-    const proj = getProject(projectId);
-    if (!proj) return;
-    const count = tasksOfProject(projectId).length;
-    deleteTarget = { type: 'project', id: projectId };
-    confirmMsg.textContent = count > 0
-      ? `プロジェクト「${proj.name}」を削除します。\n紐づくタスク ${count}件 もすべて削除されます。\nこの操作は取り消せません。`
-      : `プロジェクト「${proj.name}」を削除します。\nこの操作は取り消せません。`;
-    confirmOverlay.classList.add('is-open');
-  }
-
-  // 件数の多い片付け（deleteTarget.twice）は削除ボタンを2回押させる。1回目でボタンの文字が変わり、
-  // 少しの間は押せない（ダブルクリックで2回目まで通ってしまわないように）
-  let confirmArmed = false, confirmArmTimer = 0;
-  function closeConfirm() {
-    confirmOverlay.classList.remove('is-open');
-    deleteTarget = null;
-    confirmArmed = false; clearTimeout(confirmArmTimer);
-    confirmDeleteBtn.disabled = false; confirmDeleteBtn.textContent = '削除する';
-  }
-  confirmCancelBtn.addEventListener('click', closeConfirm);
-  confirmOverlay.addEventListener('click', (e) => { if (e.target === confirmOverlay) closeConfirm(); });
-
-  confirmDeleteBtn.addEventListener('click', async () => {
-    if (!deleteTarget) return;
-    if (deleteTarget.twice && !confirmArmed) {
-      confirmArmed = true;
-      confirmDeleteBtn.textContent = 'もう一度押すと削除します';
-      confirmDeleteBtn.disabled = true;
-      confirmArmTimer = setTimeout(() => { confirmDeleteBtn.disabled = false; }, 700);
-      return;
-    }
-    const { type, id } = deleteTarget;
-    if (type === 'tasks') { await deleteDoneTasks(deleteTarget.ids); return; }
-    try {
-      if (type === 'task') {
-        await del(STORE_TASKS, id);
-        tasks = tasks.filter(t => t.id !== id);
-        showToast('タスクを削除しました');
-      } else if (type === 'project') {
-        // 連鎖削除：プロジェクト本体＋紐づく全タスク（既存apps「アプリ管理」画面と同じ設計方針）
-        const related = tasksOfProject(id);
-        for (const t of related) {
-          try { await del(STORE_TASKS, t.id); } catch (err) { console.error('タスク削除に失敗', t.id, err); }
-        }
-        await del(STORE_PROJECTS, id);
-        tasks = tasks.filter(t => t.projectId !== id);
-        projects = projects.filter(p => p.id !== id);
-        showToast('プロジェクトを削除しました');
+      const dated = list.filter((t) => t.startDate || t.endDate);
+      if (dated.length) {
+        const s = dated.map((t) => t.startDate || t.endDate).sort()[0];
+        const e = dated.map((t) => t.endDate || t.startDate).sort().slice(-1)[0];
+        text = `タスク ${md(s)}〜${md(e)}`;
+        if (allDone) { rel = '完了'; cls = 'is-done'; }
+      } else {
+        text = '日程未定';
+        if (allDone) { rel = '完了'; cls = 'is-done'; }
       }
-    } catch (err) {
-      console.error('削除に失敗しました', err);
-      showToast('削除に失敗しました', true);
     }
-    closeConfirm();
+    return { text, rel, cls };
+  }
+
+  /* =====================================================================
+     カードの一覧
+  ===================================================================== */
+  const PLUS = '＋';
+  function renderBoard() {
+    const keep = boardView.scrollTop;
+    const cats = categories.slice().sort(byOrder);
+    const uncat = projectsInCategory(UNCAT);
+    let html = '';
+    if (cats.length === 0 && projects.length === 0) {
+      html += `<div class="empty-state" style="padding-bottom:10px;"><div class="big">DONE MORE へようこそ</div>
+        <div class="small">☰ の「カテゴリを追加・管理」で、小説・音楽・アプリなどのカテゴリを作ります。<br>カテゴリの名前の横の ＋ でプロジェクト（作品）を足し、カードを開いてタスクを足していきます。</div></div>`;
+    }
+    cats.forEach((c) => { html += sectionHtml(c.id, c.name, projectsInCategory(c.id), false); });
+    if (uncat.length || cats.length === 0) html += sectionHtml(UNCAT, '未分類', uncat, true);
+    boardView.innerHTML = html;
+    boardView.querySelectorAll('img[data-cover]').forEach((img) => { const r = images.get(img.dataset.cover); frameImg(img, r && r.thumb); });
+    boardView.scrollTop = keep;
+  }
+  function sectionHtml(cid, name, list, isUncat) {
+    const cards = list.map(cardHtml).join('');
+    return `<section class="cat-section${isUncat ? ' is-uncat' : ''}">
+      <div class="cat-head">
+        <span class="cat-name">${escapeHtml(name)}</span><span class="cat-count">${list.length}</span>
+        <button type="button" class="icon-btn sm" data-add-project="${escapeHtml(cid)}" title="「${escapeHtml(name)}」にプロジェクトを追加" aria-label="「${escapeHtml(name)}」にプロジェクトを追加">${PLUS}</button>
+        <span class="cat-line"></span>
+      </div>
+      ${list.length ? `<div class="card-grid">${cards}</div>` : `<div class="cat-empty">まだプロジェクトがありません。上の ＋ から足せます。</div>`}
+    </section>`;
+  }
+  function cardHtml(p) {
+    const list = tasksOfProject(p.id);
+    const done = list.filter((t) => t.done).length;
+    const pct = list.length ? Math.round(done / list.length * 100) : 0;
+    const color = brandColor(p);
+    const brand = getBrand(p.brandId);
+    const url = imageUrl(p.id);
+    const next = list.find((t) => !t.done);
+    const sc = scheduleInfo(p);
+    const complete = list.length > 0 && done === list.length;
+    return `<button type="button" class="p-card${color ? '' : ' no-brand'}" data-pid="${escapeHtml(p.id)}"${color ? ` style="--brand:${color}"` : ''}>
+      <span class="pc-cover">
+        ${url ? `<img src="${url}" alt="" data-cover="${escapeHtml(p.id)}">` : `<span class="pc-type">${escapeHtml(p.name)}</span>`}
+        ${brand ? `<span class="pc-brand">${escapeHtml(brand.name)}</span>` : ''}
+        <span class="pc-ratio">${done}/${list.length}</span>
+        ${complete ? '<span class="pc-stamp">DONE</span>' : ''}
+      </span>
+      <span class="pc-info">
+        <span class="pc-name">${escapeHtml(p.name)}</span>
+        <span class="pc-bar"><i style="width:${pct}%"></i></span>
+        <span class="pc-next">${next ? `<b>次</b>${escapeHtml(next.title)}` : (list.length ? '<b>次</b>ぜんぶ終わりました' : '<b>次</b>タスクはまだありません')}</span>
+        <span class="pc-sched ${sc.cls}"><span>${escapeHtml(sc.text)}</span>${sc.rel ? `<span class="rel">${escapeHtml(sc.rel)}</span>` : ''}</span>
+      </span>
+    </button>`;
+  }
+  boardView.addEventListener('click', (e) => {
+    const add = e.target.closest('[data-add-project]');
+    if (add) { openProjEdit(null, add.dataset.addProject); return; }
+    const card = e.target.closest('.p-card');
+    if (card) openProjPanel(card.dataset.pid);
+  });
+
+  /* =====================================================================
+     カードを開いたときのパネル
+  ===================================================================== */
+  const projOverlay = $('projOverlay'), projModal = $('projModal');
+  const pmList = $('pmList'), pmModeBar = $('pmModeBar'), pmGearMenu = $('pmGearMenu'), pmGearBtn = $('pmGearBtn');
+  function openProjPanel(pid) {
+    if (!getProject(pid)) return;
+    openProjectId = pid; pmMode = 'normal'; pmPicked.clear();
+    renderProjPanel();
+    pmList.scrollTop = 0;
+    openLayer(projOverlay, closeProjPanel);
+  }
+  function closeProjPanel() {
+    if (pmMode !== 'normal') { setPmMode('normal'); return; } // 選ぶ・入れ替えの途中なら、まず普段の表示に戻す
+    closeGear();
+    closeLayer(projOverlay);
+    openProjectId = null;
+  }
+  function setPmMode(m) { pmMode = m; pmPicked.clear(); renderProjPanel(); }
+  function renderProjPanel() {
+    const p = getProject(openProjectId);
+    if (!p) { closeGear(); closeLayer(projOverlay); openProjectId = null; return; }
+    const color = brandColor(p);
+    projModal.style.setProperty('--brand', color || 'var(--line)');
+    $('pmName').textContent = p.name;
+    const brand = getBrand(p.brandId), cat = getCategory(p.categoryId), sc = scheduleInfo(p);
+    $('pmSub').innerHTML = (brand ? `<span class="brand-tag">${escapeHtml(brand.name)}</span>` : '')
+      + `<span>${escapeHtml(cat ? cat.name : '未分類')}</span><span>${escapeHtml(sc.text)}${sc.rel ? '・' + escapeHtml(sc.rel) : ''}</span>`;
+    const list = tasksOfProject(p.id);
+    const done = list.filter((t) => t.done).length;
+    $('pmProg').innerHTML = `<span class="pc-bar"><i style="width:${list.length ? Math.round(done / list.length * 100) : 0}%"></i></span><span class="num">${done} / ${list.length}</span>`;
+    $('pmAddBtn').disabled = pmMode !== 'normal';
+
+    // モードの帯
+    if (pmMode === 'select') {
+      pmModeBar.style.display = '';
+      pmModeBar.innerHTML = `<span class="lead">選択中 <strong>${pmPicked.size}</strong>件</span>
+        <button class="btn small" data-mb="all" type="button"${list.length === 0 || pmPicked.size === list.length ? ' disabled' : ''}>すべて選ぶ</button>
+        <button class="btn small" data-mb="none" type="button"${pmPicked.size ? '' : ' disabled'}>すべて外す</button>
+        <button class="btn small danger" data-mb="del" type="button"${pmPicked.size ? '' : ' disabled'}>削除</button>
+        <button class="btn small" data-mb="exit" type="button">やめる</button>`;
+    } else if (pmMode === 'reorder') {
+      pmModeBar.style.display = '';
+      pmModeBar.innerHTML = `<span class="lead">↑↓ で順番を入れ替えます（すぐ保存）</span><button class="btn small primary" data-mb="exit" type="button">終わる</button>`;
+    } else {
+      pmModeBar.style.display = 'none';
+      pmModeBar.innerHTML = '';
+    }
+
+    const keep = pmList.scrollTop;
+    if (list.length === 0) {
+      pmList.innerHTML = `<div class="pm-empty">タスクはまだありません。<br>右上の ＋ から足してください。</div>`;
+      return;
+    }
+    const today = todayStr();
+    pmList.innerHTML = list.map((t, i) => {
+      const wbs = t.workbenchIds.map(wbName).filter(Boolean);
+      const dates = t.startDate || t.endDate
+        ? (t.startDate && t.endDate && t.startDate !== t.endDate ? `${md(t.startDate)}〜${md(t.endDate)}` : md(t.startDate || t.endDate)) : '';
+      const over = !t.done && (t.endDate || t.startDate) && (t.endDate || t.startDate) < today;
+      let lead = '';
+      if (pmMode === 'select') lead = `<input type="checkbox" class="t-check" data-pick="${escapeHtml(t.id)}" ${pmPicked.has(t.id) ? 'checked' : ''} aria-label="選ぶ">`;
+      else if (pmMode === 'normal') lead = `<input type="checkbox" class="t-check" data-done="${escapeHtml(t.id)}" ${t.done ? 'checked' : ''} aria-label="完了">`;
+      const move = pmMode === 'reorder' ? `<span class="t-move">
+          <button class="icon-btn sm" type="button" data-up="${escapeHtml(t.id)}" aria-label="上へ"${i === 0 ? ' disabled' : ''}>↑</button>
+          <button class="icon-btn sm" type="button" data-down="${escapeHtml(t.id)}" aria-label="下へ"${i === list.length - 1 ? ' disabled' : ''}>↓</button></span>` : '';
+      return `<div class="t-row${t.done ? ' is-done' : ''}${pmMode === 'select' ? ' mode-select' : ''}${pmPicked.has(t.id) ? ' is-picked' : ''}">
+        ${lead}
+        <div class="t-main">
+          <button type="button" class="t-title" data-edit="${escapeHtml(t.id)}">${escapeHtml(t.title)}</button>
+          ${wbs.length || dates ? `<div class="t-meta">${wbs.map((n) => `<span class="wb-tag">${escapeHtml(n)}</span>`).join('')}${dates ? `<span class="t-dates${over ? ' is-over' : ''}">${dates}</span>` : ''}</div>` : ''}
+        </div>
+        ${move}
+      </div>`;
+    }).join('');
+    pmList.scrollTop = keep;
+  }
+
+  pmList.addEventListener('click', (e) => {
+    const t = e.target;
+    if (t.dataset.done) { toggleDone(t.dataset.done); return; }
+    if (t.dataset.pick) { if (t.checked) pmPicked.add(t.dataset.pick); else pmPicked.delete(t.dataset.pick); renderProjPanel(); return; }
+    const up = t.closest('[data-up]'), down = t.closest('[data-down]');
+    if (up) { moveTask(up.dataset.up, -1); return; }
+    if (down) { moveTask(down.dataset.down, 1); return; }
+    const ed = t.closest('[data-edit]');
+    if (ed) {
+      if (pmMode === 'select') { const id = ed.dataset.edit; if (pmPicked.has(id)) pmPicked.delete(id); else pmPicked.add(id); renderProjPanel(); return; }
+      if (pmMode === 'normal') openTaskEdit(ed.dataset.edit);
+    }
+  });
+  pmModeBar.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mb]');
+    if (!b) return;
+    const list = tasksOfProject(openProjectId);
+    if (b.dataset.mb === 'exit') setPmMode('normal');
+    else if (b.dataset.mb === 'all') { list.forEach((t) => pmPicked.add(t.id)); renderProjPanel(); }
+    else if (b.dataset.mb === 'none') { pmPicked.clear(); renderProjPanel(); }
+    else if (b.dataset.mb === 'del') bulkDeleteTasks();
+  });
+  $('pmAddBtn').addEventListener('click', () => { if (pmMode === 'normal') openTaskEdit(null, openProjectId); });
+  $('pmCloseBtn').addEventListener('click', () => { pmMode = 'normal'; closeProjPanel(); });
+
+  // ⚙
+  function closeGear() { pmGearMenu.classList.remove('is-open'); pmGearBtn.classList.remove('is-active'); }
+  pmGearBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (isOpen(pmGearMenu)) closeGear(); else { pmGearMenu.classList.add('is-open'); pmGearBtn.classList.add('is-active'); }
+  });
+  projModal.addEventListener('click', (e) => { if (isOpen(pmGearMenu) && !e.target.closest('#pmGearMenu, #pmGearBtn')) closeGear(); });
+  pmGearMenu.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-gear]');
+    if (!b) return;
+    closeGear();
+    const g = b.dataset.gear;
+    if (g === 'edit') openProjEdit(openProjectId);
+    else if (g === 'reorder') { if (tasksOfProject(openProjectId).length < 2) { showToast('入れ替えるには、タスクが2つ以上要ります'); return; } setPmMode('reorder'); }
+    else if (g === 'select') { if (!tasksOfProject(openProjectId).length) { showToast('タスクがありません'); return; } setPmMode('select'); }
+    else if (g === 'delete') deleteProject(openProjectId);
+  });
+
+  async function toggleDone(tid) {
+    const t = tasks.find((x) => x.id === tid);
+    if (!t) return;
+    const next = { ...t, done: !t.done, updatedAt: Date.now() };
+    try { await putOne(S.task, next); } catch (err) { console.error(err); showToast('保存に失敗しました', true); renderAll(); return; }
+    Object.assign(t, next);
+    if (t.done) {
+      const list = tasksOfProject(t.projectId);
+      const left = list.filter((x) => !x.done).length;
+      showToast(left === 0 ? `「${getProject(t.projectId)?.name || ''}」のタスクがぜんぶ終わりました！` : `完了！ のこり${left}件`);
+    }
     renderAll();
-    if (projectManageOverlay.classList.contains('is-open')) renderProjectManageList();
+  }
+
+  async function moveTask(tid, dir) {
+    const list = tasksOfProject(openProjectId);
+    const i = list.findIndex((t) => t.id === tid);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    const now = Date.now();
+    const changed = list.map((t, k) => ({ t, order: k + 1 })).filter((x) => x.t.order !== x.order);
+    try {
+      await write([S.task], (st) => changed.forEach((x) => st(S.task).put({ ...x.t, order: x.order, updatedAt: now })));
+    } catch (err) { console.error(err); showToast('順番を保存できませんでした', true); return; }
+    changed.forEach((x) => { x.t.order = x.order; x.t.updatedAt = now; });
+    renderAll();
+  }
+
+  async function bulkDeleteTasks() {
+    const targets = tasksOfProject(openProjectId).filter((t) => pmPicked.has(t.id));
+    if (!targets.length) return;
+    const undone = targets.filter((t) => !t.done).length;
+    const twice = targets.length >= BULK_DELETE_TWICE;
+    const ok = await ask([
+      `選んだタスク${targets.length}件を削除します。`, '',
+      '・元に戻せません（ゴミ箱はありません）',
+      undone ? `・まだ終わっていないタスクが${undone}件含まれています` : '・すべて完了したタスクです',
+      '・同期を使っている場合は、次の同期でほかの端末からも消えます',
+    ].join('\n'), { ok: `${targets.length}件を削除する`, danger: true, twice });
+    if (!ok) return;
+    const ids = targets.map((t) => t.id).filter((id) => tasks.some((t) => t.id === id));
+    try { await write([S.task], (st) => ids.forEach((id) => st(S.task).delete(id))); }
+    catch (err) { console.error(err); showToast('削除できませんでした（何も消していません）', true); return; }
+    const gone = new Set(ids);
+    tasks = tasks.filter((t) => !gone.has(t.id));
+    pmMode = 'normal'; pmPicked.clear();
+    renderAll();
+    showToast(`タスクを${ids.length}件削除しました`);
+  }
+
+  async function deleteProject(pid) {
+    const p = getProject(pid);
+    if (!p) return;
+    const n = tasksOfProject(pid).length;
+    const ok = await ask([
+      `プロジェクト「${p.name}」を削除します。`, '',
+      n ? `・このプロジェクトのタスク${n}件も一緒に消えます` : '・タスクはありません',
+      images.has(pid) ? '・カードの画像も消えます' : null,
+      '・元に戻せません（ゴミ箱はありません）',
+      '・同期を使っている場合は、次の同期でほかの端末からも消えます',
+    ].filter((x) => x !== null).join('\n'), { ok: '削除する', danger: true, twice: n >= BULK_DELETE_TWICE });
+    if (!ok) return;
+    const tids = tasksOfProject(pid).map((t) => t.id);
+    try {
+      await write([S.proj, S.task, S.img], (st) => {
+        tids.forEach((id) => st(S.task).delete(id));
+        st(S.img).delete(pid);
+        st(S.proj).delete(pid);
+      });
+    } catch (err) { console.error(err); showToast('削除できませんでした（何も消していません）', true); return; }
+    tasks = tasks.filter((t) => t.projectId !== pid);
+    projects = projects.filter((x) => x.id !== pid);
+    images.delete(pid); dropUrl(pid);
+    if (openProjectId === pid) { pmMode = 'normal'; closeProjPanel(); }
+    renderAll();
+    if (isOpen(projDelOverlay)) renderProjDelList();
+    showToast('プロジェクトを削除しました');
+  }
+
+  /* =====================================================================
+     ワークベンチのチップ（選ぶ＋その場で足す）
+  ===================================================================== */
+  function renderWbChips(container, selected) {
+    const list = workbenches.slice().sort(byOrder);
+    container.innerHTML = list.map((w) => `<button type="button" class="chip${selected.has(w.id) ? ' is-on' : ''}" data-wb="${escapeHtml(w.id)}"><span>${escapeHtml(w.name)}</span></button>`).join('')
+      + `<button type="button" class="chip add-chip" data-wb-add="1">＋ 新しく足す</button>`;
+    container.onclick = async (e) => {
+      const c = e.target.closest('[data-wb]');
+      if (c) { const id = c.dataset.wb; if (selected.has(id)) selected.delete(id); else selected.add(id); c.classList.toggle('is-on', selected.has(id)); return; }
+      const a = e.target.closest('[data-wb-add]');
+      if (!a) return;
+      const input = document.createElement('input');
+      input.className = 'chip-add-input'; input.maxLength = 30; input.placeholder = '例：grok';
+      a.replaceWith(input);
+      input.focus();
+      let doneFlag = false;
+      const finish = async (save) => {
+        if (doneFlag) return; doneFlag = true;
+        const name = input.value.trim();
+        if (save && name) {
+          const w = await addMaster('workbench', name);
+          if (w) selected.add(w.id);
+        }
+        renderWbChips(container, selected);
+      };
+      input.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') { ev.preventDefault(); finish(true); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(false); }
+      });
+      input.addEventListener('blur', () => finish(true));
+    };
+  }
+
+  /* =====================================================================
+     プロジェクトの追加・編集
+  ===================================================================== */
+  const projEditOverlay = $('projEditOverlay');
+  let peId = null;                 // null＝新規
+  let peBrand = '';
+  const peWb = new Set();
+  let peSched = 'none';
+  let peCover = null;              // { blob, type, name, w, h, thumb } 新しく選んだ画像。'remove'＝外す。null＝変えない
+  let pePrevUrl = null;
+
+  function renderPeCategory(cid) {
+    const sel = $('peCategory');
+    sel.innerHTML = categories.slice().sort(byOrder).map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('')
+      + `<option value="">未分類</option>`;
+    sel.value = getCategory(cid) ? cid : '';
+  }
+  function renderPeBrands() {
+    const row = $('peBrands');
+    row.innerHTML = `<button type="button" class="chip brand-chip${peBrand ? '' : ' is-on'}" data-brand=""><span>なし</span></button>`
+      + brands.slice().sort(byOrder).map((b) => {
+        const c = safeColor(b.color) || '#9aa5ab';
+        return `<button type="button" class="chip brand-chip${peBrand === b.id ? ' is-on' : ''}" data-brand="${escapeHtml(b.id)}" style="--chip-c:${c}"><i class="pg-swatch" style="background:${c}"></i><span>${escapeHtml(b.name)}</span></button>`;
+      }).join('');
+  }
+  $('peBrands').addEventListener('click', (e) => {
+    const c = e.target.closest('[data-brand]');
+    if (!c) return;
+    peBrand = c.dataset.brand; renderPeBrands();
+  });
+  function renderPeSched() {
+    $('peSchedSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b.dataset.sched === peSched));
+    $('peDeadlineRow').style.display = peSched === 'deadline' ? '' : 'none';
+    $('pePeriodRow').style.display = peSched === 'period' ? '' : 'none';
+    $('peSchedNote').textContent = peSched === 'none' ? 'なしのときは、タスクの日付の幅（最初〜最後）をカードに出します。' : '';
+  }
+  $('peSchedSeg').addEventListener('click', (e) => { const b = e.target.closest('[data-sched]'); if (b) { peSched = b.dataset.sched; renderPeSched(); } });
+
+  function renderPeCover() {
+    const box = $('peCoverPrev');
+    if (pePrevUrl) { URL.revokeObjectURL(pePrevUrl); pePrevUrl = null; }
+    let blob = null, thumb = null;
+    if (peCover && peCover !== 'remove') { blob = peCover.blob; thumb = peCover.thumb; }
+    else if (!peCover && peId && images.get(peId)) { blob = images.get(peId).blob; thumb = images.get(peId).thumb; }
+    if (blob) {
+      pePrevUrl = URL.createObjectURL(blob);
+      box.innerHTML = `<img src="${pePrevUrl}" alt="">`;
+      frameImg(box.querySelector('img'), thumb);
+    } else box.textContent = '画像なし';
+    $('peCoverFrame').disabled = !blob;
+    $('peCoverRemove').disabled = !blob;
+  }
+
+  function openProjEdit(pid, presetCat) {
+    const p = pid ? getProject(pid) : null;
+    if (pid && !p) return;
+    peId = p ? p.id : null;
+    $('peTitle').textContent = p ? 'プロジェクトを編集' : '新しいプロジェクト';
+    $('peName').value = p ? p.name : '';
+    renderPeCategory(p ? p.categoryId : (presetCat || ''));
+    const last = lsGet(LAST_BRAND_KEY) || '';
+    peBrand = p ? (getBrand(p.brandId) ? p.brandId : '') : (getBrand(last) ? last : '');
+    renderPeBrands();
+    peWb.clear(); (p ? p.workbenchIds : []).forEach((id) => { if (wbName(id)) peWb.add(id); });
+    renderWbChips($('peWorkbenches'), peWb);
+    peSched = p ? p.schedType || 'none' : 'none';
+    $('peDeadline').value = p && isDate(p.deadline) ? p.deadline : '';
+    $('pePeriodStart').value = p && isDate(p.periodStart) ? p.periodStart : '';
+    $('pePeriodEnd').value = p && isDate(p.periodEnd) ? p.periodEnd : '';
+    renderPeSched();
+    peCover = null; renderPeCover();
+    $('peError').classList.remove('is-shown');
+    openLayer(projEditOverlay, closeProjEdit);
+    setTimeout(() => $('peName').focus(), 30);
+  }
+  function closeProjEdit() {
+    closeLayer(projEditOverlay);
+    peCover = null;
+    if (pePrevUrl) { URL.revokeObjectURL(pePrevUrl); pePrevUrl = null; }
+  }
+  $('peCloseBtn').addEventListener('click', closeProjEdit);
+  $('peCancelBtn').addEventListener('click', closeProjEdit);
+  projEditOverlay.querySelector('[data-manage="brand"]').addEventListener('click', () => openMaster('brand'));
+
+  function readDims(blob) {
+    return new Promise((resolve) => {
+      const u = URL.createObjectURL(blob);
+      const im = new Image();
+      im.onload = () => { resolve({ w: im.naturalWidth, h: im.naturalHeight }); URL.revokeObjectURL(u); };
+      im.onerror = () => { resolve(null); URL.revokeObjectURL(u); };
+      im.src = u;
+    });
+  }
+  $('peCoverPick').addEventListener('click', () => $('peCoverFile').click());
+  $('peCoverFile').addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const ext = ((file.name || '').match(/\.(png|jpe?g|webp|gif)$/i) || [])[1];
+    let type = file.type;
+    if (!IMAGE_TYPES.includes(type)) type = ext ? { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' }[ext.toLowerCase()] : '';
+    if (!type) { showToast('PNG / JPEG / WebP / GIF の画像を選んでください', true); return; }
+    if (!file.size) { showToast('画像が空です', true); return; }
+    if (file.size > IMAGE_MAX_BYTES) { showToast(`画像が大きすぎます（${(file.size / 1048576).toFixed(1)}MB）。5MB以下にしてください`, true); return; }
+    const blob = file.type === type ? file : new Blob([file], { type });
+    const dims = await readDims(blob);
+    if (!dims) { showToast('画像として読み込めませんでした', true); return; }
+    peCover = { blob, type, name: String(file.name || 'image').slice(0, 200), w: dims.w, h: dims.h, thumb: null };
+    renderPeCover();
+    // 続けて見え方を決めてもらう（キャンセルなら中央で切り抜き）
+    if (window.SideOpsFrame) {
+      const t = await window.SideOpsFrame.edit({ src: blob, aspect: COVER_ASPECT, label: 'カードの画像（16:9）' });
+      if (t && peCover && peCover.blob === blob) { peCover.thumb = t; renderPeCover(); }
+    }
+  });
+  $('peCoverFrame').addEventListener('click', async () => {
+    if (!window.SideOpsFrame) return;
+    const cur = peCover && peCover !== 'remove' ? peCover : (!peCover && peId ? images.get(peId) : null);
+    if (!cur || !cur.blob) return;
+    const t = await window.SideOpsFrame.edit({ src: cur.blob, aspect: COVER_ASPECT, initial: cur.thumb, label: 'カードの画像（16:9）' });
+    if (!t) return;
+    if (cur === peCover) peCover.thumb = t;
+    else peCover = { blob: cur.blob, type: cur.type, name: cur.name, w: cur.w, h: cur.h, thumb: t };
+    renderPeCover();
+  });
+  $('peCoverRemove').addEventListener('click', () => { peCover = 'remove'; renderPeCover(); });
+
+  $('peSaveBtn').addEventListener('click', async () => {
+    const err = $('peError');
+    const fail = (m) => { err.textContent = m; err.classList.add('is-shown'); };
+    const name = $('peName').value.trim();
+    if (!name) return fail('プロジェクト名を入力してください。');
+    const dl = $('peDeadline').value, ps = $('pePeriodStart').value, pe = $('pePeriodEnd').value;
+    if (peSched === 'deadline' && !isDate(dl)) return fail('締切日を入れてください（いらなければ「なし」）。');
+    if (peSched === 'period') {
+      if (!isDate(ps) || !isDate(pe)) return fail('予定期間の開始日と終了日を入れてください（いらなければ「なし」）。');
+      if (pe < ps) return fail('予定期間の終了日は、開始日と同じか後の日にしてください。');
+    }
+    const dup = projects.find((x) => x.id !== peId && x.name === name);
+    if (dup && !(await ask(`「${name}」という名前のプロジェクトはもうあります。同じ名前でよいですか？`, { ok: '同じ名前で保存' }))) return;
+    err.classList.remove('is-shown');
+    const old = peId ? getProject(peId) : null;
+    if (peId && !old) { closeProjEdit(); return; } // 編集中に消された
+    const now = Date.now();
+    const p = {
+      ...(old || { id: genId(), createdAt: now }),
+      name, categoryId: $('peCategory').value, brandId: peBrand,
+      workbenchIds: Array.from(peWb).filter(wbName),
+      schedType: peSched,
+      deadline: peSched === 'deadline' ? dl : '',
+      periodStart: peSched === 'period' ? ps : '',
+      periodEnd: peSched === 'period' ? pe : '',
+      updatedAt: now,
+    };
+    const cover = peCover;
+    let imgRec = null;
+    if (cover && cover !== 'remove') {
+      imgRec = { id: p.id, blob: cover.blob, type: cover.type, name: cover.name, w: cover.w, h: cover.h, updatedAt: now };
+      const t = window.SideOpsFrame && cover.thumb ? window.SideOpsFrame.normalize(cover.thumb) : null;
+      if (t) imgRec.thumb = window.SideOpsFrame.round(t);
+    }
+    try {
+      await write([S.proj, S.img], (st) => {
+        st(S.proj).put(p);
+        if (imgRec) st(S.img).put(imgRec);
+        else if (cover === 'remove') st(S.img).delete(p.id);
+      });
+    } catch (e) { console.error(e); showToast('保存できませんでした。容量不足の可能性があります', true); return; }
+    if (old) Object.assign(old, p); else projects.push(p);
+    if (imgRec) images.set(p.id, imgRec);
+    else if (cover === 'remove') { images.delete(p.id); dropUrl(p.id); }
+    lsSet(LAST_BRAND_KEY, peBrand);
+    closeProjEdit();
+    renderAll();
+    showToast(old ? 'プロジェクトを更新しました' : 'プロジェクトを作りました。カードを開いてタスクを足しましょう');
   });
 
   /* =====================================================================
-     ハンバーガーメニュー／プロジェクト管理
+     タスクの追加・編集
   ===================================================================== */
-  function openMenu() { menuPanel.classList.add('is-open'); hamburgerBtn.classList.add('is-active'); }
+  const taskOverlay = $('taskOverlay');
+  let tkId = null;
+  const tkWb = new Set();
+  function openTaskEdit(tid, pid) {
+    const t = tid ? tasks.find((x) => x.id === tid) : null;
+    if (tid && !t) return;
+    const projId = t ? t.projectId : pid;
+    const p = getProject(projId);
+    if (!p) return;
+    tkId = t ? t.id : null;
+    $('tkTitle').textContent = t ? 'タスクを編集' : `タスクを追加：${p.name}`;
+    $('tkName').value = t ? t.title : '';
+    tkWb.clear();
+    (t ? t.workbenchIds : p.workbenchIds).forEach((id) => { if (wbName(id)) tkWb.add(id); }); // 新しいタスクはプロジェクトの初期値から
+    renderWbChips($('tkWorkbenches'), tkWb);
+    $('tkStart').value = t ? t.startDate : '';
+    $('tkEnd').value = t ? t.endDate : '';
+    const sel = $('tkProject');
+    sel.innerHTML = orderedProjects().map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</option>`).join('');
+    sel.value = projId;
+    $('tkDone').checked = !!(t && t.done);
+    $('tkDeleteBtn').style.display = t ? '' : 'none';
+    $('tkSaveMoreBtn').style.display = t ? 'none' : '';
+    $('tkError').classList.remove('is-shown');
+    openLayer(taskOverlay, closeTaskEdit);
+    setTimeout(() => $('tkName').focus(), 30);
+  }
+  function closeTaskEdit() { closeLayer(taskOverlay); }
+  $('tkCloseBtn').addEventListener('click', closeTaskEdit);
+  $('tkCancelBtn').addEventListener('click', closeTaskEdit);
+  $('tkName').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveTask(!tkId); } });
+  $('tkSaveBtn').addEventListener('click', () => saveTask(false));
+  $('tkSaveMoreBtn').addEventListener('click', () => saveTask(true));
+
+  // フールプルーフ：同じプロジェクトの中で、日付のあるタスク同士の期間が重ならないように（終了日＝次の開始日はOK）
+  function findOverlap(pid, s, e, excludeId) {
+    return tasks.find((t) => t.projectId === pid && t.id !== excludeId && t.startDate && t.endDate && s < t.endDate && e > t.startDate) || null;
+  }
+  async function saveTask(keepOpen) {
+    const err = $('tkError');
+    const fail = (m) => { err.textContent = m; err.classList.add('is-shown'); };
+    const title = $('tkName').value.trim();
+    const pid = $('tkProject').value;
+    let s = $('tkStart').value, e = $('tkEnd').value;
+    if (!title) return fail('タスク名を入力してください。');
+    if (!getProject(pid)) return fail('プロジェクトを選んでください。');
+    if (s && !e) e = s; // 片方だけなら1日のタスクにする
+    if (e && !s) s = e;
+    if (s && e && e < s) return fail('終了日は、開始日と同じか後の日にしてください。');
+    const ov = s && e ? findOverlap(pid, s, e, tkId) : null;
+    if (ov) return fail(`同じプロジェクトの「${ov.title}」（${md(ov.startDate)}〜${md(ov.endDate)}）と期間が重なっています。日付を調整してください。`);
+    err.classList.remove('is-shown');
+    const old = tkId ? tasks.find((x) => x.id === tkId) : null;
+    if (tkId && !old) { closeTaskEdit(); return; }
+    const now = Date.now();
+    const movedProject = old && old.projectId !== pid;
+    const t = {
+      ...(old || { id: genId(), createdAt: now, done: false }),
+      projectId: pid, title, workbenchIds: Array.from(tkWb).filter(wbName),
+      startDate: s || '', endDate: e || '',
+      done: $('tkDone').checked,
+      order: old && !movedProject ? old.order : nextOrder(tasks.filter((x) => x.projectId === pid)),
+      updatedAt: now,
+    };
+    try { await putOne(S.task, t); } catch (ex) { console.error(ex); showToast('保存に失敗しました', true); return; }
+    if (old) Object.assign(old, t); else tasks.push(t);
+    renderAll();
+    if (keepOpen) {
+      showToast(`「${title}」を足しました。続けてどうぞ`);
+      $('tkName').value = ''; $('tkName').focus();
+      $('tkDone').checked = false;
+    } else {
+      closeTaskEdit();
+      showToast(old ? 'タスクを更新しました' : 'タスクを足しました');
+    }
+  }
+  $('tkDeleteBtn').addEventListener('click', async () => {
+    const t = tasks.find((x) => x.id === tkId);
+    if (!t) return;
+    if (!(await ask(`タスク「${t.title}」を削除します。\n元に戻せません。`, { ok: '削除する', danger: true }))) return;
+    try { await write([S.task], (st) => st(S.task).delete(t.id)); } catch (e) { console.error(e); showToast('削除に失敗しました', true); return; }
+    tasks = tasks.filter((x) => x.id !== t.id);
+    closeTaskEdit();
+    renderAll();
+    showToast('タスクを削除しました');
+  });
+
+  /* =====================================================================
+     管理（カテゴリ・ブランド・ワークベンチ）：追加・名前・順番・削除
+  ===================================================================== */
+  const masterOverlay = $('masterOverlay');
+  const KINDS = {
+    category: { store: S.cat, title: 'カテゴリ', ph: '例：小説', lead: '作品のジャンル（小説・音楽・アプリなど）。カードはカテゴリごとに並びます。', get: () => categories, set: (v) => { categories = v; } },
+    brand: { store: S.brand, title: 'ブランド', ph: '例：core10', lead: '誰の名義で世に出すか。カードの枠の色になります。', get: () => brands, set: (v) => { brands = v; } },
+    workbench: { store: S.wb, title: 'ワークベンチ', ph: '例：grok', lead: 'どこで作業するか（grok・gemini・sideops など）。タスクごとにいくつでも付けられます。', get: () => workbenches, set: (v) => { workbenches = v; } },
+  };
+  let mgKind = 'category';
+  async function addMaster(kind, name) {
+    const K = KINDS[kind];
+    name = String(name || '').trim().slice(0, 30);
+    if (!name) return null;
+    const exist = K.get().find((x) => x.name === name);
+    if (exist) { showToast(`「${name}」はもうあります`); return exist; }
+    const now = Date.now();
+    const rec = { id: genId(), name, order: nextOrder(K.get()), createdAt: now, updatedAt: now };
+    if (kind === 'brand') rec.color = COLORS[K.get().length % COLORS.length];
+    try { await putOne(K.store, rec); } catch (e) { console.error(e); showToast('保存できませんでした', true); return null; }
+    K.get().push(rec);
+    return rec;
+  }
+  function openMaster(kind) {
+    mgKind = kind;
+    const K = KINDS[kind];
+    $('mgTitle').textContent = K.title;
+    $('mgLead').textContent = K.lead;
+    $('mgAddInput').value = ''; $('mgAddInput').placeholder = K.ph;
+    renderMaster();
+    openLayer(masterOverlay, closeMaster);
+    setTimeout(() => $('mgAddInput').focus(), 30);
+  }
+  function closeMaster() {
+    closeLayer(masterOverlay);
+    renderAll();
+    // プロジェクトの編集から開いたときは、選べるものを新しくする
+    if (isOpen(projEditOverlay)) { if (peBrand && !getBrand(peBrand)) peBrand = ''; renderPeBrands(); renderPeCategory($('peCategory').value); renderWbChips($('peWorkbenches'), peWb); }
+    if (isOpen(taskOverlay)) renderWbChips($('tkWorkbenches'), tkWb);
+  }
+  $('mgCloseBtn').addEventListener('click', closeMaster);
+  function usageText(kind, id) {
+    if (kind === 'category') return `${projects.filter((p) => p.categoryId === id).length}件`;
+    if (kind === 'brand') return `${projects.filter((p) => p.brandId === id).length}件`;
+    return `${tasks.filter((t) => t.workbenchIds.includes(id)).length}タスク`;
+  }
+  function renderMaster() {
+    const K = KINDS[mgKind];
+    const list = K.get().slice().sort(byOrder);
+    const box = $('mgList');
+    if (!list.length) { box.innerHTML = `<div class="mg-empty">まだありません。下の欄から足してください。</div>`; return; }
+    box.innerHTML = list.map((x, i) => `<div class="mg-row" data-id="${escapeHtml(x.id)}">
+      ${mgKind === 'brand' ? `<i class="pg-swatch" style="background:${safeColor(x.color) || '#9aa5ab'}"></i>` : ''}
+      <input type="text" class="field-input" value="${escapeHtml(x.name)}" maxlength="30" data-rename aria-label="名前">
+      <span class="mg-sub">${usageText(mgKind, x.id)}</span>
+      <button class="icon-btn sm" type="button" data-mup aria-label="上へ"${i === 0 ? ' disabled' : ''}>↑</button>
+      <button class="icon-btn sm" type="button" data-mdown aria-label="下へ"${i === list.length - 1 ? ' disabled' : ''}>↓</button>
+      <button class="icon-btn sm danger" type="button" data-mdel aria-label="削除">🗑</button>
+      ${mgKind === 'brand' ? `<div class="mg-colors color-swatch-row">${COLORS.map((c) => `<button type="button" class="color-swatch${x.color === c ? ' is-selected' : ''}" style="background:${c}" data-color="${c}" aria-label="色 ${c}"></button>`).join('')}</div>` : ''}
+    </div>`).join('');
+  }
+  async function saveMaster(rec, patch) {
+    const K = KINDS[mgKind];
+    const next = { ...rec, ...patch, updatedAt: Date.now() };
+    try { await putOne(K.store, next); } catch (e) { console.error(e); showToast('保存できませんでした', true); return false; }
+    Object.assign(rec, next);
+    return true;
+  }
+  $('mgList').addEventListener('change', async (e) => {
+    if (!e.target.matches('[data-rename]')) return;
+    const K = KINDS[mgKind];
+    const rec = K.get().find((x) => x.id === e.target.closest('.mg-row').dataset.id);
+    if (!rec) return;
+    const name = e.target.value.trim().slice(0, 30);
+    if (!name) { e.target.value = rec.name; showToast('名前を空にはできません', true); return; }
+    if (K.get().some((x) => x.id !== rec.id && x.name === name)) { e.target.value = rec.name; showToast(`「${name}」はもうあります`, true); return; }
+    if (name !== rec.name && await saveMaster(rec, { name })) showToast('名前を変えました');
+  });
+  $('mgList').addEventListener('click', async (e) => {
+    const row = e.target.closest('.mg-row');
+    if (!row) return;
+    const K = KINDS[mgKind];
+    const list = K.get().slice().sort(byOrder);
+    const rec = list.find((x) => x.id === row.dataset.id);
+    if (!rec) return;
+    const sw = e.target.closest('[data-color]');
+    if (sw) { if (await saveMaster(rec, { color: sw.dataset.color })) renderMaster(); return; }
+    const dir = e.target.closest('[data-mup]') ? -1 : e.target.closest('[data-mdown]') ? 1 : 0;
+    if (dir) {
+      const i = list.indexOf(rec), j = i + dir;
+      if (j < 0 || j >= list.length) return;
+      [list[i], list[j]] = [list[j], list[i]];
+      const now = Date.now();
+      const changed = list.map((x, k) => ({ x, order: k + 1 })).filter((c) => c.x.order !== c.order);
+      try { await write([K.store], (st) => changed.forEach((c) => st(K.store).put({ ...c.x, order: c.order, updatedAt: now }))); }
+      catch (err) { console.error(err); showToast('順番を保存できませんでした', true); return; }
+      changed.forEach((c) => { c.x.order = c.order; c.x.updatedAt = now; });
+      renderMaster();
+      return;
+    }
+    if (e.target.closest('[data-mdel]')) deleteMaster(rec);
+  });
+  async function deleteMaster(rec) {
+    const K = KINDS[mgKind], kind = mgKind;
+    let msg, affectP = [], affectT = [];
+    if (kind === 'category') {
+      affectP = projects.filter((p) => p.categoryId === rec.id);
+      msg = `カテゴリ「${rec.name}」を削除します。` + (affectP.length ? `\nこのカテゴリのプロジェクト${affectP.length}件は「未分類」に移ります（プロジェクトとタスクは消えません）。` : '');
+    } else if (kind === 'brand') {
+      affectP = projects.filter((p) => p.brandId === rec.id);
+      msg = `ブランド「${rec.name}」を削除します。` + (affectP.length ? `\nこのブランドのプロジェクト${affectP.length}件は「ブランドなし」になります（カードの枠の色がなくなります）。` : '');
+    } else {
+      affectP = projects.filter((p) => p.workbenchIds.includes(rec.id));
+      affectT = tasks.filter((t) => t.workbenchIds.includes(rec.id));
+      msg = `ワークベンチ「${rec.name}」を削除します。` + (affectT.length || affectP.length ? `\nタスク${affectT.length}件・プロジェクト${affectP.length}件から外れます（タスクは消えません）。` : '');
+    }
+    if (!(await ask(msg + '\n元に戻せません。', { ok: '削除する', danger: true }))) return;
+    const now = Date.now();
+    const nextP = affectP.map((p) => (kind === 'category' ? { ...p, categoryId: '', updatedAt: now }
+      : kind === 'brand' ? { ...p, brandId: '', updatedAt: now }
+      : { ...p, workbenchIds: p.workbenchIds.filter((x) => x !== rec.id), updatedAt: now }));
+    const nextT = affectT.map((t) => ({ ...t, workbenchIds: t.workbenchIds.filter((x) => x !== rec.id), updatedAt: now }));
+    try {
+      await write([K.store, S.proj, S.task], (st) => {
+        nextP.forEach((p) => st(S.proj).put(p));
+        nextT.forEach((t) => st(S.task).put(t));
+        st(K.store).delete(rec.id);
+      });
+    } catch (e) { console.error(e); showToast('削除できませんでした（何も変えていません）', true); return; }
+    nextP.forEach((p) => Object.assign(projects.find((x) => x.id === p.id), p));
+    nextT.forEach((t) => Object.assign(tasks.find((x) => x.id === t.id), t));
+    K.set(K.get().filter((x) => x.id !== rec.id));
+    renderMaster();
+    renderAll();
+    showToast(`${K.title}「${rec.name}」を削除しました`);
+  }
+  async function mgAdd() {
+    const v = $('mgAddInput').value.trim();
+    if (!v) { $('mgAddInput').focus(); return; }
+    const before = KINDS[mgKind].get().length;
+    const r = await addMaster(mgKind, v);
+    if (r && KINDS[mgKind].get().length > before) { $('mgAddInput').value = ''; showToast(`「${r.name}」を足しました`); }
+    renderMaster();
+    renderAll();
+    $('mgAddInput').focus();
+  }
+  $('mgAddBtn').addEventListener('click', mgAdd);
+  $('mgAddInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); mgAdd(); } });
+
+  /* =====================================================================
+     ☰ メニュー
+  ===================================================================== */
+  const menuPanel = $('menuPanel'), hamburgerBtn = $('hamburgerBtn');
   function closeMenu() { menuPanel.classList.remove('is-open'); hamburgerBtn.classList.remove('is-active'); }
   hamburgerBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if (menuPanel.classList.contains('is-open')) closeMenu(); else openMenu();
+    if (isOpen(menuPanel)) closeMenu(); else { menuPanel.classList.add('is-open'); hamburgerBtn.classList.add('is-active'); }
   });
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('.menu-wrap') && menuPanel.classList.contains('is-open')) closeMenu();
-  });
-
-  function renderProjectManageList() {
-    if (projects.length === 0) {
-      projectManageList.innerHTML = '<div class="field-error is-shown" style="color:var(--text-faint);">プロジェクトがありません。</div>';
-      return;
-    }
-    projectManageList.innerHTML = '';
-    projects.forEach(proj => {
-      const row = document.createElement('div');
-      row.className = 'task-row';
-      row.style.paddingLeft = '10px';
-      const count = tasksOfProject(proj.id).length;
-      row.innerHTML = `
-        <span class="pg-swatch" style="background:${proj.color};"></span>
-        <span class="t-title">${escapeHtml(proj.name)}</span>
-        <span class="t-dates">${count}件のタスク</span>
-      `;
-      const editBtn = document.createElement('button');
-      editBtn.className = 't-del'; editBtn.style.opacity = '1'; editBtn.textContent = '✎';
-      editBtn.title = '編集';
-      editBtn.addEventListener('click', () => { closeProjectManage(); openProjectModal(proj.id); });
-      const delBtn = document.createElement('button');
-      delBtn.className = 't-del'; delBtn.style.opacity = '1'; delBtn.textContent = '🗑';
-      delBtn.title = '削除';
-      delBtn.addEventListener('click', () => requestDeleteProject(proj.id));
-      row.appendChild(editBtn);
-      row.appendChild(delBtn);
-      projectManageList.appendChild(row);
-    });
-  }
-
-  function openProjectManage() {
+  document.addEventListener('click', (e) => { if (isOpen(menuPanel) && !e.target.closest('.menu-wrap')) closeMenu(); });
+  menuPanel.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-menu]');
+    if (!b) return;
     closeMenu();
-    renderProjectManageList();
-    projectManageOverlay.classList.add('is-open');
+    const m = b.dataset.menu;
+    if (KINDS[m]) openMaster(m);
+    else if (m === 'projdel') openProjDel();
+    else if (m === 'cleanup') openCleanup();
+  });
+
+  /* ---- プロジェクトを削除（一覧から選ぶ） ---- */
+  const projDelOverlay = $('projDelOverlay');
+  function renderProjDelList() {
+    const box = $('pdList');
+    if (!projects.length) { box.innerHTML = '<div class="mg-empty">プロジェクトはありません。</div>'; return; }
+    let html = '';
+    const groups = categories.slice().sort(byOrder).map((c) => ({ name: c.name, list: projectsInCategory(c.id) }));
+    groups.push({ name: '未分類', list: projectsInCategory(UNCAT) });
+    groups.filter((g) => g.list.length).forEach((g) => {
+      html += `<div class="mg-group">${escapeHtml(g.name)}</div>`;
+      g.list.forEach((p) => {
+        const c = brandColor(p);
+        html += `<div class="mg-row" data-id="${escapeHtml(p.id)}">
+          <i class="pg-swatch" style="background:${c || 'var(--line)'}"></i>
+          <span class="mg-label">${escapeHtml(p.name)}</span>
+          <span class="mg-sub">${tasksOfProject(p.id).length}タスク</span>
+          <button class="icon-btn sm danger" type="button" data-pdel aria-label="「${escapeHtml(p.name)}」を削除">🗑</button>
+        </div>`;
+      });
+    });
+    box.innerHTML = html;
   }
-  function closeProjectManage() { projectManageOverlay.classList.remove('is-open'); }
-  menuItemProjectManage.addEventListener('click', openProjectManage);
-  projectManageCloseBtn.addEventListener('click', closeProjectManage);
-  projectManageOverlay.addEventListener('click', (e) => { if (e.target === projectManageOverlay) closeProjectManage(); });
+  function openProjDel() { renderProjDelList(); openLayer(projDelOverlay, () => closeLayer(projDelOverlay)); }
+  $('pdCloseBtn').addEventListener('click', () => closeLayer(projDelOverlay));
+  $('pdList').addEventListener('click', (e) => { if (e.target.closest('[data-pdel]')) deleteProject(e.target.closest('.mg-row').dataset.id); });
 
   /* =====================================================================
-     完了したタスクを片付ける
-     完了にしたタスクだけを並べる（まだ終わっていないタスクは出さないので、選べない）。
-     消す直前にも「今も完了か」を確かめ直し、まとめて1つの書き込みで消す（途中で失敗したら何も消えない）
+     完了したタスクを片付ける（完了にしたタスクだけを並べる。消す直前に今も完了か確かめ直し、1つの書き込みで消す）
   ===================================================================== */
-  const cleanupOverlay = document.getElementById('cleanupOverlay');
-  const cleanupList = document.getElementById('cleanupList');
-  const cleanupCount = document.getElementById('cleanupCount');
-  const cleanupDeleteBtn = document.getElementById('cleanupDeleteBtn');
-  const doneTasks = () => tasks.filter(t => t.done && getProject(t.projectId));
-
-  function renderCleanupList() {
+  const cleanupOverlay = $('cleanupOverlay'), cleanupList = $('cleanupList'), cleanupDeleteBtn = $('cleanupDeleteBtn');
+  const doneTasks = () => tasks.filter((t) => t.done && getProject(t.projectId));
+  function renderCleanup() {
     const done = doneTasks();
-    const keepScroll = cleanupList.scrollTop; // チェックのたびに描き直すので、見ていた位置を保つ
-    Array.from(cleanupPicked).forEach(id => { if (!done.some(t => t.id === id)) cleanupPicked.delete(id); });
-    cleanupList.innerHTML = '';
-    if (done.length === 0) {
-      cleanupList.innerHTML = '<div class="cleanup-empty">完了したタスクはありません。</div>';
-    }
-    projects.forEach(proj => {
-      const list = tasksOfProject(proj.id).filter(t => t.done);
-      if (list.length === 0) return;
-      const picked = list.filter(t => cleanupPicked.has(t.id)).length;
-      const head = document.createElement('label');
-      head.className = 'cleanup-group-head';
-      head.innerHTML = `
-        <input type="checkbox" ${picked === list.length ? 'checked' : ''} aria-label="${escapeHtml(proj.name)}の完了したタスクをすべて選ぶ">
-        <span class="pg-swatch" style="background:${proj.color};"></span>
-        <span class="cg-name">${escapeHtml(proj.name)}</span>
-        <span class="cg-count">完了 ${list.length}件</span>
-      `;
-      const headBox = head.querySelector('input');
-      headBox.indeterminate = picked > 0 && picked < list.length;
-      headBox.addEventListener('change', () => {
-        list.forEach(t => { if (headBox.checked) cleanupPicked.add(t.id); else cleanupPicked.delete(t.id); });
-        renderCleanupList();
-      });
-      cleanupList.appendChild(head);
-      list.forEach(task => {
-        const row = document.createElement('label');
-        row.className = 'cleanup-row' + (cleanupPicked.has(task.id) ? ' is-picked' : '');
-        row.innerHTML = `
-          <input type="checkbox" ${cleanupPicked.has(task.id) ? 'checked' : ''}>
-          <span class="t-title">${escapeHtml(task.title)}</span>
-          <span class="t-dates">${formatDateShort(task.startDate)} 〜 ${formatDateShort(task.endDate)}</span>
-        `;
-        row.querySelector('input').addEventListener('change', (e) => {
-          if (e.target.checked) cleanupPicked.add(task.id); else cleanupPicked.delete(task.id);
-          renderCleanupList();
-        });
-        cleanupList.appendChild(row);
+    const keep = cleanupList.scrollTop;
+    Array.from(cleanupPicked).forEach((id) => { if (!done.some((t) => t.id === id)) cleanupPicked.delete(id); });
+    let html = done.length ? '' : '<div class="cleanup-empty">完了したタスクはありません。</div>';
+    orderedProjects().forEach((p) => {
+      const list = tasksOfProject(p.id).filter((t) => t.done);
+      if (!list.length) return;
+      const picked = list.filter((t) => cleanupPicked.has(t.id)).length;
+      html += `<label class="cleanup-group-head" data-gp="${escapeHtml(p.id)}">
+        <input type="checkbox" ${picked === list.length ? 'checked' : ''} data-ind="${picked > 0 && picked < list.length ? 1 : 0}" aria-label="${escapeHtml(p.name)}の完了したタスクをすべて選ぶ">
+        <i class="pg-swatch" style="background:${brandColor(p) || 'var(--line)'}"></i>
+        <span class="cg-name">${escapeHtml(p.name)}</span><span class="cg-count">完了 ${list.length}件</span></label>`;
+      list.forEach((t) => {
+        html += `<label class="cleanup-row${cleanupPicked.has(t.id) ? ' is-picked' : ''}"><input type="checkbox" data-tid="${escapeHtml(t.id)}" ${cleanupPicked.has(t.id) ? 'checked' : ''}><span class="c-title">${escapeHtml(t.title)}</span></label>`;
       });
     });
-    cleanupList.scrollTop = keepScroll;
-    cleanupCount.textContent = cleanupPicked.size;
+    cleanupList.innerHTML = html;
+    cleanupList.querySelectorAll('input[data-ind="1"]').forEach((b) => { b.indeterminate = true; });
+    cleanupList.scrollTop = keep;
+    $('cleanupCount').textContent = cleanupPicked.size;
     cleanupDeleteBtn.disabled = cleanupPicked.size === 0;
-    document.getElementById('cleanupAllBtn').disabled = done.length === 0 || cleanupPicked.size === done.length;
-    document.getElementById('cleanupNoneBtn').disabled = cleanupPicked.size === 0;
+    $('cleanupAllBtn').disabled = !done.length || cleanupPicked.size === done.length;
+    $('cleanupNoneBtn').disabled = cleanupPicked.size === 0;
   }
-
-  function openCleanup() {
-    closeMenu();
-    cleanupPicked.clear();
-    renderCleanupList();
-    cleanupOverlay.classList.add('is-open');
-  }
-  function closeCleanup() {
-    cleanupOverlay.classList.remove('is-open');
-    cleanupPicked.clear();
-  }
-  document.getElementById('menuItemCleanup').addEventListener('click', openCleanup);
-  document.getElementById('cleanupCloseBtn').addEventListener('click', closeCleanup);
-  document.getElementById('cleanupCancelBtn').addEventListener('click', closeCleanup);
-  cleanupOverlay.addEventListener('click', (e) => { if (e.target === cleanupOverlay) closeCleanup(); });
-  document.getElementById('cleanupAllBtn').addEventListener('click', () => { doneTasks().forEach(t => cleanupPicked.add(t.id)); renderCleanupList(); });
-  document.getElementById('cleanupNoneBtn').addEventListener('click', () => { cleanupPicked.clear(); renderCleanupList(); });
-
-  cleanupDeleteBtn.addEventListener('click', () => {
-    const targets = doneTasks().filter(t => cleanupPicked.has(t.id));
-    if (targets.length === 0) { showToast('消すタスクを選んでください', true); return; }
-    const projCount = new Set(targets.map(t => t.projectId)).size;
-    const twice = targets.length >= BULK_DELETE_TWICE;
-    deleteTarget = { type: 'tasks', ids: targets.map(t => t.id), twice };
-    confirmMsg.textContent = [
+  cleanupList.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.tid) { if (t.checked) cleanupPicked.add(t.dataset.tid); else cleanupPicked.delete(t.dataset.tid); }
+    else { const gp = t.closest('[data-gp]'); if (gp) tasksOfProject(gp.dataset.gp).filter((x) => x.done).forEach((x) => { if (t.checked) cleanupPicked.add(x.id); else cleanupPicked.delete(x.id); }); }
+    renderCleanup();
+  });
+  function openCleanup() { cleanupPicked.clear(); renderCleanup(); openLayer(cleanupOverlay, closeCleanup); }
+  function closeCleanup() { closeLayer(cleanupOverlay); cleanupPicked.clear(); }
+  $('cleanupCloseBtn').addEventListener('click', closeCleanup);
+  $('cleanupCancelBtn').addEventListener('click', closeCleanup);
+  $('cleanupAllBtn').addEventListener('click', () => { doneTasks().forEach((t) => cleanupPicked.add(t.id)); renderCleanup(); });
+  $('cleanupNoneBtn').addEventListener('click', () => { cleanupPicked.clear(); renderCleanup(); });
+  cleanupDeleteBtn.addEventListener('click', async () => {
+    const targets = doneTasks().filter((t) => cleanupPicked.has(t.id));
+    if (!targets.length) { showToast('消すタスクを選んでください', true); return; }
+    const projCount = new Set(targets.map((t) => t.projectId)).size;
+    const ok = await ask([
       `完了したタスク${targets.length}件（${projCount}つのプロジェクト）を削除します。`, '',
       '・元に戻せません（ゴミ箱はありません）',
       '・同期を使っている場合は、次の同期でほかの端末からも消えます',
       '・まだ終わっていないタスクは含まれていません',
-    ].join('\n') + (twice ? '\n\n件数が多いため、削除ボタンは2回押します。' : '');
-    confirmDeleteBtn.textContent = `${targets.length}件を削除する`;
-    confirmOverlay.classList.add('is-open');
-  });
-
-  async function deleteDoneTasks(ids) {
-    // 確認の間に「完了」を外したものは消さない
-    const ids2 = ids.filter(id => { const t = tasks.find(x => x.id === id); return t && t.done; });
-    if (ids2.length === 0) { closeConfirm(); showToast('消せる完了したタスクがありませんでした', true); renderCleanupList(); return; }
-    try {
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_TASKS, 'readwrite');
-        ids2.forEach(id => tx.objectStore(STORE_TASKS).delete(id));
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error || new Error('書き込みが中止されました'));
-      });
-    } catch (err) {
-      console.error('完了したタスクをまとめて削除できませんでした', err);
-      closeConfirm();
-      showToast('削除できませんでした（何も消していません）', true);
-      return;
-    }
-    const gone = new Set(ids2);
-    tasks = tasks.filter(t => !gone.has(t.id));
-    closeConfirm();
+    ].join('\n'), { ok: `${targets.length}件を削除する`, danger: true, twice: targets.length >= BULK_DELETE_TWICE });
+    if (!ok) return;
+    const ids = targets.map((t) => t.id).filter((id) => { const t = tasks.find((x) => x.id === id); return t && t.done; }); // 確認の間に完了を外したものは消さない
+    if (!ids.length) { showToast('消せる完了したタスクがありませんでした', true); renderCleanup(); return; }
+    try { await write([S.task], (st) => ids.forEach((id) => st(S.task).delete(id))); }
+    catch (err) { console.error(err); showToast('削除できませんでした（何も消していません）', true); return; }
+    const gone = new Set(ids);
+    tasks = tasks.filter((t) => !gone.has(t.id));
     closeCleanup();
     renderAll();
-    showToast(`完了したタスクを${ids2.length}件削除しました`);
-  }
-
-  /* ===================== キーボード：Escで最前面のモーダルを閉じる ===================== */
-  document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    if (dotPickOverlay.classList.contains('is-open')) closeDotPicker();
-    else if (confirmOverlay.classList.contains('is-open')) closeConfirm();
-    else if (cleanupOverlay.classList.contains('is-open')) closeCleanup();
-    else if (taskModalOverlay.classList.contains('is-open')) closeTaskModal();
-    else if (projectModalOverlay.classList.contains('is-open')) closeProjectModal();
-    else if (projectManageOverlay.classList.contains('is-open')) closeProjectManage();
+    showToast(`完了したタスクを${ids.length}件削除しました`);
   });
+
+  /* =====================================================================
+     ガントビュー（行＝プロジェクト。日付のないタスクは出さない）
+     複数日タスクは「開始日マスの中央〜終了日マスの中央」のバー、単日タスクはマス中央の●（同日に複数でも●は1つ）
+  ===================================================================== */
+  const DAY_WIDTH = 34, RANGE_PADDING_DAYS = 3, MAX_BAR_DAYS = 366, MAX_RANGE_DAYS = 800;
+  const ganttSide = $('ganttSide'), ganttGrid = $('ganttGrid');
+  const dated = () => tasks.filter((t) => t.startDate && t.endDate && t.endDate >= t.startDate && getProject(t.projectId));
+  function computeRange() {
+    const list = dated();
+    const today = todayStr();
+    if (!list.length) return { start: today, end: formatDateStr(new Date(Date.now() + 13 * 86400000)) };
+    let s = list[0].startDate, e = list[0].endDate;
+    list.forEach((t) => { if (t.startDate < s) s = t.startDate; if (t.endDate > e) e = t.endDate; });
+    const start = formatDateStr(new Date(parseDateStr(s).getTime() - RANGE_PADDING_DAYS * 86400000));
+    let end = formatDateStr(new Date(parseDateStr(e).getTime() + RANGE_PADDING_DAYS * 86400000));
+    if (diffDays(start, end) > MAX_RANGE_DAYS) end = formatDateStr(new Date(parseDateStr(start).getTime() + MAX_RANGE_DAYS * 86400000)); // 異常に離れた日付で描画が重くならないように
+    return { start, end };
+  }
+  function renderGantt() {
+    const rows = orderedProjects();
+    if (!rows.length) {
+      ganttSide.innerHTML = '';
+      ganttGrid.style.width = '';
+      ganttGrid.innerHTML = '<div class="gantt-empty-hint">まだプロジェクトがありません。「カード」の表示から足してください。</div>';
+      return;
+    }
+    const { start, end } = computeRange();
+    const totalDays = Math.max(1, diffDays(start, end) + 1);
+    const W = totalDays * DAY_WIDTH;
+    const today = todayStr();
+    const startMs = parseDateStr(start).getTime();
+    const dayInfo = Array.from({ length: totalDays }, (_, i) => { const d = new Date(startMs + i * 86400000); return { d, str: formatDateStr(d), we: d.getDay() === 0 || d.getDay() === 6 }; });
+
+    ganttSide.innerHTML = '<div class="gantt-side-head">プロジェクト</div>' + rows.map((p) =>
+      `<div class="gantt-side-row" data-pid="${escapeHtml(p.id)}"><i class="pg-swatch" style="background:${brandColor(p) || 'var(--text-faint)'}"></i><span class="name">${escapeHtml(p.name)}</span></div>`).join('');
+
+    ganttGrid.style.width = W + 'px';
+    ganttGrid.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'gantt-header-row'; head.style.width = W + 'px';
+    head.innerHTML = dayInfo.map((x) => `<div class="gantt-day-col${x.we ? ' is-weekend' : ''}${x.str === today ? ' is-today' : ''}" style="width:${DAY_WIDTH}px">${x.d.getMonth() + 1}/${x.d.getDate()}</div>`).join('');
+    ganttGrid.appendChild(head);
+    const cellsHtml = dayInfo.map((x) => `<div class="gantt-cell${x.we ? ' is-weekend' : ''}" style="width:${DAY_WIDTH}px"></div>`).join('');
+
+    rows.forEach((p) => {
+      const color = brandColor(p) || '#9aa5ab';
+      const row = document.createElement('div');
+      row.className = 'gantt-body-row'; row.style.width = W + 'px';
+      row.innerHTML = cellsHtml;
+      const single = new Map();
+      tasksOfProject(p.id).forEach((t) => {
+        if (!t.startDate || !t.endDate || t.endDate < t.startDate) return;
+        if (t.startDate === t.endDate) { const l = single.get(t.startDate) || []; l.push(t); single.set(t.startDate, l); return; }
+        let days = diffDays(t.startDate, t.endDate) + 1;
+        if (days > MAX_BAR_DAYS) days = MAX_BAR_DAYS;
+        const off = diffDays(start, t.startDate);
+        if (off + days < 0 || off > totalDays) return;
+        const left = off * DAY_WIDTH + DAY_WIDTH / 2;
+        const right = (off + days - 1) * DAY_WIDTH + DAY_WIDTH / 2;
+        const bar = document.createElement('div');
+        bar.className = 'gantt-bar' + (t.done ? ' is-done' : '');
+        bar.style.left = left + 'px';
+        bar.style.width = Math.max(DAY_WIDTH / 2 - 2, right - left - 2) + 'px';
+        bar.style.background = color; bar.style.color = '#0a0a0a';
+        bar.title = `${t.title}（${md(t.startDate)}〜${md(t.endDate)}）`;
+        bar.innerHTML = `<span>${escapeHtml(t.title)}</span>`;
+        bar.addEventListener('click', () => openTaskEdit(t.id));
+        row.appendChild(bar);
+      });
+      single.forEach((list, ds) => {
+        const off = diffDays(start, ds);
+        if (off < 0 || off > totalDays) return;
+        const dot = document.createElement('div');
+        dot.className = 'gantt-dot' + (list.every((t) => t.done) ? ' is-done' : '');
+        dot.style.left = (off * DAY_WIDTH + DAY_WIDTH / 2) + 'px';
+        dot.style.background = color;
+        dot.title = list.length === 1 ? `${list[0].title}（${md(ds)}）` : `${md(ds)}：${list.length}件のタスク`;
+        dot.addEventListener('click', () => { if (list.length === 1) openTaskEdit(list[0].id); else openDotPicker(list); });
+        row.appendChild(dot);
+      });
+      ganttGrid.appendChild(row);
+    });
+    if (today >= start && today <= end) {
+      const line = document.createElement('div');
+      line.className = 'gantt-today-line';
+      line.style.left = (diffDays(start, today) * DAY_WIDTH + DAY_WIDTH / 2) + 'px';
+      line.style.height = (34 + rows.length * 40) + 'px';
+      ganttGrid.appendChild(line);
+    }
+  }
+  ganttSide.addEventListener('click', (e) => { const r = e.target.closest('[data-pid]'); if (r) openProjPanel(r.dataset.pid); });
+
+  const dotPickOverlay = $('dotPickOverlay');
+  function openDotPicker(list) {
+    const box = $('dotPickList');
+    box.innerHTML = '';
+    list.forEach((t) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'dot-pick-item';
+      b.innerHTML = `<i class="pg-swatch" style="background:${brandColor(getProject(t.projectId)) || '#9aa5ab'}"></i><span class="dpi-title">${escapeHtml(t.title)}${t.done ? '（完了）' : ''}</span>`;
+      b.addEventListener('click', () => { dotPickOverlay.classList.remove('is-open'); openTaskEdit(t.id); });
+      box.appendChild(b);
+    });
+    dotPickOverlay.classList.add('is-open');
+  }
+  $('dotPickCancelBtn').addEventListener('click', () => dotPickOverlay.classList.remove('is-open'));
+  dotPickOverlay.addEventListener('click', (e) => { if (e.target === dotPickOverlay) dotPickOverlay.classList.remove('is-open'); });
+
+  // 動作確認用（中身を変えない読み取りだけ）
+  window.__doneMore = { state: () => ({ categories, brands, workbenches, projects, tasks, images: images.size }) };
 })();
 </script>
 </body>
