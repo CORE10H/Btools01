@@ -110,6 +110,8 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000}
     <div class="mh">余白（黒帯）の背景</div>
     <div style="display:flex;gap:6px;align-items:center"><select id="bgMode" style="flex:1"><option value="color">単色</option><option value="blur">ぼかし</option></select><input type="color" id="bgColor" value="#000000" style="width:44px;height:38px;padding:2px;background:none;border:1px solid var(--rw-line);border-radius:6px"></div>
     <div id="bgDimRow" style="display:none"><div class="mh">ぼかし背景の暗さ</div><input type="range" id="bgDim" min="0" max="85" value="50" style="width:100%"></div>
+    <div class="mh">音声</div>
+    <button data-add="x">動画から音声を抜き出す</button>
     <button id="export" class="pri" disabled>書き出し</button>
   </div>
 </div>
@@ -134,6 +136,7 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000}
 <div class="ribbon" id="ribbon"></div>
 <input id="fVideo" type="file" accept="video/*,image/*" multiple hidden>
 <input id="fAudio" type="file" accept="audio/*" hidden>
+<input id="fExtract" type="file" accept="video/*" hidden>
 <video id="v" playsinline webkit-playsinline preload="auto" style="display:none"></video>
 <audio id="bgmEl" preload="auto" style="display:none"></audio>
 <div id="toast"></div><div id="dl"></div>
@@ -650,7 +653,7 @@ $('export').onclick=async()=>{
 $('addBtn').onclick=e=>{e.stopPropagation();if(!running)$('addMenu').classList.toggle('open')};
 document.addEventListener('click',e=>{if(!e.target.closest('#addMenu'))$('addMenu').classList.remove('open')});
 $('addMenu').onclick=e=>{if(e.target.id==='export')$('addMenu').classList.remove('open');const b=e.target.closest('[data-add]');if(!b)return;$('addMenu').classList.remove('open');
-  const k=b.dataset.add;if(k==='v')$('fVideo').click();else if(k==='m')$('fAudio').click();else{addTitle();refresh();commit()}};
+  const k=b.dataset.add;if(k==='v')$('fVideo').click();else if(k==='m')$('fAudio').click();else if(k==='x'){if(!extracting)$('fExtract').click()}else{addTitle();refresh();commit()}};
 const jump=t=>{if(running)running=false;ph=t;const sc=$('scroller');sc.scrollLeft=Math.max(0,t*pps-sc.clientWidth/2);movePh();setTimeout(()=>seekPreview(ph),running?80:0)};
 $('toStart').onclick=()=>jump(0);
 let pan=null;
@@ -666,6 +669,39 @@ $('bgMode').onchange=e=>{bgMode=e.target.value;$('bgColor').style.display=bgMode
 $('bgDim').oninput=e=>{bgDim=e.target.value/100;seekPreview(ph)};
 $('bgColor').oninput=e=>{bgColor=e.target.value;seekPreview(ph)};
 window.addEventListener('resize',renderTimeline);
+/* ---------- 動画から音声を抜き出す ----------
+   選んだ動画ファイルの音声を、ブラウザの音声デコーダ（decodeAudioData）で読み、WAV（16bit・48kHz・最大2ch）にして保存の案内を出す。
+   編集中のタイムラインとは関係しない。ファイルはどこにも送らない。
+   WAV にするのは：一瞬で作れて劣化がない・どのアプリでも開ける（代わりにサイズは大きい。1分で約11MB） */
+const EX_MAX_SEC=30*60,EX_RATE=48000;
+let extracting=false;
+function wavBlob(buf){
+  const ch=Math.min(2,buf.numberOfChannels),n=buf.length,data=[];for(let c=0;c<ch;c++)data.push(buf.getChannelData(c));
+  const ab=new ArrayBuffer(44+n*ch*2),d=new DataView(ab),w=(o,s)=>{for(let i=0;i<s.length;i++)d.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');d.setUint32(4,36+n*ch*2,true);w(8,'WAVE');w(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,ch,true);
+  d.setUint32(24,buf.sampleRate,true);d.setUint32(28,buf.sampleRate*ch*2,true);d.setUint16(32,ch*2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*ch*2,true);
+  let o=44;for(let i=0;i<n;i++)for(let c=0;c<ch;c++){const s=Math.max(-1,Math.min(1,data[c][i]));d.setInt16(o,s<0?s*0x8000:s*0x7fff,true);o+=2}
+  return new Blob([ab],{type:'audio/wav'});
+}
+$('fExtract').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||extracting||running)return;
+  extracting=true;
+  try{
+    // 歯止め：長すぎる動画は読む前に断る（音声を全部メモリに広げるため。30分で約1GB）
+    const url=URL.createObjectURL(f),dur=await probeDuration(url);URL.revokeObjectURL(url);
+    if(dur>EX_MAX_SEC){toast(`長すぎます（${Math.round(dur/60)}分）。${EX_MAX_SEC/60}分までの動画にしてください`);return}
+    toast('音声を抜き出しています…');
+    let buf;
+    try{buf=await new OfflineAudioContext(2,1,EX_RATE).decodeAudioData(await f.arrayBuffer())}
+    catch(_){toast(f.name+' から音声を読めませんでした（音声が入っていないか、対応していない形式）');return}
+    if(!buf||!buf.length){toast(f.name+' には音声が入っていません');return}
+    const blob=wavBlob(buf),name=(f.name.replace(/\.[^.]+$/,'')||'audio')+'.wav';
+    closeDl();
+    const d=$('dl');d.innerHTML=`<a href="${URL.createObjectURL(blob)}" download="${esc(name)}">抜き出した音声を保存（WAV・${fmt(buf.duration)}・${(blob.size/1048576).toFixed(1)}MB）</a> <button id="dlx" style="min-height:32px">閉じる</button>`;
+    d.classList.add('open');$('dlx').onclick=closeDl;
+  }catch(err){toast('音声を抜き出せませんでした（メモリが足りない可能性があります）')}
+  finally{extracting=false}
+};
 /* ---------- 元に戻す・やり直す ----------
    操作が1つ終わるたび（ボタンを押した・スライダーやつまみを離した・ドラッグを終えた）に、編集の中身（クリップ・テキスト・BGM）の控えを取る。
    中身が変わっていなければ控えは増やさない。控えは最大 HIST_MAX 件（古いものから捨てる）。
