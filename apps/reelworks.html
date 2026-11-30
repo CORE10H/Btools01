@@ -129,6 +129,7 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000}
     <div class="mh">プロジェクト（編集の中身は自動で保存）</div>
     <button data-add="p">プロジェクト一覧</button><button data-add="r">素材を選び直す</button>
     <div class="mh">音声</div>
+    <div style="display:flex;gap:6px;align-items:center"><span style="font-size:12px;color:var(--dim)">形式</span><select id="exFmt" style="flex:1"><option value="m4a">M4A（小さい・AAC）</option><option value="wav">WAV（劣化なし・大きい）</option></select></div>
     <button data-add="x">動画から音声を抜き出す</button>
     <div class="mh">メモリの目安</div>
     <div id="memBox" style="font-size:12px;line-height:1.5"></div>
@@ -891,6 +892,65 @@ function wavBlob(buf){
   let o=44;for(let i=0;i<n;i++)for(let c=0;c<ch;c++){const s=Math.max(-1,Math.min(1,data[c][i]));d.setInt16(o,s<0?s*0x8000:s*0x7fff,true);o+=2}
   return new Blob([ab],{type:'audio/wav'});
 }
+/* M4A（AAC）：ブラウザの音声エンコーダ（WebCodecs の AudioEncoder。外部ライブラリなし）で AAC にし、M4A の入れ物（MP4 の箱の並び）に自分で詰める。
+   箱の作りは ISO/IEC 14496-12・14 の決まりどおり：ftyp → moov（mvhd・trak〈tkhd・mdia〈mdhd・hdlr・minf〈smhd・dinf・stbl〈stsd(mp4a+esds)・stts・stsc・stsz・stco〉〉〉〉）→ mdat。
+   エンコーダが使えない端末（Linux の Chrome・古い Safari など）では null を返す（呼んだ側が WAV にする） */
+async function m4aBlob(buf,onProg){
+  if(!window.AudioEncoder||!window.AudioData)return null;
+  const ch=Math.min(2,buf.numberOfChannels),sr=buf.sampleRate,cfg={codec:'mp4a.40.2',sampleRate:sr,numberOfChannels:ch,bitrate:ch>1?192000:128000};
+  try{const sup=await AudioEncoder.isConfigSupported(cfg);if(!sup||!sup.supported)return null}catch(_){return null}
+  const frames=[];let asc=null,err=null;
+  const enc=new AudioEncoder({output:(chunk,meta)=>{const b=new Uint8Array(chunk.byteLength);chunk.copyTo(b);frames.push(b);
+      if(!asc&&meta&&meta.decoderConfig&&meta.decoderConfig.description){const d=meta.decoderConfig.description;asc=(d instanceof ArrayBuffer?new Uint8Array(d):new Uint8Array(d.buffer,d.byteOffset,d.byteLength)).slice()}},
+    error:e=>{err=e}});
+  enc.configure(cfg);
+  const data=[];for(let c=0;c<ch;c++)data.push(buf.getChannelData(c));
+  const N=buf.length,STEP=sr; // 1秒ずつ渡す
+  for(let pos=0;pos<N&&!err;pos+=STEP){
+    const n=Math.min(STEP,N-pos),arr=new Float32Array(n*ch);for(let c=0;c<ch;c++)arr.set(data[c].subarray(pos,pos+n),c*n);
+    const ad=new AudioData({format:'f32-planar',sampleRate:sr,numberOfFrames:n,numberOfChannels:ch,timestamp:Math.round(pos/sr*1e6),data:arr});
+    enc.encode(ad);ad.close();
+    if(enc.encodeQueueSize>8)await new Promise(r=>enc.addEventListener('dequeue',r,{once:true}));
+    if(onProg&&(pos/STEP)%10===0)onProg(pos/N);
+  }
+  await enc.flush();enc.close();
+  if(err||!frames.length)return null;
+  // AudioSpecificConfig（エンコーダがくれなければ自分で作る：AAC-LC・周波数の番号・チャンネル数）
+  if(!asc){const fi=[96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000].indexOf(sr);asc=new Uint8Array([(2<<3)|(fi>>1),((fi&1)<<7)|(ch<<3)])}
+  const u8=a=>new Uint8Array(a),u32=n=>[n>>>24&255,n>>>16&255,n>>>8&255,n&255],u16=n=>[n>>8&255,n&255],s4=t=>[...t].map(c=>c.charCodeAt(0));
+  const box=(type,...parts)=>{const ps=parts.map(x=>x instanceof Uint8Array?x:u8(x)),len=8+ps.reduce((a,x)=>a+x.length,0),o=new Uint8Array(len);
+    o.set(u32(len),0);o.set(s4(type),4);let p=8;for(const x of ps){o.set(x,p);p+=x.length}return o};
+  const full=(type,ver,flags,...parts)=>box(type,[ver,flags>>16&255,flags>>8&255,flags&255],...parts);
+  const cnt=frames.length,dur=cnt*1024,maxB=Math.max(...frames.map(f=>f.length));
+  const desc=(tag,body)=>[tag,body.length,...body];
+  const esds=full('esds',0,0,desc(3,[...u16(0),0,...desc(4,[0x40,0x15,...u32(maxB).slice(1),...u32(cfg.bitrate),...u32(cfg.bitrate),...desc(5,[...asc])]),...desc(6,[2])]));
+  const mp4a=box('mp4a',[0,0,0,0,0,0,...u16(1),0,0,0,0,0,0,0,0,...u16(ch),...u16(16),0,0,0,0,...u32(sr<<16>>>0)],esds);
+  const stszB=new Uint8Array(12+cnt*4),dv=new DataView(stszB.buffer);dv.setUint32(8,cnt);frames.forEach((f,i)=>dv.setUint32(12+i*4,f.length));
+  const matrix=[...u32(0x10000),...u32(0),...u32(0),...u32(0),...u32(0x10000),...u32(0),...u32(0),...u32(0),...u32(0x40000000)];
+  const moovAt=off=>box('moov',
+    full('mvhd',0,0,u32(0),u32(0),u32(sr),u32(dur),u32(0x10000),u16(0x100),new Array(10).fill(0),matrix,new Array(24).fill(0),u32(2)),
+    box('trak',
+      full('tkhd',0,3,u32(0),u32(0),u32(1),u32(0),u32(dur),new Array(8).fill(0),u16(0),u16(0),u16(0x100),u16(0),matrix,u32(0),u32(0)),
+      box('mdia',
+        full('mdhd',0,0,u32(0),u32(0),u32(sr),u32(dur),u16(0x55c4),u16(0)),
+        full('hdlr',0,0,u32(0),s4('soun'),new Array(12).fill(0),s4('SoundHandler'),[0]),
+        box('minf',
+          full('smhd',0,0,u16(0),u16(0)),
+          box('dinf',full('dref',0,0,u32(1),full('url ',0,1))),
+          box('stbl',
+            full('stsd',0,0,u32(1),mp4a),
+            full('stts',0,0,u32(1),u32(cnt),u32(1024)),
+            full('stsc',0,0,u32(1),u32(1),u32(cnt),u32(1)),
+            full('stsz',0,0,stszB.subarray(4)),
+            full('stco',0,0,u32(1),u32(off)))))));
+  const ftyp=box('ftyp',s4('M4A '),u32(0),s4('M4A '),s4('mp42'),s4('isom'));
+  const moov0=moovAt(0),moov=moovAt(ftyp.length+moov0.length+8);
+  const mdLen=8+frames.reduce((a,f)=>a+f.length,0);
+  return new Blob([ftyp,moov,u8(u32(mdLen)),u8(s4('mdat')),...frames],{type:'audio/mp4'});
+}
+/* 抜き出す形式（M4A／WAV）は端末に覚える */
+try{const v=localStorage.getItem('reelworks.exFmt');if(v==='wav'||v==='m4a')$('exFmt').value=v}catch(_){}
+$('exFmt').onchange=e=>{try{localStorage.setItem('reelworks.exFmt',e.target.value)}catch(_){}};
 $('fExtract').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f||extracting||running)return;
   extracting=true;
@@ -903,9 +963,15 @@ $('fExtract').onchange=async e=>{
     try{buf=await new OfflineAudioContext(2,1,EX_RATE).decodeAudioData(await f.arrayBuffer())}
     catch(_){toast(f.name+' から音声を読めませんでした（音声が入っていないか、対応していない形式）');return}
     if(!buf||!buf.length){toast(f.name+' には音声が入っていません');return}
-    const blob=wavBlob(buf),name=(f.name.replace(/\.[^.]+$/,'')||'audio')+'.wav';
+    let blob=null,ext='wav';
+    if($('exFmt').value==='m4a'){
+      try{blob=await m4aBlob(buf,p=>toast('M4A にしています… '+Math.round(p*100)+'%'))}catch(_){blob=null}
+      if(blob)ext='m4a';else toast('この端末では M4A を作れないため、WAV で保存します');
+    }
+    if(!blob)blob=wavBlob(buf);
+    const name=(f.name.replace(/\.[^.]+$/,'')||'audio')+'.'+ext;
     closeDl();
-    const d=$('dl');d.innerHTML=`<a href="${URL.createObjectURL(blob)}" download="${esc(name)}" data-size="${blob.size}">抜き出した音声を保存（WAV・${fmt(buf.duration)}・${(blob.size/1048576).toFixed(1)}MB）</a> <button id="dlx" style="min-height:32px">閉じる</button>`;
+    const d=$('dl');d.innerHTML=`<a href="${URL.createObjectURL(blob)}" download="${esc(name)}" data-size="${blob.size}">抜き出した音声を保存（${ext.toUpperCase()}・${fmt(buf.duration)}・${(blob.size/1048576).toFixed(1)}MB）</a> <button id="dlx" style="min-height:32px">閉じる</button>`;
     d.classList.add('open');$('dlx').onclick=closeDl;
   }catch(err){toast('音声を抜き出せませんでした（メモリが足りない可能性があります）')}
   finally{extracting=false}
