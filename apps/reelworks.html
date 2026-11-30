@@ -60,7 +60,7 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000}
 .hd{position:absolute;top:0;bottom:0;width:16px;z-index:2;touch-action:none;cursor:ew-resize;display:flex;align-items:center;justify-content:center}
 .hd::after{content:'';width:4px;height:50%;border-radius:2px;background:#fff9}
 .hd.l{left:0}.hd.r{right:0}
-.item.music.sel .hd,.item.clip.sel .hd{background:#2bb3ff66}
+.item.music.sel .hd,.item.clip.sel .hd,.item.voice.sel .hd{background:#2bb3ff66}
 .item.sel{border-color:#fff;box-shadow:0 0 0 2px var(--acc)}
 .trm{position:absolute;bottom:0;transform:translateX(-50%);width:26px;height:18px;min-height:0!important;padding:0!important;font-size:11px;line-height:1;z-index:4;border-radius:9px;background:#0b0d11;border:1px solid #5a6170;color:#c9ced8;justify-content:center;touch-action:manipulation}
 .trm.on{background:var(--acc);border-color:var(--acc);color:#04121c;font-weight:700}
@@ -345,7 +345,7 @@ function renderTimeline(){
     // 境目の印（押すと切り替え効果を選ぶ）。効果があれば色付き
     +clips.map((c,i)=>{if(!i)return'';const D=trD(i),on=D>0;return `<button class="trm${on?' on':''}${sel&&sel.type==='tr'&&sel.i===i?' sel':''}" data-tr="${i}" style="left:${(S[i]+D/2)*pps}px" title="切り替え効果">${on?'⇄':'＋'}</button>`}).join('');
   $('laneT').innerHTML=titles.map((t,i)=>`<div class="item title ${sel&&sel.type==='title'&&sel.i===i?'sel':''}" data-type="title" data-i="${i}" style="left:${t.t*pps}px;width:${Math.max(t.d*pps-2,8)}px">${esc(t.text||'（空）')}</div>`).join('');
-  $('laneN').innerHTML=voices.map((n,i)=>`<div class="item voice ${sel&&sel.type==='voice'&&sel.i===i?'sel':''}${n.missing?' missing':''}" data-type="voice" data-i="${i}" style="left:${n.t*pps}px;width:${Math.max((n.out-n.off)*pps-2,8)}px">${n.missing?'⚠ ':''}${esc(n.name)}</div>`).join('');
+  $('laneN').innerHTML=voices.map((n,i)=>`<div class="item voice ${sel&&sel.type==='voice'&&sel.i===i?'sel':''}${n.missing?' missing':''}" data-type="voice" data-i="${i}" style="left:${n.t*pps}px;width:${Math.max((n.out-n.off)*pps-2,8)}px">${n.missing?'⚠ ':''}${esc(n.name)}<i class="hd l" data-e="off"></i><i class="hd r" data-e="out"></i></div>`).join('');
   $('laneM').innerHTML=bgms.map((bgm,i)=>`<div class="item music ${sel&&sel.type==='bgm'&&sel.i===i?'sel':''}${bgm.missing?' missing':''}" data-type="bgm" data-i="${i}" style="left:${bgm.at*pps}px;width:${Math.max(bgmSpan(bgm,T)*pps-2,8)}px;touch-action:none">${bgm.missing?'⚠':'♪'} ${esc(bgm.name)} ${fmt(bgm.off)}〜${fmt(bgm.out)}${bgm.loop?' ⟳':''}<i class="hd l" data-e="off"></i><i class="hd r" data-e="out"></i></div>`).join('');
   $('tAll').textContent=fmt(T);
   movePh();
@@ -386,6 +386,12 @@ $('lanes').addEventListener('pointerdown',e=>{
   const tm=e.target.closest('.trm');
   if(tm){const i=+tm.dataset.tr;sel={type:'tr',i};tool='trEdit';multiMode=false;refresh();const S=starts();ph=S[i]+trD(i)/2;movePh();seekPreview(ph);return}
   const hd=e.target.closest('.hd');
+  // 声の帯の端のつまみ：BGM と同じ動き（頭を削ると、削った分だけ帯の開始位置も右へずれる＝各部分が鳴る時刻は変わらない）
+  if(hd&&hd.parentElement.dataset.type==='voice'){
+    const vi=+hd.parentElement.dataset.i,n=voices[vi];
+    if(!sel||sel.type!=='voice'||sel.i!==vi){sel={type:'voice',i:vi};tool=null;renderRibbon();renderPanel()}
+    drag={vtrim:hd.dataset.e,i:vi,x0:e.clientX,off0:n.off,out0:n.out,t0:n.t};hd.setPointerCapture(e.pointerId);return;
+  }
   if(hd&&hd.parentElement.dataset.type==='bgm'){
     const bi=+hd.parentElement.dataset.i,bgm=bgms[bi];
     if(!sel||sel.type!=='bgm'||sel.i!==bi){sel={type:'bgm',i:bi};tool=null;renderRibbon();renderPanel()}
@@ -420,15 +426,24 @@ $('lanes').addEventListener('pointerdown',e=>{
 $('lanes').addEventListener('pointermove',e=>{
   if(!drag)return;
   if(drag.scrub){ph=xToT(e);movePh();seekPreview(ph);return}
+  if(drag.vtrim){
+    const dx=(e.clientX-drag.x0)/pps,n=voices[drag.i];
+    if(drag.vtrim==='off'){n.off=Math.max(0,Math.min(n.out-0.2,drag.off0+dx));n.t=Math.max(0,drag.t0+(n.off-drag.off0))}
+    else n.out=Math.min(n.dur,Math.max(n.off+0.2,drag.out0+dx));
+    // 描き直さずに帯だけ動かす（描き直すとつまみが消えて、指を離したことが届かなくなる）
+    const it=$('laneN').children[drag.i];if(it){it.style.left=n.t*pps+'px';it.style.width=Math.max((n.out-n.off)*pps-2,8)+'px'}
+    return;
+  }
   if(drag.mtrim){
     const dx=(e.clientX-drag.x0)/pps,bgm=bgms[drag.i];
     if(drag.mtrim==='off'){bgm.off=Math.max(0,Math.min(bgm.out-0.5,drag.off0+dx));bgm.at=Math.max(0,drag.at0+(bgm.off-drag.off0))}
     else bgm.out=Math.min(bgm.dur,Math.max(bgm.off+0.5,drag.out0+dx));
-    renderTimeline();return;
+    const it=$('laneM').children[drag.i];if(it){it.style.left=bgm.at*pps+'px';it.style.width=Math.max(bgmSpan(bgm,total())*pps-2,8)+'px'}
+    return;
   }
   if(drag.mmove){
     const dx=(e.clientX-drag.x0)/pps;if(Math.abs(dx)*pps>6)drag.moved=true;
-    if(drag.moved){const bgm=bgms[drag.i];bgm.at=Math.max(0,Math.round((drag.at0+dx)*10)/10);renderTimeline()}return;
+    if(drag.moved){const bgm=bgms[drag.i];bgm.at=Math.max(0,Math.round((drag.at0+dx)*10)/10);const it=$('laneM').children[drag.i];if(it)it.style.left=bgm.at*pps+'px'}return;
   }
   if(drag.vmove){
     const dx=(e.clientX-drag.x0)/pps;if(Math.abs(dx)*pps>6)drag.moved=true;
@@ -446,8 +461,9 @@ $('lanes').addEventListener('pointermove',e=>{
   const el=$('laneT').children[drag.i];if(el)el.style.left=titles[drag.i].t*pps+'px';
 });
 $('lanes').addEventListener('pointerup',()=>{
+  if(drag&&drag.vtrim){drag=null;renderTimeline();renderPanel();return}
   if(drag&&drag.vmove){if(!drag.moved){ph=drag.tap;movePh();seekPreview(ph)}drag=null;renderTimeline();renderPanel();return}
-  if(drag&&(drag.mtrim||drag.mmove)){if(drag.mmove&&!drag.moved){ph=drag.tap;movePh();seekPreview(ph)}drag=null;renderPanel();return}if(drag&&drag.trim){drag=null;renderTimeline();renderPanel();return}if(drag&&!drag.scrub){ph=titles[drag.i].t;renderTimeline();renderPanel();seekPreview(ph)}drag=null});
+  if(drag&&(drag.mtrim||drag.mmove)){if(drag.mmove&&!drag.moved){ph=drag.tap;movePh();seekPreview(ph)}drag=null;renderTimeline();renderPanel();return}if(drag&&drag.trim){drag=null;renderTimeline();renderPanel();return}if(drag&&!drag.scrub){ph=titles[drag.i].t;renderTimeline();renderPanel();seekPreview(ph)}drag=null});
 function setZoom(n,anchorX){
   const sc=$('scroller');anchorX=anchorX??sc.clientWidth/2;
   const t=(sc.scrollLeft+anchorX)/pps;
