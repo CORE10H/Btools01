@@ -135,6 +135,7 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000}
     <div id="memBox" style="font-size:12px;line-height:1.5"></div>
     <div class="mh">画像</div>
     <button data-add="f">今のコマを画像で保存（PNG）</button>
+    <select id="exMode"><option value="auto">書き出し：速い方式（コマ落ちなし）</option><option value="rt">書き出し：再生しながら録る（従来）</option></select>
     <button id="export" class="pri" disabled>書き出し</button>
   </div>
 </div>
@@ -763,13 +764,15 @@ function draw(g){
 let seeking=false,pendingSeek=null;
 /* 動画の要素を、クリップ i の時刻 g の絵に合わせる（読み込み → シーク）。失敗・止まったら false */
 const isVid=i=>clips[i]&&clips[i].kind!=='img'&&!!clips[i].url;
-async function prepare(i,g,S){
+async function prepare(i,g,S,exact){
   const c=clips[i],el=elOf(i);
   if(el.src!==c.url)el.src=c.url;
   if(el.readyState<2)await Promise.race([once(el,'loadeddata'),once(el,'error')]);
   if(el.readyState<2)return false;
   const local=Math.min(c.start+Math.max(0,g-S[i]),c.end-0.03);
-  if(Math.abs(el.currentTime-local)>0.04){el.currentTime=local;await once(el,'seeked')}
+  // exact（速い書き出し）は毎コマ必ずその時刻へ（境目で1つ前のコマにならないよう、ほんの少し先へ）
+  if(exact){el.currentTime=Math.min(local+0.0005,c.end-0.001);await once(el,'seeked')}
+  else if(Math.abs(el.currentTime-local)>0.04){el.currentTime=local;await once(el,'seeked')}
   return true;
 }
 async function seekPreview(g){
@@ -889,6 +892,7 @@ $('play').onclick=async()=>{
 };
 $('export').onclick=async()=>{
   if(missingNames().length){toast('つながっていない素材があります（⚙→素材を選び直す）');return}
+  if($('exMode').value!=='rt'){const r=await fastExport();if(r!=='fallback')return}
   if(!window.MediaRecorder||!cv.captureStream){toast('このブラウザは書き出しに対応していません');return}
   ensureAudio();bgmWarm();await actx.resume();closeDl();
   const types=['video/mp4;codecs=avc1,mp4a','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
@@ -939,10 +943,11 @@ function wavBlob(buf){
   let o=44;for(let i=0;i<n;i++)for(let c=0;c<ch;c++){const s=Math.max(-1,Math.min(1,data[c][i]));d.setInt16(o,s<0?s*0x8000:s*0x7fff,true);o+=2}
   return new Blob([ab],{type:'audio/wav'});
 }
-/* M4A（AAC）：ブラウザの音声エンコーダ（WebCodecs の AudioEncoder。外部ライブラリなし）で AAC にし、M4A の入れ物（MP4 の箱の並び）に自分で詰める。
-   箱の作りは ISO/IEC 14496-12・14 の決まりどおり：ftyp → moov（mvhd・trak〈tkhd・mdia〈mdhd・hdlr・minf〈smhd・dinf・stbl〈stsd(mp4a+esds)・stts・stsc・stsz・stco〉〉〉〉）→ mdat。
-   エンコーダが使えない端末（Linux の Chrome・古い Safari など）では null を返す（呼んだ側が WAV にする） */
-async function m4aBlob(buf,onProg){
+/* ---------- AAC への変換と MP4／M4A の入れ物 ----------
+   AAC：ブラウザの音声エンコーダ（WebCodecs の AudioEncoder。外部ライブラリなし）。使えない端末では null。
+   入れ物：MP4 の箱の並び（ISO/IEC 14496-12・14・15 の決まりどおり）を自分で詰める：ftyp → moov（mvhd・trak…）→ mdat。
+   映像（H.264）と音声（AAC）のどちらか、または両方を入れられる。M4A は音声だけの MP4 */
+async function aacEncode(buf,onProg){
   if(!window.AudioEncoder||!window.AudioData)return null;
   const ch=Math.min(2,buf.numberOfChannels),sr=buf.sampleRate,cfg={codec:'mp4a.40.2',sampleRate:sr,numberOfChannels:ch,bitrate:ch>1?192000:128000};
   try{const sup=await AudioEncoder.isConfigSupported(cfg);if(!sup||!sup.supported)return null}catch(_){return null}
@@ -964,37 +969,136 @@ async function m4aBlob(buf,onProg){
   if(err||!frames.length)return null;
   // AudioSpecificConfig（エンコーダがくれなければ自分で作る：AAC-LC・周波数の番号・チャンネル数）
   if(!asc){const fi=[96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000].indexOf(sr);asc=new Uint8Array([(2<<3)|(fi>>1),((fi&1)<<7)|(ch<<3)])}
+  return{frames,asc,ch,sr,bitrate:cfg.bitrate};
+}
+/* video: {frames:[Uint8Array], keys:[bool], pts:[90kHz], desc:avcC, w, h, delta}、audio: aacEncode の結果。Uint8Array の配列を返す（Blob にして使う） */
+function mp4Mux({video,audio,brand}){
   const u8=a=>new Uint8Array(a),u32=n=>[n>>>24&255,n>>>16&255,n>>>8&255,n&255],u16=n=>[n>>8&255,n&255],s4=t=>[...t].map(c=>c.charCodeAt(0));
   const box=(type,...parts)=>{const ps=parts.map(x=>x instanceof Uint8Array?x:u8(x)),len=8+ps.reduce((a,x)=>a+x.length,0),o=new Uint8Array(len);
     o.set(u32(len),0);o.set(s4(type),4);let p=8;for(const x of ps){o.set(x,p);p+=x.length}return o};
   const full=(type,ver,flags,...parts)=>box(type,[ver,flags>>16&255,flags>>8&255,flags&255],...parts);
-  const cnt=frames.length,dur=cnt*1024,maxB=Math.max(...frames.map(f=>f.length));
-  const desc=(tag,body)=>[tag,body.length,...body];
-  const esds=full('esds',0,0,desc(3,[...u16(0),0,...desc(4,[0x40,0x15,...u32(maxB).slice(1),...u32(cfg.bitrate),...u32(cfg.bitrate),...desc(5,[...asc])]),...desc(6,[2])]));
-  const mp4a=box('mp4a',[0,0,0,0,0,0,...u16(1),0,0,0,0,0,0,0,0,...u16(ch),...u16(16),0,0,0,0,...u32(sr<<16>>>0)],esds);
-  const stszB=new Uint8Array(12+cnt*4),dv=new DataView(stszB.buffer);dv.setUint32(8,cnt);frames.forEach((f,i)=>dv.setUint32(12+i*4,f.length));
   const matrix=[...u32(0x10000),...u32(0),...u32(0),...u32(0),...u32(0x10000),...u32(0),...u32(0),...u32(0),...u32(0x40000000)];
-  const moovAt=off=>box('moov',
-    full('mvhd',0,0,u32(0),u32(0),u32(sr),u32(dur),u32(0x10000),u16(0x100),new Array(10).fill(0),matrix,new Array(24).fill(0),u32(2)),
-    box('trak',
-      full('tkhd',0,3,u32(0),u32(0),u32(1),u32(0),u32(dur),new Array(8).fill(0),u16(0),u16(0),u16(0x100),u16(0),matrix,u32(0),u32(0)),
-      box('mdia',
-        full('mdhd',0,0,u32(0),u32(0),u32(sr),u32(dur),u16(0x55c4),u16(0)),
-        full('hdlr',0,0,u32(0),s4('soun'),new Array(12).fill(0),s4('SoundHandler'),[0]),
-        box('minf',
-          full('smhd',0,0,u16(0),u16(0)),
-          box('dinf',full('dref',0,0,u32(1),full('url ',0,1))),
-          box('stbl',
-            full('stsd',0,0,u32(1),mp4a),
-            full('stts',0,0,u32(1),u32(cnt),u32(1024)),
-            full('stsc',0,0,u32(1),u32(1),u32(cnt),u32(1)),
-            full('stsz',0,0,stszB.subarray(4)),
-            full('stco',0,0,u32(1),u32(off)))))));
-  const ftyp=box('ftyp',s4('M4A '),u32(0),s4('M4A '),s4('mp42'),s4('isom'));
-  const moov0=moovAt(0),moov=moovAt(ftyp.length+moov0.length+8);
-  const mdLen=8+frames.reduce((a,f)=>a+f.length,0);
-  return new Blob([ftyp,moov,u8(u32(mdLen)),u8(s4('mdat')),...frames],{type:'audio/mp4'});
+  const sizes=fr=>{const b=new Uint8Array(8+fr.length*4),dv=new DataView(b.buffer);dv.setUint32(4,fr.length);fr.forEach((f,i)=>dv.setUint32(8+i*4,f.length));return b};
+  const bytes=fr=>fr.reduce((a,f)=>a+f.length,0);
+  const MT=1000; // 全体の時間の単位（ミリ秒）
+  const vDur=video?video.frames.length*video.delta:0,aDur=audio?audio.frames.length*1024:0;
+  const movDur=Math.max(video?Math.round(vDur/90):0,audio?Math.round(aDur/audio.sr*MT):0);
+  const desc=(tag,body)=>[tag,body.length,...body];
+  const trakV=(id,off)=>{const v=video,n=v.frames.length;
+    const avc1=box('avc1',[0,0,0,0,0,0,...u16(1),...u16(0),...u16(0),...u32(0),...u32(0),...u32(0),...u16(v.w),...u16(v.h),...u32(0x480000),...u32(0x480000),...u32(0),...u16(1),...new Array(32).fill(0),...u16(0x18),...u16(0xffff)],box('avcC',v.desc));
+    const keyIdx=[];v.keys.forEach((k,i)=>{if(k)keyIdx.push(i+1)});
+    // 表示の時刻が並び順と違う（B フレーム）ときだけ ctts を付ける
+    const offs=v.pts.map((p,i)=>p-i*v.delta),minO=Math.min(0,...offs),needC=offs.some(o=>o!==offs[0]);
+    const ctts=needC?full('ctts',0,0,u32(n),...offs.map(o=>[...u32(1),...u32(o-minO)])):null;
+    const stbl=[full('stsd',0,0,u32(1),avc1),full('stts',0,0,u32(1),u32(n),u32(v.delta)),...(ctts?[ctts]:[]),full('stss',0,0,u32(keyIdx.length),keyIdx.flatMap(u32)),
+      full('stsc',0,0,u32(1),u32(1),u32(n),u32(1)),full('stsz',0,0,sizes(v.frames)),full('stco',0,0,u32(1),u32(off))];
+    return box('trak',full('tkhd',0,3,u32(0),u32(0),u32(id),u32(0),u32(Math.round(vDur/90)),new Array(8).fill(0),u16(0),u16(0),u16(0),u16(0),matrix,u32(v.w<<16>>>0),u32(v.h<<16>>>0)),
+      box('mdia',full('mdhd',0,0,u32(0),u32(0),u32(90000),u32(vDur),u16(0x55c4),u16(0)),full('hdlr',0,0,u32(0),s4('vide'),new Array(12).fill(0),s4('VideoHandler'),[0]),
+        box('minf',full('vmhd',0,1,u16(0),u16(0),u16(0),u16(0)),box('dinf',full('dref',0,0,u32(1),full('url ',0,1))),box('stbl',...stbl))))};
+  const trakA=(id,off)=>{const a=audio,n=a.frames.length,maxB=Math.max(...a.frames.map(f=>f.length));
+    const esds=full('esds',0,0,desc(3,[...u16(0),0,...desc(4,[0x40,0x15,...u32(maxB).slice(1),...u32(a.bitrate),...u32(a.bitrate),...desc(5,[...a.asc])]),...desc(6,[2])]));
+    const mp4a=box('mp4a',[0,0,0,0,0,0,...u16(1),0,0,0,0,0,0,0,0,...u16(a.ch),...u16(16),0,0,0,0,...u32(a.sr<<16>>>0)],esds);
+    return box('trak',full('tkhd',0,3,u32(0),u32(0),u32(id),u32(0),u32(Math.round(aDur/a.sr*MT)),new Array(8).fill(0),u16(0),u16(0),u16(0x100),u16(0),matrix,u32(0),u32(0)),
+      box('mdia',full('mdhd',0,0,u32(0),u32(0),u32(a.sr),u32(aDur),u16(0x55c4),u16(0)),full('hdlr',0,0,u32(0),s4('soun'),new Array(12).fill(0),s4('SoundHandler'),[0]),
+        box('minf',full('smhd',0,0,u16(0),u16(0)),box('dinf',full('dref',0,0,u32(1),full('url ',0,1))),
+          box('stbl',full('stsd',0,0,u32(1),mp4a),full('stts',0,0,u32(1),u32(n),u32(1024)),full('stsc',0,0,u32(1),u32(1),u32(n),u32(1)),full('stsz',0,0,sizes(a.frames)),full('stco',0,0,u32(1),u32(off))))))};
+  const ftyp=brand==='m4a'?box('ftyp',s4('M4A '),u32(0),s4('M4A '),s4('mp42'),s4('isom')):box('ftyp',s4('isom'),u32(0x200),s4('isom'),s4('iso2'),s4('avc1'),s4('mp41'));
+  const moovAt=(vOff,aOff)=>{const tr=[];let id=1;if(video)tr.push(trakV(id++,vOff));if(audio)tr.push(trakA(id++,aOff));
+    return box('moov',full('mvhd',0,0,u32(0),u32(0),u32(MT),u32(movDur),u32(0x10000),u16(0x100),new Array(10).fill(0),matrix,new Array(24).fill(0),u32(id)),...tr)};
+  const mLen=moovAt(0,0).length,vB=video?bytes(video.frames):0,aB=audio?bytes(audio.frames):0,mdLen=8+vB+aB;
+  if(ftyp.length+mLen+mdLen>0xffffffff)throw new Error('4GB を超えるため作れません');
+  const vOff=ftyp.length+mLen+8,aOff=vOff+vB;
+  return[ftyp,moovAt(vOff,aOff),u8(u32(mdLen)),u8(s4('mdat')),...(video?video.frames:[]),...(audio?audio.frames:[])];
 }
+/* M4A（AAC）。エンコーダが使えない端末では null（呼んだ側が WAV にする） */
+async function m4aBlob(buf,onProg){const a=await aacEncode(buf,onProg);return a?new Blob(mp4Mux({audio:a,brand:'m4a'}),{type:'audio/mp4'}):null}
+/* ---------- 速い書き出し（2026-11-30） ----------
+   再生しながら録るのではなく、1コマずつ「動画をその時刻へシーク → 画面を描く → H.264 に変換（WebCodecs の VideoEncoder）」を繰り返す。
+   コマ落ちがなく、端末が速ければ動画の長さより短い時間で終わる。音は動画の音・声・BGM を先に全部混ぜて（OfflineAudioContext）AAC にする。
+   最後に MP4 の入れ物へ詰める（mp4Mux）。使えない端末・メモリが足りなそうなときは 'fallback' を返し、呼んだ側が今までの方式（再生しながら録る）で書き出す */
+const FX_FPS=30,FX_BPS=6e6,FX_SR=48000;
+async function pickVideoCfg(W,H){
+  if(!window.VideoEncoder||!window.VideoFrame)return null;
+  for(const codec of ['avc1.42E028','avc1.4D0028','avc1.640028']){ // Baseline → Main → High（レベル4.0）
+    const cfg={codec,width:W,height:H,bitrate:FX_BPS,framerate:FX_FPS,avc:{format:'avc'}};
+    try{const s=await VideoEncoder.isConfigSupported(cfg);if(s&&s.supported)return cfg}catch(_){}
+  }
+  return null;
+}
+/* 書き出しに使うメモリの見積もり（バイト）：変換した映像・混ぜた音・混ぜるために読み込む音（動画の音と BGM。ファイル全体を読む） */
+function fastMemNeed(T){
+  const per=FX_SR*2*4,seen=new Set();let src=0;
+  for(const c of clips)if(c.kind!=='img'&&c.url&&c.vol>0&&!seen.has(c.url)){seen.add(c.url);src+=c.dur*per}
+  for(const b of bgms)if(b.url&&!seen.has(b.url)){seen.add(b.url);src+=b.dur*per}
+  return T*FX_BPS/8*1.1+T*per+src;
+}
+/* 動画の音・声・BGM を、再生のときと同じ決まりで混ぜる（切り替えの間の音の入れ替え・BGM のループ・フェード・声の間の下げ） */
+async function mixAudio(T,S){
+  const len=Math.max(1,Math.ceil(T*FX_SR)),oc=new OfflineAudioContext(2,len,FX_SR),out=oc.destination,dec=new Map();
+  const getBuf=async url=>{if(!dec.has(url)){let b=null;try{b=await oc.decodeAudioData(await (await fetch(url)).arrayBuffer())}catch(_){}dec.set(url,b)}return dec.get(url)};
+  for(let i=0;i<clips.length;i++){const c=clips[i];if(c.kind==='img'||!c.url||!(c.vol>0))continue;const b=await getBuf(c.url);if(!b)continue; // 音のない動画は飛ばす
+    const st=S[i],d=clen(c),Din=trD(i),Dout=i+1<clips.length?trD(i+1):0,src=oc.createBufferSource(),g=oc.createGain();src.buffer=b;src.connect(g);g.connect(out);
+    g.gain.setValueAtTime(Din>0?0:c.vol,st);if(Din>0)g.gain.linearRampToValueAtTime(c.vol,st+Din);
+    if(Dout>0){g.gain.setValueAtTime(c.vol,st+d-Dout);g.gain.linearRampToValueAtTime(0,st+d)}
+    src.start(st,c.start,d)}
+  for(const n of voices){if(!n.buf||n.t>=T)continue;const src=oc.createBufferSource(),g=oc.createGain();src.buffer=n.buf;g.gain.value=n.vol;src.connect(g);g.connect(out);src.start(n.t,n.off,Math.min(n.out-n.off,T-n.t))}
+  const iv=[];for(const n of voices.filter(x=>x.buf).map(x=>[x.t-0.2,x.t+x.out-x.off]).sort((a,b)=>a[0]-b[0])){const l=iv[iv.length-1];if(l&&n[0]<=l[1])l[1]=Math.max(l[1],n[1]);else iv.push([...n])}
+  for(const b of bgms){if(!b.url)continue;const buf=await getBuf(b.url);if(!buf)continue;
+    const L=b.out-b.off,end=bgmEnd(b,T);if(L<=0||end<=b.at)continue;
+    const fg=oc.createGain(),dg=oc.createGain();fg.connect(dg);dg.connect(out);
+    const fl=Math.min(b.fadeLen||0,(end-b.at)/2);
+    fg.gain.setValueAtTime(b.fadeIn&&fl>0?0:b.vol,b.at);if(b.fadeIn&&fl>0)fg.gain.linearRampToValueAtTime(b.vol,b.at+fl);
+    if(b.fade&&fl>0){fg.gain.setValueAtTime(b.vol,end-fl);fg.gain.linearRampToValueAtTime(0,end)}
+    const low=1-(b.duck??60)/100;dg.gain.setValueAtTime(1,0);for(const [s0,e0] of iv){dg.gain.setTargetAtTime(low,Math.max(0,s0),0.12);dg.gain.setTargetAtTime(1,e0,0.12)}
+    for(let t=b.at;t<end-0.001;t+=L){const s=oc.createBufferSource();s.buffer=buf;s.connect(fg);s.start(t,b.off,Math.min(L,end-t));if(!b.loop)break}
+  }
+  const r=await oc.startRendering();dec.clear();return r;
+}
+async function fastExport(){
+  const T=total(),W=cv.width,H=cv.height;if(!(T>0))return'fallback';
+  const nos=()=>{toast('この端末では速い書き出しが使えないため、再生しながら録る方式で書き出します');return'fallback'};
+  const vcfg=await pickVideoCfg(W,H);if(!vcfg||!window.AudioEncoder)return nos();
+  try{const s=await AudioEncoder.isConfigSupported({codec:'mp4a.40.2',sampleRate:FX_SR,numberOfChannels:2,bitrate:192000});if(!s||!s.supported)return nos()}catch(_){return nos()}
+  // 歯止め：メモリが足りなそうなら今までの方式にする（今の分＋書き出しに使う分が「重い」の線を超えるとき）
+  const need=fastMemNeed(T)/1048576,L=memLimits(),now=memEstimate().total/1048576;
+  if(now+need>L.bad){toast(`速い書き出しには約${Math.round(need)}MB 要るため、再生しながら録る方式で書き出します`);return'fallback'}
+  running=true;tool=null;refresh();$('play').textContent='■';closeDl();
+  const S=starts(),N=Math.max(1,Math.ceil(T*FX_FPS)-0),delta=90000/FX_FPS,v={frames:[],keys:[],pts:[],desc:null,w:W,h:H,delta};let err=null;
+  const enc=new VideoEncoder({output:(ch,meta)=>{const b=new Uint8Array(ch.byteLength);ch.copyTo(b);v.frames.push(b);v.keys.push(ch.type==='key');v.pts.push(Math.round(ch.timestamp*0.09));
+      if(!v.desc&&meta&&meta.decoderConfig&&meta.decoderConfig.description){const d=meta.decoderConfig.description;v.desc=(d instanceof ArrayBuffer?new Uint8Array(d):new Uint8Array(d.buffer,d.byteOffset,d.byteLength)).slice()}},
+    error:e=>{err=e}});
+  const t0=performance.now();let result='error';
+  try{
+    enc.configure(vcfg);
+    for(let k=0;k<N&&running&&!err;k++){
+      const g=Math.min(k/FX_FPS,T-0.001),a=clipAt(g),tr=transAt(g);
+      for(const i of tr?[tr.a,tr.b]:[a.i])if(isVid(i)&&!await prepare(i,g,S,true))throw new Error('動画を読めませんでした');
+      draw(g);
+      const vf=new VideoFrame(cv,{timestamp:Math.round(k*1e6/FX_FPS),duration:Math.round(1e6/FX_FPS)});
+      enc.encode(vf,{keyFrame:k%(FX_FPS*2)===0});vf.close();
+      if(enc.encodeQueueSize>4)await new Promise(r=>enc.addEventListener('dequeue',r,{once:true}));
+      if(k%15===0){ph=g;movePh();const sc=$('scroller'),x=ph*pps;if(x>sc.scrollLeft+sc.clientWidth-40||x<sc.scrollLeft)sc.scrollLeft=x-60;
+        const el=(performance.now()-t0)/1000,left=k?el/k*(N-k):0;toast(`書き出し中（映像）… ${Math.round(k/N*100)}%${k>30?'・あと約'+Math.ceil(left)+'秒':''}`)}
+    }
+    if(!running){result='cancel';return result}
+    await enc.flush();
+    if(err||!v.frames.length||!v.desc)throw err||new Error('映像を変換できませんでした');
+    toast('書き出し中（音）… 音を混ぜています');
+    const mix=await mixAudio(T,S);if(!running){result='cancel';return result}
+    const aud=await aacEncode(mix,p=>toast('書き出し中（音）… '+Math.round(p*100)+'%'));
+    if(!aud)throw new Error('音を変換できませんでした');
+    const blob=new Blob(mp4Mux({video:v,audio:aud}),{type:'video/mp4'});
+    const sec=(performance.now()-t0)/1000;
+    const d=$('dl');d.innerHTML=`<a href="${URL.createObjectURL(blob)}" download="edited.mp4" data-size="${blob.size}">完成した動画を保存（MP4・${(blob.size/1048576).toFixed(1)}MB・${sec.toFixed(0)}秒で書き出し）</a> <button id="dlx" style="min-height:32px">閉じる</button>`;
+    d.classList.add('open');$('dlx').onclick=closeDl;result='done';return result;
+  }catch(e){toast('書き出せませんでした：'+(e&&e.message||e));return result}
+  finally{try{if(enc.state!=='closed')enc.close()}catch(_){}
+    if(result==='cancel')toast('書き出しをやめました');
+    running=false;$('play').textContent='▶';refresh();seekPreview(Math.min(ph,T))}
+}
+/* 書き出しの方式（自動＝速い書き出しが使えればそれ／再生しながら録る）は端末に覚える */
+try{const m=localStorage.getItem('reelworks.exMode');if(m==='auto'||m==='rt')$('exMode').value=m}catch(_){}
+$('exMode').onchange=e=>{try{localStorage.setItem('reelworks.exMode',e.target.value)}catch(_){}};
 /* 抜き出す形式（M4A／WAV）は端末に覚える */
 try{const v=localStorage.getItem('reelworks.exFmt');if(v==='wav'||v==='m4a')$('exFmt').value=v}catch(_){}
 $('exFmt').onchange=e=>{try{localStorage.setItem('reelworks.exFmt',e.target.value)}catch(_){}};
@@ -1100,7 +1204,7 @@ function memEstimate(){
     ['元に戻すの控えだけが持つ分',sum(old.buf,bufB,cur.buf)+sum(old.img,imgB,cur.img)+sum(old.th,thB,cur.th)+sum(old.thumb,strB,cur.thumb)],
     ['書き出した動画（保存の案内）',dlA?+(dlA.dataset.size||0):0],
   ];
-  return{parts,total:parts.reduce((a,x)=>a+x[1],0),exportB:total()*6e6/8*1.1}; // 書き出し中は録った動画（6Mbps）が増える
+  return{parts,total:parts.reduce((a,x)=>a+x[1],0),exportB:$('exMode').value!=='rt'?fastMemNeed(total()):total()*6e6/8*1.1}; // 書き出し中は録った動画（6Mbps）が増える
 }
 function memLimits(){const dm=navigator.deviceMemory;
   return dm?{warn:dm*1024*0.1,bad:dm*1024*0.2,src:`この端末のメモリ 約${dm}GB${dm>=8?' 以上':''}から`}:{warn:300,bad:600,src:'端末のメモリが分からないので、スマホ向けの控えめな値'}}
