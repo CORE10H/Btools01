@@ -123,7 +123,9 @@
   .cat-line { flex: 1; height: 1px; background: var(--line-soft); }
   .cat-empty { font-size: 11px; color: var(--text-faint); padding: 14px 12px; border: 1px dashed var(--line); line-height: 1.7; }
 
-  .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+  /* カードの大きさ：Shift＋ホイールで変える（--card-min。端末ごとに覚える） */
+  #boardView { --card-min: 180px; }
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min), 100%), 1fr)); gap: 14px; }
   .p-card {
     --brand: var(--line-soft);
     background: var(--bg-alt); border: 2px solid var(--brand); cursor: pointer; text-align: left;
@@ -139,7 +141,7 @@
   .p-card.no-brand .pc-cover { background: var(--panel); }
   .pc-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .pc-cover img.sideops-framed { position: absolute; max-width: none; object-fit: fill; }
-  .pc-type { font-size: 19px; font-weight: 600; letter-spacing: .06em; color: var(--text-dim); padding: 0 16px; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .pc-type { font-size: clamp(12px, calc(var(--card-min) * .086), 24px); font-weight: 600; letter-spacing: .06em; color: var(--text-dim); padding: 0 16px; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .pc-brand {
     position: absolute; left: 8px; top: 8px; font-size: 10px; padding: 2px 8px; max-width: calc(100% - 70px);
     background: var(--brand); color: var(--on-accent); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -709,6 +711,16 @@
 
   const $ = (id) => document.getElementById(id);
   const boardView = $('boardView'), ganttView = $('ganttView');
+  boardView.addEventListener('wheel', (e) => {
+    if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    const d = e.deltaY || e.deltaX; // Shift を押すと横向きの量で届くブラウザがある
+    if (!d) return;
+    e.preventDefault();
+    const now = performance.now();
+    if (now - (boardView._lastZoom || 0) < 60) return; // 高精度ホイール・タッチパッドで一気に飛ばないように
+    boardView._lastZoom = now;
+    setCardSize(cardMin + (d < 0 ? CARD_STEP : -CARD_STEP));
+  }, { passive: false });
   const toastEl = $('toast');
   let toastTimer = 0;
 
@@ -738,6 +750,21 @@
   }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 保存できない環境は無視 */ } }
+
+  /* ---- カードの大きさ（Shift＋ホイール。上で大きく、下で小さく。端末ごとに覚える） ---- */
+  const CARD_SIZE_KEY = 'donemore_card_min';
+  const CARD_MIN = 120, CARD_MAX = 400, CARD_STEP = 20, CARD_DEFAULT = 180;
+  let cardMin = (() => { const v = parseInt(lsGet(CARD_SIZE_KEY), 10); return Number.isFinite(v) ? Math.min(CARD_MAX, Math.max(CARD_MIN, v)) : CARD_DEFAULT; })();
+  function applyCardSize() { document.getElementById('boardView').style.setProperty('--card-min', cardMin + 'px'); }
+  let cardSaveTimer = 0;
+  function setCardSize(v) {
+    const next = Math.min(CARD_MAX, Math.max(CARD_MIN, v));
+    if (next === cardMin) { showToast(next === CARD_MAX ? 'これ以上は大きくできません' : 'これ以上は小さくできません'); return; }
+    cardMin = next; applyCardSize();
+    showToast(`カードの大きさ ${Math.round(cardMin / CARD_DEFAULT * 100)}%`);
+    clearTimeout(cardSaveTimer); cardSaveTimer = setTimeout(() => lsSet(CARD_SIZE_KEY, String(cardMin)), 300);
+  }
+  applyCardSize();
 
   const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.createdAt || 0) - (b.createdAt || 0);
   const nextOrder = (list) => list.reduce((m, x) => Math.max(m, x.order ?? 0), 0) + 1;
