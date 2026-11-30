@@ -287,7 +287,7 @@ function renderPanel(){
       h=`<h4>トリム（曲 ${fmt(bgm.dur)}・今使っている範囲 ${fmt(bgm.off)}〜${fmt(bgm.out)}）</h4>`
         +`<canvas id="wave" style="width:100%;height:84px;display:block;background:#0b0d11;border:1px solid var(--rw-line);border-radius:6px;touch-action:none;cursor:crosshair"></canvas>`
         +'<div style="font-size:12px;color:var(--dim);margin:4px 0">波形をなぞって範囲を選ぶ（細かい調整は下のスライダー）。暗いところは今使っていない部分</div>'
-        +R('範囲の始め','selA',bgm.off,bgm.out,0.1,sel.wa,fmt(sel.wa))+R('範囲の終わり','selB',bgm.off,bgm.out,0.1,sel.wb,fmt(sel.wb))
+        +R('範囲の始め','selA',bgm.off,bgm.out,0.1,sel.wa,fmt(sel.wa))+R('範囲の終わり','selB',bgm.off,bgm.out,0.1,sel.wb,fmt(sel.wb))+R('つなぎ目','xfLen',0,1,0.05,bgmXf,bgmXf?bgmXf.toFixed(2)+'秒':'なし')
         +`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button data-bt="listen">${bListen?'■ 止める':'▶ 範囲を試聴'}</button><button data-bt="cut">範囲の中を捨てる</button><button data-bt="keep">範囲の外を捨てる（中だけ残す）</button></div>`;
     }
     if(tool==='bAt')h='<h4>動画のどこから流すか</h4>'+R('開始位置','at',0,Math.max(total(),1),0.1,bgm.at,fmt(bgm.at));
@@ -319,6 +319,7 @@ $('panel').addEventListener('click',e=>{
 });
 $('panel').addEventListener('input',e=>{
   const k=e.target.dataset.k;if(!k||!sel)return;
+  if(sel.type==='bgm'&&k==='xfLen'){bgmXf=+e.target.value;e.target.parentElement.querySelector('output').textContent=bgmXf?bgmXf.toFixed(2)+'秒':'なし';try{localStorage.setItem('reelworks.bgmXf',bgmXf)}catch(_){}return}
   if(sel.type==='bgm'&&(k==='selA'||k==='selB')){const v=+e.target.value;if(k==='selA')sel.wa=Math.min(v,sel.wb-0.2);else sel.wb=Math.max(v,sel.wa+0.2);syncWaveUI();return}
   if(sel.type==='tr'&&k==='trd'){const c=clips[sel.i];if(!c||!c.tr)return;c.tr={...c.tr,d:+e.target.value};e.target.parentElement.querySelector('output').textContent=trD(sel.i).toFixed(1)+'秒';
     ph=starts()[sel.i]+trD(sel.i)/2;renderTimeline();if(!running)seekPreview(ph);return}
@@ -580,6 +581,7 @@ $('fVoice').onchange=async e=>{
    波形は曲を一度だけ読み込んで（decodeAudioData）細かい山の高さ（WAVE_BINS 個）だけ残し、読み込んだ音は手放す（メモリを使い続けない）。
    「中を捨てる」は BGM を2つに分けて、後ろの片方を前の片方のすぐ後ろに置く（曲の続きが詰まって流れる）。元のファイルは変えない */
 const WAVE_BINS=1500,waveCache=new Map();let bListen=null;
+let bgmXf=(()=>{try{const v=parseFloat(localStorage.getItem('reelworks.bgmXf'));return isFinite(v)&&v>=0&&v<=1?v:0.3}catch(_){return 0.3}})(); // 「中を捨てる」のつなぎ目の長さ（秒）。端末に覚える
 async function wavePeaks(url){
   if(waveCache.has(url))return waveCache.get(url);
   const p=(async()=>{try{const b=await new OfflineAudioContext(1,1,8000).decodeAudioData(await (await fetch(url)).arrayBuffer());
@@ -641,8 +643,10 @@ $('panel').addEventListener('click',e=>{
     if(head&&tail){
       if(bgms.length>=BGM_MAX){toast('BGM が '+BGM_MAX+' 曲になるため分けられません');return}
       // 前の片方：つなぎ目でフェードアウトしない。後ろの片方：前の片方のすぐ後ろ・フェードインしない
-      const back={...b,off:z,at:Math.round((b.at+(a-b.off))*100)/100,fadeIn:false};
-      b.out=a;b.fade=false;bgms.splice(sel.i+1,0,back);
+      // つなぎ目をなめらかに：残す部分どうし（前の終わり・後の始まり）を x 秒重ねてクロスフェード。捨てた部分は鳴らさない。重ねた分だけ曲は短くなる
+      const x=Math.max(0,Math.min(bgmXf,(a-b.off)/2,(b.out-z)/2)),J=b.at+(a-b.off);
+      const back={...b,off:z,at:Math.max(0,J-x),fadeIn:false,xin:x,xout:b.xout||0};
+      b.out=a;b.fade=false;b.loop=false;b.xout=x;bgms.splice(sel.i+1,0,back);
     }else if(head)b.out=a;
     else{b.at=Math.round((b.at+(z-b.off))*100)/100;b.off=z} // 頭の側を全部捨てる場合：残りの鳴る時刻は変えない（BGM のつまみと同じ）
     sel.wa=null;toast('範囲の中を捨てました');
@@ -921,7 +925,9 @@ function bgmTick(g,T){
     else if(el.currentTime>=b.out-0.03||Math.abs(el.currentTime-want)>0.5)el.currentTime=want;
     const fi=b.fadeIn?Math.min(1,rel/b.fadeLen):1,fo=b.fade?Math.min(1,(end-g)/b.fadeLen):1;
     p.dk+=((von?1-(b.duck??60)/100:1)-p.dk)*Math.min(1,dt/0.15);
-    p.g.gain.value=b.vol*Math.max(0,Math.min(fi,fo))*p.dk;
+    // トリムのつなぎ目（xin・xout 秒）：等パワーのクロスフェード
+    const xi=b.xin>0?Math.sin(Math.min(1,rel/b.xin)*Math.PI/2):1,xo=b.xout>0?Math.sin(Math.max(0,Math.min(1,(end-g)/b.xout))*Math.PI/2):1;
+    p.g.gain.value=b.vol*Math.max(0,Math.min(fi,fo))*p.dk*xi*xo;
   }
   for(const [b,p] of bUse)if(!bgms.includes(b)){p.el.pause();bUse.delete(b)}
 }
@@ -1128,7 +1134,11 @@ async function mixAudio(T,S){
   const iv=[];for(const n of voices.filter(x=>x.buf).map(x=>[x.t-0.2,x.t+x.out-x.off]).sort((a,b)=>a[0]-b[0])){const l=iv[iv.length-1];if(l&&n[0]<=l[1])l[1]=Math.max(l[1],n[1]);else iv.push([...n])}
   for(const b of bgms){if(!b.url)continue;const buf=await getBuf(b.url);if(!buf)continue;
     const L=b.out-b.off,end=bgmEnd(b,T);if(L<=0||end<=b.at)continue;
-    const fg=oc.createGain(),dg=oc.createGain();fg.connect(dg);dg.connect(out);
+    const fg=oc.createGain(),dg=oc.createGain(),xg=oc.createGain();fg.connect(xg);xg.connect(dg);dg.connect(out);
+    // トリムのつなぎ目（xin・xout 秒）：等パワーのクロスフェード（入りは sin、抜けは cos の形）
+    {const xi=Math.min(b.xin||0,(end-b.at)/2),xo=Math.min(b.xout||0,(end-b.at)/2),cv=(n,f)=>Float32Array.from({length:n},(_,k)=>f(k/(n-1)));
+      if(xi>0)xg.gain.setValueCurveAtTime(cv(64,p=>Math.sin(p*Math.PI/2)),b.at,xi);
+      if(xo>0)xg.gain.setValueCurveAtTime(cv(64,p=>Math.cos(p*Math.PI/2)),end-xo,xo)}
     const fl=Math.min(b.fadeLen||0,(end-b.at)/2);
     fg.gain.setValueAtTime(b.fadeIn&&fl>0?0:b.vol,b.at);if(b.fadeIn&&fl>0)fg.gain.linearRampToValueAtTime(b.vol,b.at+fl);
     if(b.fade&&fl>0){fg.gain.setValueAtTime(b.vol,end-fl);fg.gain.linearRampToValueAtTime(0,end)}
