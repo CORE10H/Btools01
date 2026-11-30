@@ -225,7 +225,7 @@ function ribbonDef(){
   if(sel.type==='tr')return{ctx:'切り替え',tools:[['trEdit','fx','効果'],['trNone','del','なし']]};
   if(sel.type==='voice')return{ctx:'声',tools:[['vcVol','vol','音量'],['vcRange','trim','範囲'],['vcAt','off','配置'],['dup','dup','複製'],['del','del','削除']]};
   if(sel.type==='title')return{ctx:'テキスト',tools:[['tEdit','edit','文字'],['tSize','size','サイズ'],['tColor','color','色'],['tFont','text','フォント'],['tPos','pos','位置'],['tTime','time','表示時間'],['dup','dup','複製'],['del','del','削除']]};
-  return{ctx:'BGM',tools:[['bVol','vol','音量'],['bRange','trim','範囲'],['bAt','off','配置'],['bLoop','loop','ループ'],['bFade','fade','フェード'],['bRep','music','差し替え'],['del','del','削除']]};
+  return{ctx:'BGM',tools:[['bVol','vol','音量'],['bRange','trim','トリム'],['bAt','off','配置'],['bLoop','loop','ループ'],['bFade','fade','フェード'],['bRep','music','差し替え'],['del','del','削除']]};
 }
 function renderRibbon(){
   const d=ribbonDef();
@@ -281,12 +281,21 @@ function renderPanel(){
     if(tool==='vcAt')h='<h4>動画のどこで流すか</h4>'+R('開始位置','t',0,Math.max(total(),1),0.1,n.t,fmt(n.t));
   }else if(sel.type==='bgm'&&bgms[sel.i]){const bgm=bgms[sel.i];
     if(tool==='bVol')h='<h4>BGM音量</h4>'+R('音量','vol',0,1,0.05,bgm.vol,Math.round(bgm.vol*100)+'%')+R('声の間は下げる','duck',0,100,5,bgm.duck??60,(bgm.duck??60)+'%');
-    if(tool==='bRange')h='<h4>曲の使う範囲</h4>'+R('開始','off',0,bgm.dur,0.1,bgm.off,fmt(bgm.off))+R('終了','out',0,bgm.dur,0.1,bgm.out,fmt(bgm.out));
+    if(tool==='bRange'){
+      // トリム：曲全体の波形の上で範囲を選び、「中を捨てる」か「外を捨てる（中だけ残す）」。選ぶ範囲は今使っている範囲の中だけ
+      if(sel.wa==null||sel.wa<bgm.off||sel.wb>bgm.out||sel.wa>=sel.wb){const L=bgm.out-bgm.off;sel.wa=Math.round((bgm.off+L/3)*10)/10;sel.wb=Math.round((bgm.off+L*2/3)*10)/10}
+      h=`<h4>トリム（曲 ${fmt(bgm.dur)}・今使っている範囲 ${fmt(bgm.off)}〜${fmt(bgm.out)}）</h4>`
+        +`<canvas id="wave" style="width:100%;height:84px;display:block;background:#0b0d11;border:1px solid var(--rw-line);border-radius:6px;touch-action:none;cursor:crosshair"></canvas>`
+        +'<div style="font-size:12px;color:var(--dim);margin:4px 0">波形をなぞって範囲を選ぶ（細かい調整は下のスライダー）。暗いところは今使っていない部分</div>'
+        +R('範囲の始め','selA',bgm.off,bgm.out,0.1,sel.wa,fmt(sel.wa))+R('範囲の終わり','selB',bgm.off,bgm.out,0.1,sel.wb,fmt(sel.wb))
+        +`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button data-bt="listen">${bListen?'■ 止める':'▶ 範囲を試聴'}</button><button data-bt="cut">範囲の中を捨てる</button><button data-bt="keep">範囲の外を捨てる（中だけ残す）</button></div>`;
+    }
     if(tool==='bAt')h='<h4>動画のどこから流すか</h4>'+R('開始位置','at',0,Math.max(total(),1),0.1,bgm.at,fmt(bgm.at));
     if(tool==='bLoop')h=`<h4>ループ（次の BGM が始まるところ、なければ動画の終わりまで繰り返す）</h4><div class="row">繰り返す<input type="checkbox" data-k="loop" ${bgm.loop?'checked':''}><span></span></div>`;
     if(tool==='bFade')h=`<h4>フェード</h4><div class="row">フェードイン<input type="checkbox" data-k="fadeIn" ${bgm.fadeIn?'checked':''}><span></span></div><div class="row">フェードアウト<input type="checkbox" data-k="fade" ${bgm.fade?'checked':''}><span></span></div>`+R('秒数','fadeLen',0.5,10,0.5,bgm.fadeLen,bgm.fadeLen+'秒');
   }
   P.innerHTML=h;P.classList.toggle('open',!!h);
+  if(sel.type==='bgm'&&tool==='bRange'&&bgms[sel.i])drawWave();else stopListen();
 }
 $('panel').addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b||!sel||sel.type!=='clip'||running)return;
@@ -310,6 +319,7 @@ $('panel').addEventListener('click',e=>{
 });
 $('panel').addEventListener('input',e=>{
   const k=e.target.dataset.k;if(!k||!sel)return;
+  if(sel.type==='bgm'&&(k==='selA'||k==='selB')){const v=+e.target.value;if(k==='selA')sel.wa=Math.min(v,sel.wb-0.2);else sel.wb=Math.max(v,sel.wa+0.2);syncWaveUI();return}
   if(sel.type==='tr'&&k==='trd'){const c=clips[sel.i];if(!c||!c.tr)return;c.tr={...c.tr,d:+e.target.value};e.target.parentElement.querySelector('output').textContent=trD(sel.i).toFixed(1)+'秒';
     ph=starts()[sel.i]+trD(sel.i)/2;renderTimeline();if(!running)seekPreview(ph);return}
   if(sel.type==='clip'&&(k==='cutH'||k==='cutT')){
@@ -566,6 +576,79 @@ $('fVoice').onchange=async e=>{
   if(added){sel={type:'voice',i:voices.length-1};tool=null}
   refresh();commit();
 };
+/* ---------- BGM のトリム（波形・範囲を選ぶ・試聴・中を捨てる／外を捨てる。2026-11-30） ----------
+   波形は曲を一度だけ読み込んで（decodeAudioData）細かい山の高さ（WAVE_BINS 個）だけ残し、読み込んだ音は手放す（メモリを使い続けない）。
+   「中を捨てる」は BGM を2つに分けて、後ろの片方を前の片方のすぐ後ろに置く（曲の続きが詰まって流れる）。元のファイルは変えない */
+const WAVE_BINS=1500,waveCache=new Map();let bListen=null;
+async function wavePeaks(url){
+  if(waveCache.has(url))return waveCache.get(url);
+  const p=(async()=>{try{const b=await new OfflineAudioContext(1,1,8000).decodeAudioData(await (await fetch(url)).arrayBuffer());
+    const d=b.getChannelData(0),step=d.length/WAVE_BINS,pk=new Float32Array(WAVE_BINS);
+    for(let i=0;i<WAVE_BINS;i++){let m=0;for(let j=Math.floor(i*step),e=Math.floor((i+1)*step);j<e;j++){const v=Math.abs(d[j]);if(v>m)m=v}pk[i]=m}
+    return pk}catch(_){return null}})();
+  waveCache.set(url,p);const r=await p;if(!r)waveCache.delete(url);return r;
+}
+async function drawWave(){
+  const b=bgms[sel&&sel.i],cvw=$('wave');if(!b||!cvw)return;
+  const W=cvw.width=Math.max(100,Math.round(cvw.clientWidth*(devicePixelRatio||1))),H=cvw.height=Math.round(84*(devicePixelRatio||1)),x=cvw.getContext('2d');
+  const tx=t=>t/b.dur*W;x.fillStyle='#0b0d11';x.fillRect(0,0,W,H);
+  const pk=b.url?await wavePeaks(b.url):null;
+  if($('wave')!==cvw||bgms[sel&&sel.i]!==b)return; // 待っている間にパネルが変わった
+  if(!pk){x.fillStyle='#8f97a4';x.font=`${Math.round(H/6)}px sans-serif`;x.fillText(b.url?'波形を読めませんでした':'素材がつながっていません',8,H/2);return}
+  // 選んだ範囲
+  x.fillStyle='rgba(43,179,255,.28)';x.fillRect(tx(sel.wa),0,tx(sel.wb)-tx(sel.wa),H);
+  // 波形
+  const mx=Math.max(0.05,...pk);x.fillStyle='#3d8f5a';
+  for(let i=0;i<W;i++){const v=pk[Math.min(WAVE_BINS-1,Math.floor(i/W*WAVE_BINS))]/mx,h=Math.max(1,v*H*0.9);x.fillRect(i,(H-h)/2,1,h)}
+  // 今使っていない部分を暗く
+  x.fillStyle='rgba(0,0,0,.62)';x.fillRect(0,0,tx(b.off),H);x.fillRect(tx(b.out),0,W-tx(b.out),H);
+  // 範囲の線
+  x.fillStyle='#2bb3ff';x.fillRect(tx(sel.wa)-1,0,2,H);x.fillRect(tx(sel.wb)-1,0,2,H);
+}
+function syncWaveUI(){
+  const P=$('panel'),a=P.querySelector('[data-k=selA]'),z=P.querySelector('[data-k=selB]');
+  if(a){a.value=sel.wa;a.parentElement.querySelector('output').textContent=fmt(sel.wa)}
+  if(z){z.value=sel.wb;z.parentElement.querySelector('output').textContent=fmt(sel.wb)}
+  drawWave();if(bListen)stopListen(true);
+}
+// 波形をなぞって範囲を選ぶ（パネルは描き直されるので、パネルで受ける）
+let wDrag=null;
+$('panel').addEventListener('pointerdown',e=>{
+  const cvw=e.target.closest('#wave');if(!cvw||!sel||sel.type!=='bgm'||running)return;const b=bgms[sel.i];if(!b)return;
+  const r=cvw.getBoundingClientRect(),t=v=>Math.max(b.off,Math.min(b.out,(v-r.left)/r.width*b.dur));
+  wDrag={t,s:t(e.clientX)};cvw.setPointerCapture(e.pointerId);e.preventDefault();
+});
+$('panel').addEventListener('pointermove',e=>{if(!wDrag)return;const a=wDrag.s,z=wDrag.t(e.clientX);if(Math.abs(z-a)<0.2)return;
+  sel.wa=Math.round(Math.min(a,z)*10)/10;sel.wb=Math.round(Math.max(a,z)*10)/10;syncWaveUI()});
+$('panel').addEventListener('pointerup',()=>{wDrag=null});
+function stopListen(rerender){if(!bListen)return;bListen.pause();bListen.removeAttribute('src');bListen=null;if(rerender){const btn=$('panel').querySelector('[data-bt=listen]');if(btn)btn.textContent='▶ 範囲を試聴'}}
+$('panel').addEventListener('click',e=>{
+  const bt=e.target.closest('[data-bt]');if(!bt||!sel||sel.type!=='bgm'||running)return;const b=bgms[sel.i];if(!b)return;
+  const k=bt.dataset.bt,a=Math.max(b.off,sel.wa),z=Math.min(b.out,sel.wb);
+  if(k==='listen'){
+    if(bListen){stopListen(true);return}
+    if(!b.url){toast('素材がつながっていません');return}
+    const el=new Audio(b.url);el.volume=Math.min(1,b.vol);el.currentTime=a;el.ontimeupdate=()=>{if(el.currentTime>=z)stopListen(true)};el.onended=()=>stopListen(true);
+    el.play().catch(()=>{toast('試聴できませんでした');stopListen(true)});bListen=el;bt.textContent='■ 止める';return;
+  }
+  if(z-a<0.2){toast('範囲が短すぎます');return}
+  stopListen();
+  if(k==='keep'){ // 外を捨てる：使う範囲を選んだ範囲にする（頭を削った分だけ開始位置も右へ。鳴る時刻は変わらない）
+    b.at=Math.max(0,Math.round((b.at+(a-b.off))*100)/100);b.off=a;b.out=z;sel.wa=null;toast('範囲の外を捨てました');
+  }else{ // 中を捨てる
+    const head=a-b.off>=0.2,tail=b.out-z>=0.2;
+    if(!head&&!tail){toast('全部捨てることになるため、やめました（消すときは「削除」）');return}
+    if(head&&tail){
+      if(bgms.length>=BGM_MAX){toast('BGM が '+BGM_MAX+' 曲になるため分けられません');return}
+      // 前の片方：つなぎ目でフェードアウトしない。後ろの片方：前の片方のすぐ後ろ・フェードインしない
+      const back={...b,off:z,at:Math.round((b.at+(a-b.off))*100)/100,fadeIn:false};
+      b.out=a;b.fade=false;bgms.splice(sel.i+1,0,back);
+    }else if(head)b.out=a;
+    else{b.at=Math.round((b.at+(z-b.off))*100)/100;b.off=z} // 頭の側を全部捨てる場合：残りの鳴る時刻は変えない（BGM のつまみと同じ）
+    sel.wa=null;toast('範囲の中を捨てました');
+  }
+  refresh();commit();
+});
 /* 今のコマ（再生ヘッドの位置の画面。文字・切り替え効果も込み）を PNG で保存する。大きさは画面の比率の設定どおり（例 1280×720） */
 async function saveFrame(){
   if(running)return;
