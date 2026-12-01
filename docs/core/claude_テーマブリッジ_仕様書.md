@@ -59,3 +59,16 @@
 
 1. `js/main.js`の`completeThemeTokens`関数に計算式を追加
 2. `apps/sideops-theme-bridge.js`側の許可リストに変数名を追加（追加しないとアプリへ届かない）
+
+## 共通の見た目「D 案」（`apps/sideops-look.css`、2026-12-02〜）
+
+REELWORKS の作り直し（D 案）で決めた質感を、ほかのアプリにも付けるための共通の CSS。テーマブリッジが「色」を配るのに対し、こちらは「質感」を受け持つ。
+
+- 使うアプリは、自分の `<style>` の**後ろ**で `<link rel="stylesheet" href="sideops-look.css">` を読み込む（同じ強さのセレクタは後から読んだ方が勝つので、アプリの CSS を書き換えずに済む）。読み込まなければ何も起きない（opt-in）
+- 対象は各アプリで名前が揃っている部品：`.btn`（`.primary` / `.danger`）・`.chip`（`.active`）・`.field-input` 等の入力欄・`.sort-select`・`.search-box input`・`.modal` / `.confirm-box`・`.modal-overlay` / `.confirm-overlay`・`.modal-title` / `.modal-close`・`.app-bar`
+- 変えるのは質感だけ：角の丸み、上の縁の光と下の影（立体感）、薄いグラデーションの塗り、押したときの沈み、モーダルの背景のぼかしと出てくる動き、和文の字詰め（`palt`）。並び・大きさ・表示/非表示は変えない
+- 色はテーマの変数（`--cyan` / `--magenta` / `--line` / `--text` / `--shadow-rgb`）から `color-mix` で作るので、テーマを変えても追従する
+- モーダルの箱はインラインで `background` を書いているアプリがあるため、重ねる絵（`background-image`）・角・縁の色だけ `!important` にしている
+- 動きを減らす設定の端末では、モーダルの出てくる動きと押したときの沈みを止める
+- 数字（`input[type=number]`・`output`・`code` など）は字詰めしない（桁がずれないように）
+- 読み込んでいるアプリ：FIELDNOTES（`memo.html`、2026-12-02 試し）。REELWORKS は自前の CSS で D 案になっているので読み込まない
