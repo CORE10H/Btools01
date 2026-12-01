@@ -845,7 +845,9 @@
       <div class="p-row"><label class="p-lab">大きさ</label><select id="nmSize" class="p-select" style="flex:1"></select></div>
       <div class="p-row"><label class="p-check"><input type="checkbox" id="nmOptBub" checked> 吹き出し</label><label class="p-check"><input type="checkbox" id="nmOptVert" checked> 縦書き</label><label class="p-check"><input type="checkbox" id="nmOptSfx" checked> 効果音</label><label class="p-check"><input type="checkbox" id="nmOptFx" checked> 効果線</label></div>
       <div class="field-hint" id="nmBuildInfo"></div>
-      <div class="p-row"><button class="btn primary" id="nmBuild" type="button">ネームから話を作る</button></div>
+      <div class="p-row"><button class="btn primary" id="nmBuild" type="button">ネームから話を作る</button><button class="btn" id="nmSync" type="button" hidden>ネームの直しを写す</button></div>
+      <div class="field-hint" id="nmSyncHint" hidden>［ネームの直しを写す］：作ったあとにネームで直したセリフ・効果音・効果線・絵の内容だけを、作ったページに写します（ページで直した文字や動かした吹き出しは、ネームが変わっていなければそのまま）。コマの数が変わったページは、そのページだけ作り直せます。</div>
+      <div id="nmSyncMsg"></div>
     </div>
 
     <div id="nmPromptBox" hidden>
@@ -865,7 +867,8 @@
     <div id="nmImgBox" hidden>
       <div class="sub-title">⑦ 画像をまとめて入れる</div>
       <div class="field-hint">ファイル名で入れるコマを決めます：p01_k02.png（1ページ目の2コマ目）。1-2.png・01_02.png でも入ります。画像はコマいっぱいに入れるので、位置や大きさはページを開いて整えてください。</div>
-      <div class="p-row"><button class="btn primary" id="nmImgPick" type="button">画像を選ぶ（いくつでも）</button></div>
+      <div class="p-row"><label class="p-check"><input type="checkbox" id="nmOptFit" checked> 入れたコマの吹き出しを、絵の空いたところへ動かす</label></div>
+      <div class="p-row"><button class="btn primary" id="nmImgPick" type="button">画像を選ぶ（いくつでも）</button><button class="btn" id="nmFit" type="button">吹き出しを絵に合わせて動かす（全部のページ）</button></div>
       <div id="nmImgMsg"></div>
     </div>
   </div>
@@ -6637,8 +6640,21 @@
       pages: (Array.isArray(n.pages) ? n.pages : []).slice(0, NM_MAX.pages).map((p) => ({ panels: (Array.isArray(p && p.panels) ? p.panels : []).slice(0, NM_MAX.panels).map((k) => normPanel(k)) })),
       src: n.src && typeof n.src === 'object' ? { title: nmStr(n.src.title, 200), at: num(n.src.at, 0, 0, 1e15) } : null,
       importedAt: num(n.importedAt, 0, 0, 1e15),
-      built: n.built && Array.isArray(n.built.pages) ? { at: num(n.built.at, 0, 0, 1e15), pages: n.built.pages.filter((b) => b && typeof b.pid === 'string').slice(0, NM_MAX.pages).map((b) => ({ pid: b.pid, panels: (Array.isArray(b.panels) ? b.panels : []).filter((x) => typeof x === 'string').slice(0, NM_MAX.panels) })) } : null,
+      built: n.built && Array.isArray(n.built.pages) ? { at: num(n.built.at, 0, 0, 1e15), pages: n.built.pages.filter((b) => b && typeof b.pid === 'string').slice(0, NM_MAX.pages).map((b) => ({ pid: b.pid, panels: (Array.isArray(b.panels) ? b.panels : []).filter((x) => typeof x === 'string').slice(0, NM_MAX.panels), map: normBuiltMap(b.map), opt: b.opt && typeof b.opt === 'object' ? { bubbles: b.opt.bubbles !== false, vertical: b.opt.vertical !== false, sfx: b.opt.sfx !== false, fx: b.opt.fx !== false } : null })) } : null,
     };
+  }
+  function normBuiltMap(a) { // 作ったときの記録（前の版で作ったページには無い＝null）
+    if (!Array.isArray(a)) return null;
+    const arr = (v) => (Array.isArray(v) ? v : []);
+    return a.slice(0, NM_MAX.panels).map((m) => {
+      m = m && typeof m === 'object' ? m : {};
+      return {
+        bub: arr(m.bub).filter((x) => x && typeof x.id === 'string').slice(0, NM_MAX.lines).map((x) => ({ id: x.id, t: String(x.t || '').slice(0, NM_MAX.text), ty: NM_TYPE[x.ty] ? x.ty : 'normal', x: num(x.x, 0, -1e6, 1e6), y: num(x.y, 0, -1e6, 1e6) })),
+        sfx: arr(m.sfx).filter((x) => x && typeof x.id === 'string').slice(0, 8).map((x) => ({ id: x.id, t: String(x.t || '').slice(0, 20) })),
+        fx: m.fx && typeof m.fx.id === 'string' ? { id: m.fx.id, m: NM_FX[m.fx.m] ? m.fx.m : 'focus' } : null,
+        sig: String(m.sig || '').slice(0, 40),
+      };
+    });
   }
   function nmClone(n) { return normNemu(JSON.parse(JSON.stringify(n))); }
 
@@ -6809,7 +6825,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
   }
   function openNemu() {
     const e = nmEp(); if (!e) return;
-    nmEdit = null; nmLast = null; $('nmPrompts').hidden = true; $('nmImgMsg').innerHTML = ''; delete $('nmSize').dataset.touched;
+    nmEdit = null; nmLast = null; $('nmPrompts').hidden = true; $('nmImgMsg').innerHTML = ''; $('nmSyncMsg').innerHTML = ''; delete $('nmSize').dataset.touched;
     $('nmPaste').value = ''; $('nmMsg').innerHTML = ''; $('nmFix').hidden = true; $('nmReqView').hidden = true; $('nmMsBox').hidden = true;
     closeModal('mEp'); renderNemu(); openModal('mNm');
   }
@@ -7074,6 +7090,52 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     return rec;
   }
   // 1ページぶんのレイヤーを作る：{ layers, panelIds, cut }
+  // 部品：吹き出し・効果音・効果線を1つ作る（ネームから作るとき・直しを写すときに使う）
+  function nmMakeBubble(l, opt, k1, pw, ph) {
+    const bst = normSt(Object.assign({}, NM_BUB[l.type] || NM_BUB.normal, { vertical: opt.vertical }));
+    scaleSt(bst, k1);
+    const per = opt.vertical ? Math.round(clamp((ph * 0.62 - bst.pad * 2) / (bst.size * 1.02), 3, 10)) // 1行の字数はコマの高さ（横書きは幅）から
+      : Math.round(clamp((pw * 0.5 - bst.pad * 2) / (bst.size * 1.02), 4, 14));
+    const L = normLayer({ type: 'text', text: nmBreak(l.text, per), st: bst, x: 0, y: 0 });
+    if (hasTail(L)) L.tail = defaultTail(L);
+    return L;
+  }
+  function nmMakeSfx(t, k1, pw, ph, cx, cy, sfxMap) {
+    const it = sfxMap.get(nmKana(t));
+    if (it) { // 素材パックに同じ名前の素材があれば、それを貼る
+      const sc = Math.min(pw * 0.32 / it.w, ph * 0.35 / it.h);
+      return normLayer({ type: 'image', blobId: it.blobId, name: it.name, w0: it.w, h0: it.h, x: cx, y: cy, scale: sc, rot: -6 });
+    }
+    const sst = normSt({ frame: 'none', font: 'pop', bold: false, size: 64, color: '#111111', strokeW: 7, strokeC: '#ffffff', vertical: false, tail: false });
+    scaleSt(sst, k1);
+    const L = normLayer({ type: 'text', text: t, st: sst, x: cx, y: cy, rot: -8 });
+    const b = layerBox(L); L.scale = Math.min(1, pw * 0.4 / b.w, ph * 0.3 / b.h);
+    return L;
+  }
+  function nmMakeFx(mode, P, short) {
+    const L = normLayer({ type: 'lines', x: 0, y: 0, w: 10, h: 10, mode, count: mode === 'speed' ? 90 : 140,
+      thick: Math.max(1, Math.round(short * 0.006)), inner: 45, jitter: 50, seed: 1 + Math.floor(Math.random() * 1e9) });
+    fitLinesToPanel(L, P);
+    return L;
+  }
+  function nmSfxPos(bx, si) { const pw = bx.x1 - bx.x0, ph = bx.y1 - bx.y0; return { x: bx.x0 + pw * (0.22 + 0.2 * si), y: bx.y1 - ph * (0.2 + 0.12 * (si % 2)) }; }
+  // 吹き出しを右上から左へ（読む順）並べる。互い違いに少し下げ、コマに収まるように縮める
+  function nmArrange(Ls, bx) {
+    if (!Ls.length) return;
+    const pw = bx.x1 - bx.x0, ph = bx.y1 - bx.y0, inset = Math.min(pw, ph) * 0.05, gap = inset * 0.6;
+    const bs = Ls.map((L) => layerBox(L));
+    const sumW = bs.reduce((a, b) => a + b.w, 0) + gap * (Ls.length - 1), maxH = Math.max(...bs.map((b) => b.h));
+    const sc = Math.min(1, (pw - inset * 2) / sumW, ph * 0.72 / maxH);
+    let xr = bx.x1 - inset;
+    Ls.forEach((L, i) => {
+      L.scale = sc; L.x = xr - bs[i].w * sc / 2;
+      L.y = bx.y0 + inset + bs[i].h * sc / 2 + (i % 2 ? Math.min(bs[i].h * sc * 0.2, ph * 0.08) : 0);
+      xr -= bs[i].w * sc + gap;
+    });
+  }
+  function nmSig(k) { return k.size + '/' + k.ar; }
+  // 1ページぶんのレイヤーを作る：{ layers, panelIds, map, cut }
+  // map（コマごと）：{ bub:[{ id, t:作ったときのセリフ, ty:種類, x, y:置いた位置 }], sfx:[{ id, t }], fx:{ id, m }|null, sig:'大きさ/形' }
   function nmPageLayers(np, pi, W, H, st, opt, sfxMap) {
     const short = Math.min(W, H), k1 = short / 1000;
     const panels = nmPolys(np.panels, W, H, st.margin, st.gutter).map((poly, ki) => {
@@ -7081,53 +7143,23 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
       P.note = `${pi + 1}-${ki + 1}　${np.panels[ki].scene || ''}`.slice(0, 300);
       return P;
     });
-    const lines = [], sfx = [], bubbles = [];
+    const lines = [], sfx = [], bubbles = [], map = [];
     np.panels.forEach((k, ki) => {
       const P = panels[ki]; if (!P) return;
-      const bx = nmPanelBox(P), pw = bx.x1 - bx.x0, ph = bx.y1 - bx.y0, inset = Math.min(pw, ph) * 0.05;
-      if (opt.fx && k.fx !== 'none') {
-        const L = normLayer({ type: 'lines', x: 0, y: 0, w: 10, h: 10, mode: k.fx, count: k.fx === 'speed' ? 90 : 140,
-          thick: Math.max(1, Math.round(short * 0.006)), inner: 45, jitter: 50, seed: 1 + Math.floor(Math.random() * 1e9) });
-        fitLinesToPanel(L, P); lines.push(L);
-      }
-      if (opt.sfx) k.sfx.slice(0, 3).forEach((t, si) => {
-        const cx = bx.x0 + pw * (0.22 + 0.2 * si), cy = bx.y1 - ph * (0.2 + 0.12 * (si % 2));
-        const it = sfxMap.get(nmKana(t));
-        if (it) { // 素材パックに同じ名前の素材があれば、それを貼る
-          const s = Math.min(pw * 0.32 / it.w, ph * 0.35 / it.h);
-          sfx.push(normLayer({ type: 'image', blobId: it.blobId, name: it.name, w0: it.w, h0: it.h, x: cx, y: cy, scale: s, rot: -6 }));
-        } else {
-          const sst = normSt({ frame: 'none', font: 'pop', bold: false, size: 64, color: '#111111', strokeW: 7, strokeC: '#ffffff', vertical: false, tail: false });
-          scaleSt(sst, k1);
-          const L = normLayer({ type: 'text', text: t, st: sst, x: cx, y: cy, rot: -8 });
-          const b = layerBox(L); L.scale = Math.min(1, pw * 0.4 / b.w, ph * 0.3 / b.h);
-          sfx.push(L);
-        }
-      });
+      const bx = nmPanelBox(P), pw = bx.x1 - bx.x0, ph = bx.y1 - bx.y0;
+      const m = { bub: [], sfx: [], fx: null, sig: nmSig(k) };
+      if (opt.fx && k.fx !== 'none') { const L = nmMakeFx(k.fx, P, short); lines.push(L); m.fx = { id: L.id, m: k.fx }; }
+      if (opt.sfx) k.sfx.slice(0, 3).forEach((t, si) => { const p = nmSfxPos(bx, si), L = nmMakeSfx(t, k1, pw, ph, p.x, p.y, sfxMap); sfx.push(L); m.sfx.push({ id: L.id, t }); });
       if (opt.bubbles && k.lines.length) {
-        const made = k.lines.map((l) => {
-          const bst = normSt(Object.assign({}, NM_BUB[l.type] || NM_BUB.normal, { vertical: opt.vertical }));
-          scaleSt(bst, k1);
-          const per = Math.round(clamp((ph * 0.62 - bst.pad * 2) / (bst.size * 1.02), 3, opt.vertical ? 10 : 14)); // 1行の字数はコマの高さ（横書きは幅）から
-          const L = normLayer({ type: 'text', text: opt.vertical ? nmBreak(l.text, per) : nmBreak(l.text, Math.round(clamp((pw * 0.5 - bst.pad * 2) / (bst.size * 1.02), 4, 14))), st: bst, x: 0, y: 0 });
-          if (hasTail(L)) L.tail = defaultTail(L);
-          return { L, b: layerBox(L) };
-        });
-        const gap = inset * 0.6, sumW = made.reduce((a, m) => a + m.b.w, 0) + gap * (made.length - 1), maxH = Math.max(...made.map((m) => m.b.h));
-        const s = Math.min(1, (pw - inset * 2) / sumW, ph * 0.72 / maxH);
-        let xr = bx.x1 - inset;
-        made.forEach((m, i) => { // 右上から左へ（読む順）。互い違いに少し下げる
-          m.L.scale = s;
-          m.L.x = xr - m.b.w * s / 2;
-          m.L.y = bx.y0 + inset + m.b.h * s / 2 + (i % 2 ? Math.min(m.b.h * s * 0.2, ph * 0.08) : 0);
-          xr -= m.b.w * s + gap;
-          bubbles.push(m.L);
-        });
+        const Ls = k.lines.map((l) => nmMakeBubble(l, opt, k1, pw, ph));
+        nmArrange(Ls, bx);
+        Ls.forEach((L, i) => { bubbles.push(L); m.bub.push({ id: L.id, t: k.lines[i].text, ty: k.lines[i].type, x: L.x, y: L.y }); });
       }
+      map.push(m);
     });
     let layers = panels.concat(lines, sfx, bubbles), cut = 0;
     if (layers.length > MAX_LAYERS) { cut = layers.length - MAX_LAYERS; layers = layers.slice(0, MAX_LAYERS); }
-    return { layers, panelIds: panels.map((P) => P.id), cut };
+    return { layers, panelIds: panels.map((P) => P.id), map, cut };
   }
   async function nmSfxMap() {
     const map = new Map();
@@ -7154,6 +7186,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     const alive = nmBuiltAlive(n);
     $('nmBuildInfo').textContent = alive.length ? `前に作ったページ：${alive.length} ページ（${fmtDate(n.built.at)}）。作り直すと、それらは話から外します（ページは一覧に残ります）。` : '';
     $('nmImgBox').hidden = !alive.length;
+    $('nmSync').hidden = $('nmSyncHint').hidden = !alive.length;
     $('nmPromptBox').hidden = !n.pages.length;
     renderNmPromptOpts(n);
   }
@@ -7178,7 +7211,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
         const rec = { id: genId(), name: cleanName(`${e.name} p${pi + 1}`), baseId: brec.id, W, H, layers: r.layers, manga: st, thumb: null, createdAt: now + pi, updatedAt: now };
         try { const p = projFromRec(rec); await loadImagesFor(p); await ensureFonts(p.layers, 4000); rec.thumb = await makeThumb(p); } catch (_) { /* 見本は次に開いたとき */ }
         await putOne(wdb, S_PROJ, rec);
-        made.push({ pid: rec.id, panels: r.panelIds });
+        made.push({ pid: rec.id, panels: r.panelIds, map: r.map, opt });
       }
       clearImgCache();
       await removeFromEpisodes(made.map((m) => m.pid));
@@ -7192,6 +7225,216 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     finally { busy(false); }
     renderNemu();
     if (made.length) showToast(`${made.length} ページ作りました。下の「プロンプトの一覧」で画像を作り、「画像をまとめて入れる」で入れます` + (cuts.length ? `（${cuts.join('・')} は重ねられる数（${MAX_LAYERS}）を超えた分を省きました）` : ''));
+  });
+
+  /* ---- 6. ネームの直しを、作ったページに写す（2026-12-02）----
+     作ったときの記録（map）と今のネームを比べ、変わったセリフ・効果音・効果線だけを写す。ページで直した文字や動かした位置は、
+     ネームが変わっていなければそのまま。コマの数が変わったページは写せないので、そのページだけ作り直す（中の画像は同じ順番のコマへ） */
+  function nmLayerAt(rec, id) { return (rec.layers || []).findIndex((L) => L && L.id === id); }
+  function nmSyncPage(rec, np, b, sfxMap, pi) {
+    const res = { changed: 0, notes: [] }, opt = b.opt || { bubbles: true, vertical: true, sfx: true, fx: true };
+    const short = Math.min(rec.W, rec.H), k1 = short / 1000;
+    np.panels.forEach((k, ki) => {
+      const pi2 = nmLayerAt(rec, b.panels[ki]), m = b.map[ki]; if (pi2 < 0 || !m) { res.notes.push(`p${pi + 1}-${ki + 1}：コマが見つかりません`); return; }
+      const P = normLayer(rec.layers[pi2]); if (!P) return;
+      const note = `${pi + 1}-${ki + 1}　${k.scene || ''}`.slice(0, 300);
+      if (rec.layers[pi2].note !== note) { rec.layers[pi2].note = note; res.changed++; }
+      if (m.sig && m.sig !== nmSig(k)) { res.notes.push(`p${pi + 1}-${ki + 1}：大きさ・形の変更は写していません（コマ割りを変えるには、このページを作り直してください）`); m.sig = nmSig(k); }
+      const bx = nmPanelBox(P), pw = bx.x1 - bx.x0, ph = bx.y1 - bx.y0;
+      // 効果線
+      const want = opt.fx ? k.fx : 'none', have = m.fx ? m.fx.m : 'none';
+      if (want !== have) {
+        if (m.fx) { const i = nmLayerAt(rec, m.fx.id); if (i >= 0) rec.layers.splice(i, 1); m.fx = null; }
+        if (want !== 'none' && rec.layers.length < MAX_LAYERS) {
+          const L = nmMakeFx(want, P, short), at = rec.layers.reduce((a, Q, i) => (Q && Q.type === 'panel' ? i + 1 : a), 0);
+          rec.layers.splice(at, 0, L); m.fx = { id: L.id, m: want };
+        }
+        res.changed++;
+      }
+      // 効果音（文字が変わったものだけ作り直す）
+      if (opt.sfx) {
+        const list = k.sfx.slice(0, 3);
+        list.forEach((t, si) => {
+          const e = m.sfx[si];
+          if (e && e.t === t) return;
+          let pos = nmSfxPos(bx, si);
+          if (e) { const i = nmLayerAt(rec, e.id); if (i >= 0) { pos = { x: rec.layers[i].x, y: rec.layers[i].y }; rec.layers.splice(i, 1); } }
+          if (rec.layers.length >= MAX_LAYERS) { res.notes.push(`p${pi + 1}：重ねられる数を超えるので、効果音「${t}」を省きました`); return; }
+          const L = nmMakeSfx(t, k1, pw, ph, pos.x, pos.y, sfxMap);
+          rec.layers.push(L); m.sfx[si] = { id: L.id, t }; res.changed++;
+        });
+        m.sfx.splice(list.length).forEach((e) => { const i = nmLayerAt(rec, e.id); if (i >= 0) { rec.layers.splice(i, 1); res.changed++; } });
+      }
+      // セリフ（文字が変わった吹き出しは文字だけ、種類が変わったら形も。位置と大きさはそのまま）
+      if (opt.bubbles) {
+        const added = [];
+        k.lines.forEach((l, li) => {
+          const e = m.bub[li], i = e ? nmLayerAt(rec, e.id) : -1;
+          if (e && e.t === l.text && e.ty === l.type) return;
+          if (e && i < 0) { e.t = l.text; e.ty = l.type; res.notes.push(`p${pi + 1}-${ki + 1}：消した吹き出しのセリフが変わりました（作り直していません）`); return; }
+          const N = nmMakeBubble(l, opt, k1, pw, ph);
+          if (e) {
+            const old = rec.layers[i];
+            N.x = old.x; N.y = old.y; N.scale = old.scale; N.rot = old.rot || 0;
+            if (e.ty === l.type && old.st) { N.st = normSt(old.st); N.tail = old.tail || N.tail; } // 種類が同じなら、ページで直した見た目も残す
+            N.id = old.id; rec.layers[i] = N; e.t = l.text; e.ty = l.type; res.changed++;
+          } else {
+            if (rec.layers.length >= MAX_LAYERS) { res.notes.push(`p${pi + 1}：重ねられる数を超えるので、セリフ「${l.text.slice(0, 10)}」を省きました`); return; }
+            added.push({ N, l });
+          }
+        });
+        if (added.length) { // 足したセリフ：今ある吹き出しの左へ並べる（なければ右上から）
+          const left = m.bub.map((e) => rec.layers[nmLayerAt(rec, e.id)]).filter(Boolean);
+          const sc = left.length ? left[0].scale : null;
+          const Ls = added.map((a) => a.N);
+          if (left.length) {
+            let xr = Math.min(...left.map((L) => L.x - layerBox(L).w * L.scale / 2)) - Math.min(pw, ph) * 0.03;
+            Ls.forEach((L) => { L.scale = sc; const bb = layerBox(L); L.x = Math.max(bx.x0 + bb.w * sc / 2, xr - bb.w * sc / 2); L.y = bx.y0 + Math.min(pw, ph) * 0.05 + bb.h * sc / 2; xr -= bb.w * sc; });
+          } else nmArrange(Ls, bx);
+          added.forEach((a) => { rec.layers.push(a.N); m.bub.push({ id: a.N.id, t: a.l.text, ty: a.l.type, x: a.N.x, y: a.N.y }); res.changed++; });
+        }
+        m.bub.splice(k.lines.length).forEach((e) => { const i = nmLayerAt(rec, e.id); if (i >= 0) { rec.layers.splice(i, 1); res.changed++; } });
+      }
+    });
+    return res;
+  }
+  async function nmSaveRec(rec) {
+    rec.updatedAt = Date.now();
+    try { const p = projFromRec(rec); await loadImagesFor(p); await ensureFonts(p.layers, 4000); rec.thumb = await makeThumb(p); } catch (_) { /* 見本は次に開いたとき */ }
+    await putOne(wdb, S_PROJ, rec);
+  }
+  // 1ページだけ作り直す（コマの数が変わったとき）。中の画像とフィルターは、同じ順番のコマへ移す
+  async function nmRebuildPage(rec, np, b, pi, sfxMap) {
+    const opt = b.opt || { bubbles: true, vertical: true, sfx: true, fx: true };
+    const r = nmPageLayers(np, pi, rec.W, rec.H, normManga(rec.manga) || pageDefaults(rec.W, rec.H), opt, sfxMap);
+    const oldPanels = b.panels.map((id) => (rec.layers || []).find((L) => L && L.id === id));
+    r.layers.filter((L) => L.type === 'panel').forEach((P, i) => {
+      const o = oldPanels[i]; if (!o || !o.img) return;
+      const ob = ptsBox(o.pts), nb = ptsBox(P.pts), k = Math.max((nb.x1 - nb.x0) / (ob.x1 - ob.x0), (nb.y1 - nb.y0) / (ob.y1 - ob.y0));
+      P.img = Object.assign({}, o.img, { ox: (nb.x0 + nb.x1) / 2, oy: (nb.y0 + nb.y1) / 2, s: o.img.s * k }); P.fx = o.fx;
+    });
+    rec.layers = r.layers;
+    return { panels: r.panelIds, map: r.map, opt };
+  }
+  $('nmSync').addEventListener('click', async () => {
+    const e = nmEp(); if (!e) return;
+    const n = e.nemu, built = n.built ? n.built.pages : [];
+    if (!nmBuiltAlive(n).length) return;
+    if (!(await confirmBox('ネームで直したセリフ・効果音・効果線・絵の内容を、作ったページに写します。ページで直した文字や動かした吹き出しは、ネームが変わっていなければそのままです。', '写す', true))) return;
+    busy(true, '写しています…');
+    let changed = 0; const notes = [], rebuild = [];
+    try {
+      const sfxMap = await nmSfxMap();
+      for (let pi = 0; pi < built.length; pi++) {
+        const b = built[pi], np = n.pages[pi];
+        const rec = await getOne(wdb, S_PROJ, b.pid); if (!rec) continue;
+        if (!np) { notes.push(`p${pi + 1}：ネームからなくなったページです（そのままにしました）`); continue; }
+        if (!b.map) { notes.push(`p${pi + 1}：前の版で作ったページなので写せません（作り直してください）`); continue; }
+        if (np.panels.length !== b.panels.length) { rebuild.push(pi); continue; }
+        const r = nmSyncPage(rec, np, b, sfxMap, pi);
+        notes.push(...r.notes);
+        if (r.changed) { changed += r.changed; await nmSaveRec(rec); }
+      }
+      if (n.pages.length > built.length) notes.push(`ネームに増えたページ（p${built.length + 1}〜）は、作り直すと入ります`);
+      if (rebuild.length && await confirmBox(`${rebuild.map((i) => 'p' + (i + 1)).join('・')} はコマの数が変わったので写せません。このページだけ作り直しますか？（中の画像は同じ順番のコマへ移します。そのページで直した吹き出しの位置などは作り直しになります）`, '作り直す')) {
+        busy(true, '作り直しています…');
+        for (const pi of rebuild) {
+          const b = built[pi], rec = await getOne(wdb, S_PROJ, b.pid); if (!rec) continue;
+          Object.assign(b, await nmRebuildPage(rec, n.pages[pi], b, pi, sfxMap));
+          await nmSaveRec(rec); changed++;
+        }
+      } else if (rebuild.length) notes.push(`${rebuild.map((i) => 'p' + (i + 1)).join('・')}：コマの数が変わったので写していません`);
+      clearImgCache();
+      await nmSave(() => {}, false); // map の更新を残す
+      await loadProjects(); renderList();
+    } catch (err) { showToast('写せませんでした：' + (err && err.message || err), true); }
+    finally { busy(false); }
+    $('nmSyncMsg').innerHTML = `<div class="nm-ok">${changed ? `${changed} か所を写しました。` : '写すものはありませんでした（ネームと同じです）。'}</div>` + (notes.length ? `<ul class="nm-msg">${notes.slice(0, 30).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+  });
+
+  /* ---- 7. 吹き出しを、絵の空いたところへ動かす（2026-12-02）----
+     コマの中の画像の「込み具合」（輪郭の強さ）を小さく測り、吹き出しがいちばん空いたところに乗るように置き直す。
+     読む順（右上から左へ）を保つよう、上・右を少し優先する。ページで動かした吹き出し（作ったときの位置と違う）は動かさない */
+  function nmEnergy(P, bx) {
+    const pw = bx.x1 - bx.x0, ph = bx.y1 - bx.y0, k = 120 / Math.max(pw, ph);
+    const w = Math.max(8, Math.round(pw * k)), h = Math.max(8, Math.round(ph * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+    g.setTransform(k, 0, 0, k, -bx.x0 * k, -bx.y0 * k);
+    drawLayer(g, Object.assign({}, P, { bw: 0 }), { clipW: 1e6, clipH: 1e6, panels: new Map() });
+    const d = g.getImageData(0, 0, w, h).data, gray = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) gray[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
+    const E = new Float32Array(w * h);
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { // Sobel
+      const i = y * w + x;
+      const gx = gray[i - w + 1] + 2 * gray[i + 1] + gray[i + w + 1] - gray[i - w - 1] - 2 * gray[i - 1] - gray[i + w - 1];
+      const gy = gray[i + w - 1] + 2 * gray[i + w] + gray[i + w + 1] - gray[i - w - 1] - 2 * gray[i - w] - gray[i - w + 1];
+      E[i] = Math.sqrt(gx * gx + gy * gy);
+    }
+    const I = new Float64Array((w + 1) * (h + 1)); // 積分画像
+    for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += E[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; } }
+    return { w, h, k, sum: (x0, y0, x1, y1) => I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0] };
+  }
+  function nmFitPanel(rec, P, entries) {
+    const bx = nmPanelBox(P), en = nmEnergy(P, bx), placed = [];
+    const pw = bx.x1 - bx.x0, ph = bx.y1 - bx.y0, inset = Math.min(pw, ph) * 0.04;
+    let moved = 0, prevX = bx.x1;
+    entries.forEach((e) => {
+      const i = nmLayerAt(rec, e.id); if (i < 0) return;
+      const L = normLayer(rec.layers[i]); if (!L) return;
+      const bb = layerBox(L), bw = bb.w * L.scale, bh = bb.h * L.scale;
+      if (bw > pw - inset * 2 || bh > ph - inset * 2) { placed.push({ x0: L.x - bw / 2, y0: L.y - bh / 2, x1: L.x + bw / 2, y1: L.y + bh / 2 }); return; }
+      let best = null;
+      const step = Math.max(pw, ph) / 40;
+      for (let cy = bx.y0 + inset + bh / 2; cy <= bx.y1 - inset - bh / 2 + 0.1; cy += step) {
+        for (let cx = bx.x1 - inset - bw / 2; cx >= bx.x0 + inset + bw / 2 - 0.1; cx -= step) {
+          const r = { x0: cx - bw / 2, y0: cy - bh / 2, x1: cx + bw / 2, y1: cy + bh / 2 };
+          const gx0 = Math.max(0, Math.floor((r.x0 - bx.x0) * en.k)), gy0 = Math.max(0, Math.floor((r.y0 - bx.y0) * en.k));
+          const gx1 = Math.min(en.w, Math.ceil((r.x1 - bx.x0) * en.k)), gy1 = Math.min(en.h, Math.ceil((r.y1 - bx.y0) * en.k));
+          const area = Math.max(1, (gx1 - gx0) * (gy1 - gy0));
+          let cost = en.sum(gx0, gy0, gx1, gy1) / area / 255; // 込み具合（0〜4くらい）
+          cost += 0.35 * (cy - bx.y0) / ph; // 上ほどよい
+          cost += cx > prevX ? 0.6 : 0.12 * (bx.x1 - cx) / pw; // 前の吹き出しより左に（読む順）
+          const gap = Math.min(pw, ph) * 0.015;
+          if (placed.some((q) => r.x0 < q.x1 + gap && r.x1 > q.x0 - gap && r.y0 < q.y1 + gap && r.y1 > q.y0 - gap)) cost += 10;
+          if (!best || cost < best.cost) best = { cost, cx, cy, r };
+        }
+      }
+      if (!best) return;
+      rec.layers[i].x = best.cx; rec.layers[i].y = best.cy; e.x = best.cx; e.y = best.cy;
+      placed.push(best.r); prevX = best.cx; moved++;
+    });
+    return moved;
+  }
+  // 作ったページの吹き出しを動かす（panelIds を渡すと、そのコマだけ）。動かした数を返す
+  async function nmFitPages(n, only) {
+    let moved = 0, skipped = 0;
+    for (const b of nmBuiltAlive(n)) {
+      if (!b.map) continue;
+      const rec = await getOne(wdb, S_PROJ, b.pid); if (!rec) continue;
+      const p = projFromRec(rec); await loadImagesFor(p);
+      let m2 = 0;
+      b.panels.forEach((pid, ki) => {
+        if (only && !only.has(pid)) return;
+        const P = p.layers.find((L) => L.id === pid), m = b.map[ki];
+        if (!P || !P.img || !m || !m.bub.length) return;
+        const free = m.bub.filter((e) => { const L = rec.layers[nmLayerAt(rec, e.id)]; if (!L) return false; const same = Math.abs(L.x - e.x) < 1 && Math.abs(L.y - e.y) < 1; if (!same) skipped++; return same; });
+        m2 += nmFitPanel(rec, P, free);
+      });
+      if (m2) { moved += m2; await nmSaveRec(rec); }
+    }
+    clearImgCache();
+    return { moved, skipped };
+  }
+  $('nmFit').addEventListener('click', async () => {
+    const e = nmEp(); if (!e) return;
+    if (!(await confirmBox('画像の入ったコマの吹き出しを、絵の空いたところ（輪郭の少ないところ）へ動かします。ページで動かした吹き出しは動かしません。', '動かす', true))) return;
+    busy(true, '吹き出しを動かしています…');
+    let r = { moved: 0, skipped: 0 };
+    try { r = await nmFitPages(e.nemu, null); await nmSave(() => {}, false); await loadProjects(); renderList(); }
+    catch (err) { showToast('動かせませんでした：' + (err && err.message || err), true); }
+    finally { busy(false); }
+    showToast(`吹き出しを ${r.moved} 個動かしました` + (r.skipped ? `（ページで動かした ${r.skipped} 個はそのまま）` : ''));
   });
 
   // プロンプトの一覧
@@ -7349,6 +7592,12 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
         await putOne(wdb, S_PROJ, rec);
       }
       clearImgCache();
+      if (ok && $('nmOptFit').checked) { // 画像を入れたコマの吹き出しを、絵の空いたところへ
+        busy(true, '吹き出しを絵に合わせています…');
+        const fr = await nmFitPages(n, new Set(plan.map((x) => x.panel)));
+        if (fr.moved) skip.push(`吹き出しを ${fr.moved} 個、絵の空いたところへ動かしました`);
+        await nmSave(() => {}, false);
+      }
       await loadProjects(); renderList();
     } catch (err) { showToast('入れられませんでした：' + (err && err.message || err), true); }
     finally { busy(false); }
