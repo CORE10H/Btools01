@@ -159,8 +159,65 @@
   .pc-bar { height: 4px; background: var(--line-soft); overflow: hidden; }
   .pc-bar > i { display: block; height: 100%; background: var(--brand); transition: width .3s ease; }
   .p-card.no-brand .pc-bar > i { background: var(--cyan); }
-  .pc-next { font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pc-next { font-size: 11px; color: var(--text-dim); display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 20px; }
+  .pc-next .nt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .pc-next b { color: var(--text-faint); font-weight: 500; margin-right: 4px; }
+  /* 「次」の ✓：カードを開かずに完了にする */
+  .pc-check {
+    flex-shrink: 0; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text-faint); font-size: 12px; cursor: pointer;
+    transition: border-color .12s ease, color .12s ease, background .12s ease;
+  }
+  .pc-check:hover, .pc-check:focus-visible { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-dim); outline: none; }
+  @media (hover: none) { .pc-check { width: 26px; height: 26px; font-size: 14px; } }
+
+  /* 一覧の上の帯：並べ方・ワークベンチで絞り込み */
+  .board-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+  .bt-sort { font-size: 11px; background: var(--bg-alt); border: 1px solid var(--line); color: var(--text-dim); padding: 5px 6px; cursor: pointer; }
+  .wb-filter { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .wb-filter .bt-label { font-size: 10.5px; color: var(--text-faint); margin-right: 2px; }
+  .filter-empty { font-size: 11px; color: var(--text-faint); padding: 18px 12px; border: 1px dashed var(--line); line-height: 1.7; }
+
+  /* 完了済み（たためる） */
+  .fold-btn { background: transparent; border: none; padding: 0; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--cyan); display: flex; align-items: center; gap: 6px; }
+  .fold-btn:hover { filter: brightness(1.2); }
+  .done-section .p-card { opacity: .78; }
+  .done-section .p-card:hover { opacity: 1; }
+
+  /* 今週の達成数（ヘッダー） */
+  .stats-btn {
+    display: flex; align-items: baseline; gap: 5px; flex-shrink: 0; cursor: pointer;
+    background: transparent; border: 1px solid var(--line); color: var(--text-dim); font-size: 10.5px; padding: 3px 10px; white-space: nowrap;
+  }
+  .stats-btn:hover { border-color: var(--cyan-dim); }
+  .stats-btn b { font-family: var(--font-display); font-size: 14px; color: var(--cyan); }
+  .stats-btn .streak { color: var(--amber); font-weight: 600; }
+  .stats-btn.pop { animation: statsPop .55s ease; }
+  @keyframes statsPop { 0% { transform: scale(1); } 35% { transform: scale(1.18); box-shadow: 0 0 12px rgba(var(--cyan-rgb, 0,240,208), .45); } 100% { transform: scale(1); } }
+  @media (max-width: 420px) { .stats-btn .lbl { display: none; } }
+  .st-nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+  .st-num { border: 1px solid var(--line-soft); padding: 8px 4px; text-align: center; }
+  .st-num b { display: block; font-family: var(--font-display); font-size: 22px; color: var(--cyan); line-height: 1.2; }
+  .st-num span { font-size: 10px; color: var(--text-faint); }
+  .st-num.is-streak b { color: var(--amber); }
+  .st-cmp { font-size: 11px; color: var(--text-dim); margin-bottom: 14px; }
+  .st-cmp.is-up { color: var(--cyan); }
+  .st-week { display: flex; align-items: flex-end; gap: 6px; height: 110px; border-bottom: 1px solid var(--line-soft); }
+  .st-day { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; }
+  .st-day i { display: block; width: 100%; max-width: 30px; min-height: 2px; background: var(--cyan); opacity: .85; }
+  .st-day.is-zero i { background: var(--line); }
+  .st-day.is-today i { opacity: 1; box-shadow: 0 0 8px rgba(var(--cyan-rgb, 0,240,208), .5); }
+  .st-day .n { font-family: var(--font-display); font-size: 10.5px; color: var(--text-dim); }
+  .st-labels { display: flex; gap: 6px; margin: 4px 0 14px; }
+  .st-labels span { flex: 1; text-align: center; font-size: 10px; color: var(--text-faint); }
+  .st-labels span.is-today { color: var(--cyan); font-weight: 600; }
+  .st-recent-head { font-size: 11px; color: var(--text-dim); margin-bottom: 6px; }
+  .st-recent { border: 1px solid var(--line-soft); max-height: 32vh; overflow-y: auto; }
+  .st-row { display: flex; gap: 8px; align-items: baseline; padding: 6px 10px; border-bottom: 1px solid var(--line-soft); font-size: 11.5px; }
+  .st-row:last-child { border-bottom: none; }
+  .st-row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st-row .p { flex-shrink: 1; max-width: 38%; font-size: 10.5px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st-row .w { flex-shrink: 0; font-size: 10.5px; color: var(--text-faint); font-family: var(--font-display); }
   .pc-sched { font-size: 11px; color: var(--text-faint); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
   .pc-sched .rel { font-family: var(--font-display); font-size: 12px; font-weight: 600; color: var(--text-dim); }
   .pc-sched.is-soon .rel { color: var(--amber); }
@@ -381,6 +438,10 @@
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .toast.is-error { border-color: var(--magenta-dim); color: var(--magenta); }
+  /* 「戻す」付きのお知らせ（押し間違えの取り消し） */
+  .toast.has-action { pointer-events: auto; display: flex; align-items: center; gap: 12px; }
+  .toast-action { background: transparent; border: 1px solid var(--cyan); color: var(--cyan); font-size: 11px; padding: 3px 12px; cursor: pointer; flex-shrink: 0; }
+  .toast-action:hover { background: var(--cyan-dim); }
 
   .confirm-overlay {
     position: fixed; inset: 0; background: rgba(var(--scrim-rgb),.6); display: none;
@@ -400,6 +461,7 @@
 <div class="app-shell">
   <div class="app-bar">
     <span class="app-title">// DONE MORE</span>
+    <button type="button" class="stats-btn" id="statsBtn" aria-label="今週の達成"></button>
     <div class="view-toggle">
       <button type="button" id="tabBoardBtn" class="active">カード</button>
       <button type="button" id="tabGanttBtn">ガント</button>
@@ -410,6 +472,8 @@
         <button class="menu-panel-item" data-menu="category" type="button">カテゴリを追加・管理</button>
         <button class="menu-panel-item" data-menu="brand" type="button">ブランドの管理</button>
         <button class="menu-panel-item" data-menu="workbench" type="button">ワークベンチの管理</button>
+        <button class="menu-panel-item" data-menu="cardorder" type="button">カードの並べ替え</button>
+        <button class="menu-panel-item" data-menu="stats" type="button">今週の達成</button>
         <div class="menu-sep"></div>
         <button class="menu-panel-item danger" data-menu="projdel" type="button">プロジェクトを削除</button>
         <button class="menu-panel-item danger" data-menu="cleanup" type="button">完了したタスクを片付ける</button>
@@ -608,6 +672,29 @@
   </div>
 </div>
 
+<!-- 今週の達成 -->
+<div class="modal-overlay" id="statsOverlay">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-head">
+      <span class="modal-title">今週の達成</span>
+      <button class="modal-close" id="stCloseBtn" type="button" aria-label="閉じる">✕</button>
+    </div>
+    <div id="stBody"></div>
+  </div>
+</div>
+
+<!-- カードの並べ替え（☰から） -->
+<div class="modal-overlay" id="cardOrderOverlay">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-head">
+      <span class="modal-title">カードの並べ替え</span>
+      <button class="modal-close" id="coCloseBtn" type="button" aria-label="閉じる">✕</button>
+    </div>
+    <div class="field-note" id="coLead" style="margin:-6px 0 10px;"></div>
+    <div class="mg-list" id="coList"></div>
+  </div>
+</div>
+
 <!-- 単日タスクが同じ日に重なっているときの選択 -->
 <div class="confirm-overlay" id="dotPickOverlay">
   <div class="confirm-box" style="max-width:280px;">
@@ -647,10 +734,13 @@
        tasks      : { id, projectId, title, workbenchIds[], startDate, endDate, done, order, createdAt, updatedAt }
                     日付は 'YYYY-MM-DD'（終日）。日付なしは ''。order はプロジェクトの中の並び順
        images     : { id(=projectId), blob, type, name, w, h, thumb{ar,z,cx,cy}, updatedAt } … カードの画像（16:9）
+     版3（2026-12-01）：doneLog を足す（消すデータはない）。projects に order（カテゴリの中の手で並べた順）
+       doneLog    : { id, taskId, projectId, projectName, title, doneAt(ms) } … 完了の記録（今週の達成・連続日数）。
+                    タスクやプロジェクトを消しても残す。完了を取り消したら、そのタスクの一番新しい記録を消す
   ===================================================================== */
   const DB_NAME = 'sideops_donemore';
-  const DB_VERSION = 2;
-  const S = { cat: 'categories', brand: 'brands', wb: 'workbenches', proj: 'projects', task: 'tasks', img: 'images' };
+  const DB_VERSION = 3;
+  const S = { cat: 'categories', brand: 'brands', wb: 'workbenches', proj: 'projects', task: 'tasks', img: 'images', log: 'doneLog' };
   let db = null;
 
   function openDb() {
@@ -661,7 +751,7 @@
         const tx = ev.target.transaction;
         if (!d.objectStoreNames.contains(S.proj)) d.createObjectStore(S.proj, { keyPath: 'id' });
         if (!d.objectStoreNames.contains(S.task)) d.createObjectStore(S.task, { keyPath: 'id' }).createIndex('projectId', 'projectId', { unique: false });
-        [S.cat, S.brand, S.wb, S.img].forEach((n) => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'id' }); });
+        [S.cat, S.brand, S.wb, S.img, S.log].forEach((n) => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'id' }); });
         // 版1 → 版2：古いデータを一度だけ消す（版2以降の更新では消さない）
         if (ev.oldVersion === 1) {
           tx.objectStore(S.proj).clear();
@@ -694,7 +784,7 @@
   const putOne = (name, v) => write([name], (st) => st(name).put(v));
 
   /* ===================== 状態 ===================== */
-  let categories = [], brands = [], workbenches = [], projects = [], tasks = [];
+  let categories = [], brands = [], workbenches = [], projects = [], tasks = [], doneLog = [];
   const images = new Map(); // projectId -> 画像の記録
   let currentView = 'board';
   let openProjectId = null;  // パネルで開いているプロジェクト
@@ -708,6 +798,10 @@
   const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
   const COVER_ASPECT = 16 / 9;
   const LAST_BRAND_KEY = 'donemore_last_brand'; // 新しいプロジェクトのブランドの初期値（端末ごとの便利機能）
+  // 端末ごとに覚える表示の好み（同期しない）
+  const WB_FILTER_KEY = 'donemore_wb_filter';   // ワークベンチの絞り込み（'' はすべて）
+  const SORT_KEY = 'donemore_card_sort';        // 'manual'（手で並べた順）| 'deadline'（締切が近い順）
+  const DONE_OPEN_KEY = 'donemore_done_open';   // 完了済みを開いているか
 
   const $ = (id) => document.getElementById(id);
   const boardView = $('boardView'), ganttView = $('ganttView');
@@ -725,12 +819,23 @@
   let toastTimer = 0;
 
   /* ===================== ユーティリティ ===================== */
-  function showToast(msg, isError) {
-    toastEl.textContent = msg;
+  // action：{ label, fn } を渡すと、お知らせにボタン（「戻す」など）を付けて長めに出す
+  function showToast(msg, isError, action) {
+    toastEl.textContent = '';
+    const span = document.createElement('span');
+    span.textContent = msg;
+    toastEl.appendChild(span);
+    if (action) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'toast-action'; b.textContent = action.label;
+      b.addEventListener('click', () => { clearTimeout(toastTimer); toastEl.classList.remove('show', 'has-action'); action.fn(); }, { once: true });
+      toastEl.appendChild(b);
+    }
+    toastEl.classList.toggle('has-action', !!action);
     toastEl.classList.toggle('is-error', !!isError);
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show', 'has-action'), action ? 6000 : 2400);
   }
   function escapeHtml(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -775,7 +880,21 @@
   const brandColor = (p) => { const b = p && getBrand(p.brandId); return b ? safeColor(b.color) : ''; };
   function tasksOfProject(pid) { return tasks.filter((t) => t.projectId === pid).sort(byOrder); }
   function catIdOf(p) { return getCategory(p.categoryId) ? p.categoryId : UNCAT; } // 消えたカテゴリを指していたら未分類
-  function projectsInCategory(cid) { return projects.filter((p) => catIdOf(p) === cid).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); }
+  function projectsInCategory(cid) { return projects.filter((p) => catIdOf(p) === cid).sort(byOrder); } // 手で並べた順（なければ作った順）
+  const isComplete = (p) => { const l = tasksOfProject(p.id); return l.length > 0 && l.every((t) => t.done); };
+  let wbFilter = lsGet(WB_FILTER_KEY) || '';
+  let cardSort = lsGet(SORT_KEY) === 'deadline' ? 'deadline' : 'manual';
+  let doneOpen = lsGet(DONE_OPEN_KEY) === '1';
+  // カードの「次」：まだ終わっていない先頭のタスク（絞り込み中は、そのワークベンチのタスクだけから）
+  function nextTaskFor(p) { return tasksOfProject(p.id).find((t) => !t.done && (!wbFilter || t.workbenchIds.includes(wbFilter))) || null; }
+  // 締切が近い順の鍵：締切日／予定期間の終わり。どちらもなければタスクの日付の最後。日付がなければ最後に回す
+  function dueKey(p) {
+    if (p.schedType === 'deadline' && isDate(p.deadline)) return p.deadline;
+    if (p.schedType === 'period' && isDate(p.periodEnd)) return p.periodEnd;
+    const ends = tasksOfProject(p.id).filter((t) => !t.done).map((t) => t.endDate || t.startDate).filter(Boolean).sort();
+    return ends.length ? ends[ends.length - 1] : '9999-99-99';
+  }
+  function sortForBoard(list) { return cardSort === 'deadline' ? list.slice().sort((a, b) => dueKey(a).localeCompare(dueKey(b)) || byOrder(a, b)) : list; }
   function orderedProjects() {
     const out = [];
     categories.slice().sort(byOrder).forEach((c) => out.push(...projectsInCategory(c.id)));
@@ -869,7 +988,7 @@
     closeTop();
   });
   // 背景（モーダルの外）を押したら、そのモーダルを閉じる
-  ['projOverlay', 'projEditOverlay', 'taskOverlay', 'masterOverlay', 'projDelOverlay', 'cleanupOverlay'].forEach((id) => {
+  ['projOverlay', 'projEditOverlay', 'taskOverlay', 'masterOverlay', 'projDelOverlay', 'cleanupOverlay', 'statsOverlay', 'cardOrderOverlay'].forEach((id) => {
     const el = $(id);
     el.addEventListener('click', (e) => {
       if (e.target !== el) return;
@@ -892,20 +1011,22 @@
 
   async function loadAll() {
     try {
-      [categories, brands, workbenches, projects, tasks] = await Promise.all([S.cat, S.brand, S.wb, S.proj, S.task].map(getAll));
+      [categories, brands, workbenches, projects, tasks, doneLog] = await Promise.all([S.cat, S.brand, S.wb, S.proj, S.task, S.log].map(getAll));
       const imgs = await getAll(S.img);
       images.clear();
       imgs.forEach((r) => { if (r && r.id && r.blob) images.set(r.id, r); });
     } catch (err) {
       console.error('データ読み込みに失敗しました', err);
-      categories = []; brands = []; workbenches = []; projects = []; tasks = [];
+      categories = []; brands = []; workbenches = []; projects = []; tasks = []; doneLog = [];
     }
+    doneLog = doneLog.filter((l) => l && l.id && Number.isFinite(l.doneAt));
     // 壊れた・足りない項目を補う（同期で届いた古い形のデータでも落ちないように）
     projects.forEach((p) => { if (!Array.isArray(p.workbenchIds)) p.workbenchIds = []; if (!p.schedType) p.schedType = 'none'; });
     tasks.forEach((t) => { if (!Array.isArray(t.workbenchIds)) t.workbenchIds = []; if (!isDate(t.startDate)) t.startDate = ''; if (!isDate(t.endDate)) t.endDate = ''; });
   }
 
   function renderAll() {
+    renderStatsBtn();
     if (currentView === 'board') renderBoard(); else renderGantt();
     if (isOpen(projOverlay)) renderProjPanel();
   }
@@ -966,18 +1087,56 @@
   const PLUS = '＋';
   function renderBoard() {
     const keep = boardView.scrollTop;
+    if (wbFilter && !wbName(wbFilter)) wbFilter = ''; // 消えたワークベンチで絞り込んでいたら外す
     const cats = categories.slice().sort(byOrder);
-    const uncat = projectsInCategory(UNCAT);
-    let html = '';
+    // 絞り込み中：そのワークベンチの終わっていないタスクがあるカードだけ。普段：ぜんぶ終わったカードは「完了済み」へ
+    const visible = (p) => (wbFilter ? !!nextTaskFor(p) : !isComplete(p));
+    let html = toolsHtml();
     if (cats.length === 0 && projects.length === 0) {
       html += `<div class="empty-state" style="padding-bottom:10px;"><div class="big">DONE MORE へようこそ</div>
         <div class="small">☰ の「カテゴリを追加・管理」で、小説・音楽・アプリなどのカテゴリを作ります。<br>カテゴリの名前の横の ＋ でプロジェクト（作品）を足し、カードを開いてタスクを足していきます。</div></div>`;
     }
-    cats.forEach((c) => { html += sectionHtml(c.id, c.name, projectsInCategory(c.id), false); });
-    if (uncat.length || cats.length === 0) html += sectionHtml(UNCAT, '未分類', uncat, true);
+    let shown = 0;
+    const section = (cid, name, isUncat) => {
+      const list = sortForBoard(projectsInCategory(cid).filter(visible));
+      shown += list.length;
+      return sectionHtml(cid, name, list, isUncat);
+    };
+    cats.forEach((c) => {
+      if (wbFilter && !projectsInCategory(c.id).some(visible)) return;
+      html += section(c.id, c.name, false);
+    });
+    if (projectsInCategory(UNCAT).some(visible) || (!wbFilter && cats.length === 0)) html += section(UNCAT, '未分類', true);
+    if (wbFilter && !shown) html += `<div class="filter-empty">「${escapeHtml(wbName(wbFilter))}」でやる、まだ終わっていないタスクはありません。<br>上の「すべて」で絞り込みを外せます。</div>`;
+    if (!wbFilter) {
+      const done = sortForBoard(orderedProjects().filter(isComplete));
+      if (done.length) {
+        html += `<section class="cat-section done-section">
+          <div class="cat-head">
+            <button type="button" class="fold-btn" data-fold-done aria-expanded="${doneOpen}">${doneOpen ? '▾' : '▸'} 完了済み</button>
+            <span class="cat-count">${done.length}</span><span class="cat-line"></span>
+          </div>
+          ${doneOpen ? `<div class="card-grid">${done.map(cardHtml).join('')}</div>` : ''}
+        </section>`;
+      }
+    }
     boardView.innerHTML = html;
     boardView.querySelectorAll('img[data-cover]').forEach((img) => { const r = images.get(img.dataset.cover); frameImg(img, r && r.thumb); });
     boardView.scrollTop = keep;
+  }
+  function toolsHtml() {
+    if (!projects.length) return '';
+    const wbs = workbenches.slice().sort(byOrder);
+    return `<div class="board-tools">
+      <select class="bt-sort" id="btSort" aria-label="カードの並べ方">
+        <option value="manual"${cardSort === 'manual' ? ' selected' : ''}>手で並べた順</option>
+        <option value="deadline"${cardSort === 'deadline' ? ' selected' : ''}>締切が近い順</option>
+      </select>
+      ${wbs.length ? `<div class="wb-filter"><span class="bt-label">ワークベンチ</span>
+        <button type="button" class="chip${wbFilter ? '' : ' is-on'}" data-wbf=""><span>すべて</span></button>
+        ${wbs.map((w) => `<button type="button" class="chip${wbFilter === w.id ? ' is-on' : ''}" data-wbf="${escapeHtml(w.id)}"><span>${escapeHtml(w.name)}</span></button>`).join('')}
+      </div>` : ''}
+    </div>`;
   }
   function sectionHtml(cid, name, list, isUncat) {
     const cards = list.map(cardHtml).join('');
@@ -997,7 +1156,7 @@
     const color = brandColor(p);
     const brand = getBrand(p.brandId);
     const url = imageUrl(p.id);
-    const next = list.find((t) => !t.done);
+    const next = nextTaskFor(p);
     const sc = scheduleInfo(p);
     const complete = list.length > 0 && done === list.length;
     return `<button type="button" class="p-card${color ? '' : ' no-brand'}" data-pid="${escapeHtml(p.id)}"${color ? ` style="--brand:${color}"` : ''}>
@@ -1010,12 +1169,39 @@
       <span class="pc-info">
         <span class="pc-name">${escapeHtml(p.name)}</span>
         <span class="pc-bar"><i style="width:${pct}%"></i></span>
-        <span class="pc-next">${next ? `<b>次</b>${escapeHtml(next.title)}` : (list.length ? '<b>次</b>ぜんぶ終わりました' : '<b>次</b>タスクはまだありません')}</span>
+        <span class="pc-next">${next
+          ? `<span class="pc-check" role="button" tabindex="0" data-quick-done="${escapeHtml(next.id)}" title="「${escapeHtml(next.title)}」を完了にする" aria-label="「${escapeHtml(next.title)}」を完了にする">✓</span><span class="nt"><b>次</b>${escapeHtml(next.title)}</span>`
+          : `<span class="nt"><b>次</b>${list.length ? 'ぜんぶ終わりました' : 'タスクはまだありません'}</span>`}</span>
         <span class="pc-sched ${sc.cls}"><span>${escapeHtml(sc.text)}</span>${sc.rel ? `<span class="rel">${escapeHtml(sc.rel)}</span>` : ''}</span>
       </span>
     </button>`;
   }
+  // カードの ✓：開かずに完了にする。続けて押して、次のタスクまで終わらせないように少し間を空ける
+  let quickBusyUntil = 0;
+  async function quickDone(tid) {
+    const now = performance.now();
+    if (now < quickBusyUntil) return;
+    quickBusyUntil = now + 600;
+    await toggleDone(tid);
+  }
+  boardView.addEventListener('keydown', (e) => {
+    const qd = e.target.closest && e.target.closest('[data-quick-done]');
+    if (!qd || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault(); e.stopPropagation();
+    quickDone(qd.dataset.quickDone);
+  });
+  boardView.addEventListener('change', (e) => {
+    if (e.target.id !== 'btSort') return;
+    cardSort = e.target.value === 'deadline' ? 'deadline' : 'manual';
+    lsSet(SORT_KEY, cardSort);
+    renderBoard();
+  });
   boardView.addEventListener('click', (e) => {
+    const qd = e.target.closest('[data-quick-done]');
+    if (qd) { e.stopPropagation(); quickDone(qd.dataset.quickDone); return; }
+    const wf = e.target.closest('[data-wbf]');
+    if (wf) { wbFilter = wf.dataset.wbf; lsSet(WB_FILTER_KEY, wbFilter); boardView.scrollTop = 0; renderBoard(); return; }
+    if (e.target.closest('[data-fold-done]')) { doneOpen = !doneOpen; lsSet(DONE_OPEN_KEY, doneOpen ? '1' : '0'); renderBoard(); return; }
     const add = e.target.closest('[data-add-project]');
     if (add) { openProjEdit(null, add.dataset.addProject); return; }
     const card = e.target.closest('.p-card');
@@ -1143,19 +1329,126 @@
     else if (g === 'delete') deleteProject(openProjectId);
   });
 
-  async function toggleDone(tid) {
-    const t = tasks.find((x) => x.id === tid);
-    if (!t) return;
-    const next = { ...t, done: !t.done, updatedAt: Date.now() };
-    try { await putOne(S.task, next); } catch (err) { console.error(err); showToast('保存に失敗しました', true); renderAll(); return; }
-    Object.assign(t, next);
-    if (t.done) {
-      const list = tasksOfProject(t.projectId);
-      const left = list.filter((x) => !x.done).length;
-      showToast(left === 0 ? `「${getProject(t.projectId)?.name || ''}」のタスクがぜんぶ終わりました！` : `完了！ のこり${left}件`);
+  /* ---- 完了の記録（doneLog）：完了にしたら1件足し、取り消したらそのタスクの一番新しい記録を消す ---- */
+  function logChange(task, wasDone, isDone, now) {
+    if (isDone && !wasDone) {
+      return { add: { id: genId(), taskId: task.id, projectId: task.projectId, projectName: getProject(task.projectId)?.name || '', title: task.title, doneAt: now }, del: null };
     }
-    renderAll();
+    if (!isDone && wasDone) {
+      const last = doneLog.filter((l) => l.taskId === task.id).sort((a, b) => b.doneAt - a.doneAt)[0];
+      return { add: null, del: last || null };
+    }
+    return { add: null, del: null };
   }
+  function applyLog(lc) {
+    if (lc.add) doneLog.push(lc.add);
+    if (lc.del) doneLog = doneLog.filter((l) => l.id !== lc.del.id);
+  }
+  // タスクと記録を1つの書き込みで変える（途中で失敗したらどちらも変わらない）
+  async function setTaskDone(tid, done) {
+    const t = tasks.find((x) => x.id === tid);
+    if (!t || !!t.done === done) return null;
+    const now = Date.now();
+    const next = { ...t, done, updatedAt: now };
+    const lc = logChange(t, !!t.done, done, now);
+    try {
+      await write([S.task, S.log], (st) => {
+        st(S.task).put(next);
+        if (lc.add) st(S.log).put(lc.add);
+        if (lc.del) st(S.log).delete(lc.del.id);
+      });
+    } catch (err) { console.error(err); showToast('保存に失敗しました', true); renderAll(); return null; }
+    Object.assign(t, next);
+    applyLog(lc);
+    return t;
+  }
+  // 完了にしたときのお知らせ（のこり件数・今日何件目・連続日数）と「戻す」
+  function celebrate(t, before) {
+    const after = calcStats();
+    const left = tasksOfProject(t.projectId).filter((x) => !x.done).length;
+    let msg = left === 0 ? `「${getProject(t.projectId)?.name || ''}」のタスクがぜんぶ終わりました！` : `完了！ のこり${left}件`;
+    if (after.streak > before.streak && after.streak >= 2) msg += `　🔥${after.streak}日連続`;
+    else msg += `　今日${after.today}件目`;
+    showToast(msg, false, { label: '戻す', fn: () => undoDone(t.id) });
+    renderStatsBtn(true);
+  }
+  async function undoDone(tid) {
+    if (!(await setTaskDone(tid, false))) return;
+    renderAll();
+    showToast('完了を取り消しました');
+  }
+  async function toggleDone(tid) {
+    const t0 = tasks.find((x) => x.id === tid);
+    if (!t0) return;
+    const before = calcStats();
+    const t = await setTaskDone(tid, !t0.done);
+    if (!t) return;
+    renderAll();
+    if (t.done) celebrate(t, before);
+  }
+
+  /* ---- 今週の達成（週は月曜はじまり）・連続日数（今日まだなら昨日まで続いていれば切れない） ---- */
+  function calcStats() {
+    const byDay = new Map();
+    doneLog.forEach((l) => { const k = formatDateStr(new Date(l.doneAt)); byDay.set(k, (byDay.get(k) || 0) + 1); });
+    const now = new Date();
+    const today = formatDateStr(now);
+    const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const ws = new Date(base); ws.setDate(base.getDate() - ((base.getDay() + 6) % 7));
+    const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(ws); d.setDate(ws.getDate() + i); const k = formatDateStr(d); return { k, n: byDay.get(k) || 0 }; });
+    const thisWeek = week.reduce((a, x) => a + x.n, 0);
+    let lastWeek = 0;
+    for (let i = 1; i <= 7; i++) { const d = new Date(ws); d.setDate(ws.getDate() - i); lastWeek += byDay.get(formatDateStr(d)) || 0; }
+    let streak = 0;
+    const d = new Date(base);
+    if (!byDay.get(today)) d.setDate(d.getDate() - 1);
+    while (byDay.get(formatDateStr(d))) { streak++; d.setDate(d.getDate() - 1); }
+    let best = 0, run = 0, prev = null;
+    [...byDay.keys()].sort().forEach((k) => { run = prev && diffDays(prev, k) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = k; });
+    return { week, thisWeek, lastWeek, today: byDay.get(today) || 0, todayKey: today, streak, best, total: doneLog.length };
+  }
+  const statsBtn = $('statsBtn');
+  function renderStatsBtn(pop) {
+    const st = calcStats();
+    statsBtn.innerHTML = `<span class="lbl">今週</span><b>${st.thisWeek}</b>${st.streak >= 2 ? `<span class="streak">🔥${st.streak}</span>` : ''}`;
+    statsBtn.title = `今週 ${st.thisWeek}件 完了・今日 ${st.today}件${st.streak ? `・${st.streak}日連続` : ''}`;
+    if (pop) { statsBtn.classList.remove('pop'); void statsBtn.offsetWidth; statsBtn.classList.add('pop'); }
+  }
+  function whenText(ms) {
+    const d = new Date(ms);
+    const p = (n) => String(n).padStart(2, '0');
+    return formatDateStr(d) === todayStr() ? `${p(d.getHours())}:${p(d.getMinutes())}` : md(formatDateStr(d));
+  }
+  const statsOverlay = $('statsOverlay');
+  function renderStats() {
+    const st = calcStats();
+    const max = Math.max(1, ...st.week.map((x) => x.n));
+    const W = ['月', '火', '水', '木', '金', '土', '日'];
+    const diff = st.thisWeek - st.lastWeek;
+    const cmp = st.thisWeek === 0 && st.lastWeek === 0 ? 'タスクを完了にすると、ここに貯まっていきます。'
+      : diff > 0 ? `先週より ${diff}件 多く進んでいます`
+      : diff < 0 ? `先週まで あと ${-diff}件`
+      : '先週と同じペースです';
+    const recent = doneLog.slice().sort((a, b) => b.doneAt - a.doneAt).slice(0, 20);
+    $('stBody').innerHTML = `
+      <div class="st-nums">
+        <div class="st-num"><b>${st.today}</b><span>今日</span></div>
+        <div class="st-num"><b>${st.thisWeek}</b><span>今週</span></div>
+        <div class="st-num"><b>${st.lastWeek}</b><span>先週</span></div>
+        <div class="st-num is-streak"><b>${st.streak}</b><span>連続（日）</span></div>
+      </div>
+      <div class="st-cmp${diff > 0 ? ' is-up' : ''}">${escapeHtml(cmp)}</div>
+      <div class="st-week">${st.week.map((x) => `<div class="st-day${x.n ? '' : ' is-zero'}${x.k === st.todayKey ? ' is-today' : ''}"><span class="n">${x.n || ''}</span><i style="height:${Math.round(x.n / max * 78)}%"></i></div>`).join('')}</div>
+      <div class="st-labels">${st.week.map((x, i) => `<span class="${x.k === st.todayKey ? 'is-today' : ''}">${W[i]}</span>`).join('')}</div>
+      <div class="st-recent-head">最近の完了（いちばん長い連続 ${st.best}日・これまで ${st.total}件）</div>
+      ${recent.length ? `<div class="st-recent">${recent.map((l) => `<div class="st-row"><span class="t">${escapeHtml(l.title)}</span><span class="p">${escapeHtml(getProject(l.projectId)?.name || l.projectName || '')}</span><span class="w">${whenText(l.doneAt)}</span></div>`).join('')}</div>`
+        : '<div class="cat-empty">まだ記録がありません。</div>'}`;
+  }
+  function openStats() { renderStats(); openLayer(statsOverlay, () => closeLayer(statsOverlay)); }
+  statsBtn.addEventListener('click', openStats);
+  $('stCloseBtn').addEventListener('click', () => closeLayer(statsOverlay));
+  // 日付・週が変わってから戻ってきたときに数え直す
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && db) renderStatsBtn(); });
 
   async function moveTask(tid, dir) {
     const list = tasksOfProject(openProjectId);
@@ -1401,9 +1694,12 @@
     const old = peId ? getProject(peId) : null;
     if (peId && !old) { closeProjEdit(); return; } // 編集中に消された
     const now = Date.now();
+    const newCat = $('peCategory').value;
     const p = {
       ...(old || { id: genId(), createdAt: now }),
-      name, categoryId: $('peCategory').value, brandId: peBrand,
+      name, categoryId: newCat, brandId: peBrand,
+      // カテゴリの中の手で並べた順。新しいプロジェクト・カテゴリを移したものは、そのカテゴリの最後へ
+      order: old && old.categoryId === newCat ? old.order : nextOrder(projects.filter((x) => x.id !== peId && catIdOf(x) === (getCategory(newCat) ? newCat : UNCAT))),
       workbenchIds: Array.from(peWb).filter(wbName),
       schedType: peSched,
       deadline: peSched === 'deadline' ? dl : '',
@@ -1495,9 +1791,19 @@
       order: old && !movedProject ? old.order : nextOrder(tasks.filter((x) => x.projectId === pid)),
       updatedAt: now,
     };
-    try { await putOne(S.task, t); } catch (ex) { console.error(ex); showToast('保存に失敗しました', true); return; }
+    const before = calcStats();
+    const lc = logChange(t, !!(old && old.done), !!t.done, now);
+    try {
+      await write([S.task, S.log], (st) => {
+        st(S.task).put(t);
+        if (lc.add) st(S.log).put(lc.add);
+        if (lc.del) st(S.log).delete(lc.del.id);
+      });
+    } catch (ex) { console.error(ex); showToast('保存に失敗しました', true); return; }
     if (old) Object.assign(old, t); else tasks.push(t);
+    applyLog(lc);
     renderAll();
+    if (lc.add && !keepOpen) { closeTaskEdit(); celebrate(old || t, before); return; }
     if (keepOpen) {
       showToast(`「${title}」を足しました。続けてどうぞ`);
       $('tkName').value = ''; $('tkName').focus();
@@ -1685,7 +1991,55 @@
     if (KINDS[m]) openMaster(m);
     else if (m === 'projdel') openProjDel();
     else if (m === 'cleanup') openCleanup();
+    else if (m === 'cardorder') openCardOrder();
+    else if (m === 'stats') openStats();
   });
+
+  /* ---- カードの並べ替え（カテゴリの中で ↑↓。押すたびに保存） ---- */
+  const cardOrderOverlay = $('cardOrderOverlay');
+  function renderCardOrder() {
+    $('coLead').textContent = '↑↓ で、カテゴリの中のカードの順番を変えます（押すたびに保存）。'
+      + (cardSort === 'deadline' ? '\n今の一覧は「締切が近い順」なので、一覧の上で「手で並べた順」に切り替えると、この順で並びます。' : '');
+    $('coLead').style.whiteSpace = 'pre-line';
+    const box = $('coList');
+    if (!projects.length) { box.innerHTML = '<div class="mg-empty">プロジェクトはありません。</div>'; return; }
+    const groups = categories.slice().sort(byOrder).map((c) => ({ name: c.name, list: projectsInCategory(c.id) }));
+    groups.push({ name: '未分類', list: projectsInCategory(UNCAT) });
+    let html = '';
+    groups.filter((g) => g.list.length).forEach((g) => {
+      html += `<div class="mg-group">${escapeHtml(g.name)}</div>`;
+      g.list.forEach((p, i) => {
+        html += `<div class="mg-row"><span class="mg-label">${escapeHtml(p.name)}${isComplete(p) ? ' <span class="mg-sub">完了済み</span>' : ''}</span>
+          <button class="icon-btn sm" type="button" data-co-up="${escapeHtml(p.id)}" aria-label="上へ"${i === 0 ? ' disabled' : ''}>↑</button>
+          <button class="icon-btn sm" type="button" data-co-down="${escapeHtml(p.id)}" aria-label="下へ"${i === g.list.length - 1 ? ' disabled' : ''}>↓</button></div>`;
+      });
+    });
+    box.innerHTML = html;
+  }
+  function openCardOrder() { renderCardOrder(); openLayer(cardOrderOverlay, () => closeLayer(cardOrderOverlay)); }
+  async function moveProject(pid, dir) {
+    const p = getProject(pid);
+    if (!p) return;
+    const list = projectsInCategory(catIdOf(p));
+    const i = list.findIndex((x) => x.id === pid);
+    const j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    const now = Date.now();
+    const changed = list.map((x, k) => ({ x, order: k + 1 })).filter((c) => c.x.order !== c.order);
+    try {
+      await write([S.proj], (st) => changed.forEach((c) => st(S.proj).put({ ...c.x, order: c.order, updatedAt: now })));
+    } catch (err) { console.error(err); showToast('順番を保存できませんでした', true); return; }
+    changed.forEach((c) => { c.x.order = c.order; c.x.updatedAt = now; });
+    renderCardOrder();
+    renderAll();
+  }
+  $('coList').addEventListener('click', (e) => {
+    const up = e.target.closest('[data-co-up]'), down = e.target.closest('[data-co-down]');
+    if (up) moveProject(up.dataset.coUp, -1);
+    else if (down) moveProject(down.dataset.coDown, 1);
+  });
+  $('coCloseBtn').addEventListener('click', () => closeLayer(cardOrderOverlay));
 
   /* ---- プロジェクトを削除（一覧から選ぶ） ---- */
   const projDelOverlay = $('projDelOverlay');
