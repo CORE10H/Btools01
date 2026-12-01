@@ -539,7 +539,10 @@
               <div class="p-row"><label class="p-lab">線の種類</label><select id="pLineStyle"></select></div>
               <div class="p-row"><label class="p-lab">余白</label><input type="range" id="pPadR" min="0" max="200" step="1"><input type="number" id="pPad" min="0" max="1000" step="1"></div>
               <div class="p-row"><label class="p-check"><input type="checkbox" id="pTail"> しっぽを付ける</label></div>
-              <div class="p-hint">しっぽの先は、画面の ◆ をドラッグして動かします</div>
+              <div class="p-row" id="pTailBRow"><label class="p-lab">曲がり</label><input type="range" id="pTailB" min="-100" max="100" step="1" style="flex:1"><span class="p-hint" style="margin:0;min-width:3em" id="pTailBV"></span></div>
+              <div class="p-row" id="pTail2Row0"><label class="p-check"><input type="checkbox" id="pTail2"> しっぽを2つ（2人が同時に話す）</label></div>
+              <div class="p-row" id="pTail2BRow"><label class="p-lab">2つ目の曲がり</label><input type="range" id="pTail2B" min="-100" max="100" step="1" style="flex:1"><span class="p-hint" style="margin:0;min-width:3em" id="pTail2BV"></span></div>
+              <div class="p-hint">しっぽの先は、画面の ◆ をドラッグして動かします（2つ目はピンクの ◆）。曲がりは 0 でまっすぐ、＋と−で反対向きに曲がります</div>
             </div>
           </div>
           <div class="p-sec" id="secStyle">
@@ -1661,8 +1664,9 @@
       });
     }
     if (l.type === 'text') {
-      const t = l.tail && typeof l.tail === 'object' ? { x: num(l.tail.x, 0, -1e6, 1e6), y: num(l.tail.y, 0, -1e6, 1e6) } : null;
-      return Object.assign(base, { type: 'text', text: String(l.text || '').slice(0, MAX_TEXT), st: normSt(l.st), tail: t, marks: normMarks(l.marks) });
+      const nt = (t) => (t && typeof t === 'object' ? { x: num(t.x, 0, -1e6, 1e6), y: num(t.y, 0, -1e6, 1e6), b: num(t.b, 0, -100, 100) } : null);
+      // tail：しっぽの先（b＝曲がり -100〜100。2026-12-02）、tail2：2つ目のしっぽ（2人で同時に話す。なければ null）
+      return Object.assign(base, { type: 'text', text: String(l.text || '').slice(0, MAX_TEXT), st: normSt(l.st), tail: nt(l.tail), tail2: nt(l.tail2), marks: normMarks(l.marks) });
     }
     return null;
   }
@@ -1759,6 +1763,17 @@
     const i = shapeInfo(L); return { w: i.bw, h: i.bh };
   }
   function hasTail(L) { return L.type === 'text' && L.st.tail && !NO_TAIL.has(L.st.frame); }
+  function scaleTails(L, k) { ['tail', 'tail2'].forEach((key) => { if (L[key]) L[key] = { x: L[key].x * k, y: L[key].y * k, b: L[key].b || 0 }; }); }
+  function tailsOf(L) { return hasTail(L) ? [L.tail, L.tail2].filter(Boolean) : []; }
+  function defaultTail2(L) { const t = L.tail || defaultTail(L); return { x: -t.x, y: t.y, b: -(t.b || 0) }; }
+  // しっぽの中心線：根元 S（枠の内側）から先 T へ、曲がり b で横にふくらむ2次ベジェ
+  function tailCurve(S, T, b) {
+    const dx = T.x - S.x, dy = T.y - S.y, len = Math.hypot(dx, dy) || 1;
+    const C = { x: (S.x + T.x) / 2 - dy / len * b / 100 * len * 0.6, y: (S.y + T.y) / 2 + dx / len * b / 100 * len * 0.6 };
+    const at = (t) => ({ x: (1 - t) * (1 - t) * S.x + 2 * (1 - t) * t * C.x + t * t * T.x, y: (1 - t) * (1 - t) * S.y + 2 * (1 - t) * t * C.y + t * t * T.y });
+    const tan = (t) => { const x = 2 * (1 - t) * (C.x - S.x) + 2 * t * (T.x - C.x), y = 2 * (1 - t) * (C.y - S.y) + 2 * t * (T.y - C.y), l = Math.hypot(x, y) || 1; return { x: x / l, y: y / l }; };
+    return { at, tan };
+  }
   function defaultTail(L) {
     const i = shapeInfo(L);
     return { x: -i.bw * 0.22, y: i.bh / 2 + i.m * 0.6 };
@@ -1848,9 +1863,9 @@
       }
       default: return P;
     }
-    // しっぽ
-    if (hasTail(L) && L.tail) {
-      const T = L.tail, len = Math.hypot(T.x, T.y);
+    // しっぽ（2つまで。曲がり b があれば曲線に）
+    tailsOf(L).forEach((T) => {
+      const len = Math.hypot(T.x, T.y), b = T.b || 0;
       if (len > 1) {
         const ux = T.x / len, uy = T.y / len;
         let e; // 中心から枠のふちまでの距離（しっぽの向き）
@@ -1859,18 +1874,25 @@
         } else e = 1 / Math.sqrt((ux / rx) ** 2 + (uy / ry) ** 2);
         if (len > e * 1.02) {
           if (st.frame === 'think') {
-            const r0 = m * 0.5;
+            const r0 = m * 0.5, cv = tailCurve({ x: ux * e, y: uy * e }, T, b);
             [[0.3, 0.32], [0.62, 0.22], [0.92, 0.14]].forEach(([t, rr]) => {
-              const d = e + (len - e) * t;
-              P.push(ellipsePts(ux * d, uy * d, Math.max(1, r0 * rr), Math.max(1, r0 * rr), 24));
+              const q = cv.at(t);
+              P.push(ellipsePts(q.x, q.y, Math.max(1, r0 * rr), Math.max(1, r0 * rr), 24));
             });
-          } else {
+          } else if (!b) {
             const hw = m * 0.14, bd = e * 0.7;
             P.push([[ux * bd - uy * hw, uy * bd + ux * hw], [T.x, T.y], [ux * bd + uy * hw, uy * bd - ux * hw]]);
+          } else { // 曲がったしっぽ：中心線に沿って、根元の幅から先へ細くなる帯
+            const hw = m * 0.14, bd = e * 0.7, cv = tailCurve({ x: ux * bd, y: uy * bd }, T, b), N = 18, left = [], right = [];
+            for (let i = 0; i <= N; i++) {
+              const t = i / N, q = cv.at(t), d = cv.tan(t), w = hw * (1 - t);
+              left.push([q.x - d.y * w, q.y + d.x * w]); right.push([q.x + d.y * w, q.y - d.x * w]);
+            }
+            P.push(left.concat(right.reverse().slice(1)));
           }
         }
       }
-    }
+    });
     return P;
   }
   // 手書き風：辺を細かくして、ゆらす。pass を変えると別のゆれ（二度描きの線）
@@ -2197,7 +2219,7 @@
     const i = shapeInfo(L), st = L.st;
     const mg = st.size * 0.8 + st.strokeW + st.lineW * 2;
     let x0 = -i.bw / 2 - mg, x1 = i.bw / 2 + mg, y0 = -i.bh / 2 - mg, y1 = i.bh / 2 + mg;
-    if (hasTail(L) && L.tail) { x0 = Math.min(x0, L.tail.x - mg); x1 = Math.max(x1, L.tail.x + mg); y0 = Math.min(y0, L.tail.y - mg); y1 = Math.max(y1, L.tail.y + mg); }
+    tailsOf(L).forEach((T) => { const r = Math.hypot(T.x, T.y) * Math.abs(T.b || 0) / 100 * 0.35; x0 = Math.min(x0, T.x - mg - r); x1 = Math.max(x1, T.x + mg + r); y0 = Math.min(y0, T.y - mg - r); y1 = Math.max(y1, T.y + mg + r); });
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
   // 作業用のキャンバス（大きくなったときだけ作り直す）
@@ -2785,9 +2807,10 @@
     const top = toScreen(L, 0, -hh);
     const a = L.rot * Math.PI / 180;
     const rotH = { x: top.x + Math.sin(a) * 26, y: top.y - Math.cos(a) * 26 };
-    let tail = null;
+    let tail = null, tail2 = null;
     if (hasTail(L) && L.tail) tail = toScreen(L, L.tail.x, L.tail.y);
-    return { corners, top, rotH, tail };
+    if (hasTail(L) && L.tail2) tail2 = toScreen(L, L.tail2.x, L.tail2.y);
+    return { corners, top, rotH, tail, tail2 };
   }
   function drawHandles(L) {
     const h = handlePoints(L);
@@ -2808,11 +2831,12 @@
       ctx.fillStyle = '#05070a';
       h.corners.forEach((p) => { ctx.fillRect(p.x - 6, p.y - 6, 12, 12); ctx.strokeRect(p.x - 6, p.y - 6, 12, 12); });
       ctx.beginPath(); ctx.arc(h.rotH.x, h.rotH.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      if (h.tail) {
-        ctx.fillStyle = '#ffb020'; ctx.strokeStyle = '#05070a';
-        ctx.beginPath(); ctx.moveTo(h.tail.x, h.tail.y - 9); ctx.lineTo(h.tail.x + 9, h.tail.y); ctx.lineTo(h.tail.x, h.tail.y + 9); ctx.lineTo(h.tail.x - 9, h.tail.y); ctx.closePath();
+      [h.tail, h.tail2].forEach((q, i) => {
+        if (!q) return;
+        ctx.fillStyle = i ? '#ff7ac6' : '#ffb020'; ctx.strokeStyle = '#05070a';
+        ctx.beginPath(); ctx.moveTo(q.x, q.y - 9); ctx.lineTo(q.x + 9, q.y); ctx.lineTo(q.x, q.y + 9); ctx.lineTo(q.x - 9, q.y); ctx.closePath();
         ctx.fill(); ctx.stroke();
-      }
+      });
     }
     ctx.restore();
   }
@@ -2846,6 +2870,7 @@
     const h = handlePoints(L);
     const near = (q) => Math.hypot(q.x - p.x, q.y - p.y) <= rad;
     if (h.tail && near(h.tail)) return { kind: 'tail' };
+    if (h.tail2 && near(h.tail2)) return { kind: 'tail2' };
     if (near(h.rotH)) return { kind: 'rotate' };
     if (L.type === 'panel') { for (let i = 0; i < h.corners.length; i++) if (near(h.corners[i])) return { kind: 'vertex', i }; return null; }
     for (const c of h.corners) if (near(c)) return { kind: 'scale' };
@@ -3017,9 +3042,9 @@
       r = normRot(r);
       if (!e.altKey) { const sn = Math.round(r / 15) * 15; if (Math.abs(sn - r) < 4) r = sn; }
       L.rot = normRot(r);
-    } else if (drag.kind === 'tail') {
-      const bp = screenToBase(p.x, p.y);
-      L.tail = baseToLocal(L, bp.x, bp.y);
+    } else if (drag.kind === 'tail' || drag.kind === 'tail2') { // 曲がりはそのまま、先だけ動かす
+      const bp = screenToBase(p.x, p.y), q = baseToLocal(L, bp.x, bp.y), old = L[drag.kind];
+      L[drag.kind] = { x: q.x, y: q.y, b: old ? old.b || 0 : 0 };
     }
     requestRender();
     if (drag.kind !== 'move') syncPropsLive();
@@ -3115,7 +3140,7 @@
       return;
     }
     scaleSt(L.st, k);
-    if (L.tail) L.tail = { x: L.tail.x * k, y: L.tail.y * k };
+    if (L.tail) scaleTails(L, k);
     scaleMarks(L.marks, k);
   }
 
@@ -3710,6 +3735,11 @@
       setVal('pPad', Math.round(st.pad)); setVal('pPadR', Math.round(st.pad));
       $('pPadR').max = Math.max(200, Math.round(st.pad));
       $('pTail').checked = st.tail; $('pTail').disabled = NO_TAIL.has(st.frame);
+      const tOn = hasTail(L);
+      $('pTailBRow').hidden = $('pTail2Row0').hidden = !tOn; $('pTail2BRow').hidden = !tOn || !L.tail2;
+      $('pTail2').checked = !!L.tail2;
+      setVal('pTailB', Math.round(L.tail ? L.tail.b || 0 : 0)); $('pTailBV').textContent = Math.round(L.tail ? L.tail.b || 0 : 0);
+      setVal('pTail2B', Math.round(L.tail2 ? L.tail2.b || 0 : 0)); $('pTail2BV').textContent = Math.round(L.tail2 ? L.tail2.b || 0 : 0);
       renderStyleSelect();
     } else if (type === 'panel') {
       const im = L.img;
@@ -3792,7 +3822,7 @@
   const T = (fn) => (L, v) => { if (L.type === 'text') fn(L, v); };
   bindNum(['pSize', 'pSizeR'], T((L, v) => {
     const old = L.st.size, nv = clamp(v, 4, 1500);
-    if (L.tail && old > 0) { const k = nv / old; L.tail = { x: L.tail.x * k, y: L.tail.y * k }; }
+    if (L.tail && old > 0) { const k = nv / old; scaleTails(L, k); }
     L.st.size = nv;
   }));
   bindNum(['pLh', 'pLhN'], T((L, v) => { L.st.lh = clamp(v, 0.8, 2.5); }));
@@ -3829,6 +3859,11 @@
     if (hasTail(L) && !L.tail) L.tail = defaultTail(L);
   });
   bindInput('pTail', 'change', (L, el) => { L.st.tail = el.checked; if (el.checked && !L.tail) L.tail = defaultTail(L); });
+  bindInput('pTail2', 'change', (L, el) => { if (el.checked) { if (!L.tail) L.tail = defaultTail(L); L.tail2 = defaultTail2(L); } else L.tail2 = null; });
+  [['pTailB', 'tail'], ['pTail2B', 'tail2']].forEach(([id, key]) => {
+    const apply = (L, el) => { if (!L[key]) return; L[key] = { x: L[key].x, y: L[key].y, b: clamp(Number(el.value) || 0, -100, 100) }; $(id + 'V').textContent = Math.round(L[key].b); };
+    bindInput(id, 'input', apply); bindInput(id, 'change', apply);
+  });
   [['pColor', 'color'], ['pStrokeC', 'strokeC'], ['pFill', 'fill'], ['pLine', 'line']].forEach(([id, key]) => {
     $(id).addEventListener('input', () => {
       const L = selLayer(); if (!L || L.type !== 'text') return;
@@ -5042,7 +5077,7 @@
       }
       else if (L.type === 'mosaic') { L.w = clamp(L.w * k, 4, 1e5); L.h = clamp(L.h * k, 4, 1e5); L.block = clamp(L.block * k, 2, 400); L.blur = clamp(L.blur * k, 1, 200); }
       else if (L.type === 'lines') { L.w = clamp(L.w * k, 4, 1e5); L.h = clamp(L.h * k, 4, 1e5); L.thick = clamp(L.thick * k, 0.3, 200); }
-      else { scaleSt(L.st, k); if (L.tail) L.tail = { x: L.tail.x * k, y: L.tail.y * k }; scaleMarks(L.marks, k); }
+      else { scaleSt(L.st, k); if (L.tail) scaleTails(L, k); scaleMarks(L.marks, k); }
     });
   }
   $('emSwap').addEventListener('click', () => { closeMenus(); $('fileBase').click(); });
@@ -7495,7 +7530,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
           if (e) {
             const old = rec.layers[i];
             N.x = old.x; N.y = old.y; N.scale = old.scale; N.rot = old.rot || 0;
-            if (e.ty === l.type && old.st) { N.st = normSt(old.st); N.tail = old.tail || N.tail; } // 種類が同じなら、ページで直した見た目も残す
+            if (e.ty === l.type && old.st) { N.st = normSt(old.st); N.tail = old.tail || N.tail; N.tail2 = old.tail2 || null; } // 種類が同じなら、ページで直した見た目も残す
             N.id = old.id; rec.layers[i] = N; e.t = l.text; e.ty = l.type; res.changed++;
           } else {
             if (rec.layers.length >= MAX_LAYERS) { res.notes.push(`p${pi + 1}：重ねられる数を超えるので、セリフ「${l.text.slice(0, 10)}」を省きました`); return; }
