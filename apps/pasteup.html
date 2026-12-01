@@ -282,6 +282,13 @@
     min-width: 0; text-align: left;
   }
   .pick-item:hover { border-color: var(--cyan-dim); }
+  /* 素材のお気に入り（2026-12-02） */
+  .pick-item.has-fav { position: relative; }
+  .pick-item .pi-fav { position: absolute; top: 2px; right: 2px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+    font-size: 16px; line-height: 1; color: var(--text-faint); background: rgba(var(--panel-rgb, 12,18,24), .75); border-radius: 50%; }
+  .pick-item .pi-fav.is-on { color: var(--amber); }
+  .ai-search { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .ai-search input { flex: 1; min-width: 0; background: var(--bg-alt); border: 1px solid var(--line); padding: 7px 8px; font-size: 13px; color: var(--text); outline: none; }
   .pick-item .pi-img {
     aspect-ratio: 1; display: flex; align-items: center; justify-content: center; overflow: hidden;
     background-color: #c8c8c8;
@@ -733,6 +740,7 @@
       <div class="field-hint">PNG・WebP の透明な部分は、透明のまま重なります。PCは画面にドラッグ＆ドロップ・Ctrl+V の貼り付けでも足せます。</div>
     </div>
     <div class="sub-title">素材から選ぶ</div>
+    <div class="ai-search"><input type="search" id="aiSearch" maxlength="40" placeholder="素材を名前で探す（ひらがな・カタカナどちらでも）"><span class="p-hint" style="margin:0" id="aiCount"></span></div>
     <div class="seg seg-wrap ai-tabs" id="aiTabs"></div>
     <div class="seg seg-wrap ai-cats" id="aiCats" hidden></div>
     <div class="pick-grid" id="aiLib"></div>
@@ -4162,6 +4170,7 @@
     }
   }
   $('addImgBtn').addEventListener('click', async () => {
+    aiQ = ''; $('aiSearch').value = '';
     await renderLibPicker();
     openModal('mAddImage');
   });
@@ -4182,36 +4191,63 @@
   const LS_AITAB = 'sideops_pasteup_aitab';
   let aiTab = 'lib', aiCat = 'all';
   try { aiTab = localStorage.getItem(LS_AITAB) || 'lib'; } catch (_) { /* 既定のまま */ }
+  // お気に入りの素材（画像の id。この端末だけ・localStorage）と、名前で探す（2026-12-02）
+  const LS_FAV = 'sideops_pasteup_fav';
+  let favs = new Set(), aiQ = '';
+  try { const a = JSON.parse(localStorage.getItem(LS_FAV) || '[]'); if (Array.isArray(a)) favs = new Set(a.filter((x) => typeof x === 'string').slice(0, 2000)); } catch (_) { /* 空のまま */ }
+  function saveFavs() { try { localStorage.setItem(LS_FAV, JSON.stringify([...favs])); } catch (_) { showToast('お気に入りを覚えられませんでした', true); } }
+  function aiMatch(name) { return !aiQ || nmKana(name).includes(nmKana(aiQ)); }
+  function aiItemHtml(rec, name, sub) {
+    const u = URL.createObjectURL(rec.blob); libUrls.push(u);
+    const on = favs.has(rec.id);
+    return `<button class="pick-item has-fav" type="button" data-id="${esc(rec.id)}"><span class="pi-img"><img src="${u}" alt=""></span><span class="pi-name">${esc(name)}</span><span class="pi-sub">${esc(sub)}</span><span class="pi-fav${on ? ' is-on' : ''}" data-fav="${esc(rec.id)}" title="${on ? 'お気に入りから外す' : 'お気に入りにする'}">${on ? '★' : '☆'}</span></button>`;
+  }
   async function renderLibPicker() {
     revokeLibUrls();
     await loadPacks();
-    if (aiTab !== 'lib' && !packById(aiTab)) aiTab = 'lib';
-    $('aiTabs').innerHTML = [`<button class="btn${aiTab === 'lib' ? ' is-on' : ''}" type="button" data-tab="lib">この端末の素材</button>`]
+    if (aiTab !== 'lib' && aiTab !== 'fav' && !packById(aiTab)) aiTab = 'lib';
+    $('aiTabs').innerHTML = [`<button class="btn${aiTab === 'lib' ? ' is-on' : ''}" type="button" data-tab="lib">この端末の素材</button>`, `<button class="btn${aiTab === 'fav' ? ' is-on' : ''}" type="button" data-tab="fav">★ お気に入り（${favs.size}）</button>`]
       .concat(packs.map((p) => `<button class="btn${aiTab === p.id ? ' is-on' : ''}" type="button" data-tab="${esc(p.id)}">${esc(p.name)}（${p.items.length}）</button>`)).join('');
-    $('aiTabs').hidden = !packs.length;
+    $('aiTabs').hidden = false;
+    const html = []; let total = 0;
     if (aiTab === 'lib') {
       $('aiCats').hidden = true;
-      const recs = await libRecs();
-      $('aiLib').innerHTML = recs.length ? recs.map((r) => {
-        const u = URL.createObjectURL(r.blob); libUrls.push(u);
-        return `<button class="pick-item" type="button" data-id="${esc(r.id)}"><span class="pi-img"><img src="${u}" alt=""></span><span class="pi-name">${esc(r.name)}</span><span class="pi-sub">${r.w}×${r.h}</span></button>`;
-      }).join('') : '<div class="field-hint">まだ素材がありません。上の「素材にも登録する」に印を付けて選ぶか、一覧の ☰「素材の管理」から登録できます。素材パックは ☰「素材パック」から読み込めます。</div>';
+      const recs = await libRecs(); total = recs.length;
+      recs.filter((r) => aiMatch(r.name)).forEach((r) => html.push(aiItemHtml(r, r.name, `${r.w}×${r.h}`)));
+      if (!recs.length) html.push('<div class="field-hint">まだ素材がありません。上の「素材にも登録する」に印を付けて選ぶか、一覧の ☰「素材の管理」から登録できます。素材パックは ☰「素材パック」から読み込めます。</div>');
+    } else if (aiTab === 'fav') { // この端末の素材とパックの素材のうち、★を付けたもの
+      $('aiCats').hidden = true;
+      const seen = new Set(), list = [];
+      (await libRecs()).forEach((r) => { if (favs.has(r.id) && !seen.has(r.id)) { seen.add(r.id); list.push({ r, name: r.name, sub: 'この端末の素材' }); } });
+      for (const p of packs) for (const it of p.items) {
+        if (!it || !favs.has(it.blobId) || seen.has(it.blobId)) continue;
+        const r = await getOne(wdb, S_BLOBS, it.blobId); if (!r || !r.blob) continue;
+        seen.add(r.id); list.push({ r, name: it.name, sub: p.name });
+      }
+      total = list.length;
+      list.filter((x) => aiMatch(x.name)).forEach((x) => html.push(aiItemHtml(x.r, x.name, x.sub)));
+      if (!list.length) html.push('<div class="field-hint">まだお気に入りがありません。素材の右上の ☆ を押すと、ここに集まります。</div>');
     } else {
       const p = packById(aiTab);
       const cats = PACK_CATS.map((c) => c[0]).filter((c) => p.items.some((it) => it.cat === c));
       if (aiCat !== 'all' && !cats.includes(aiCat)) aiCat = 'all';
       $('aiCats').hidden = cats.length < 2;
       $('aiCats').innerHTML = ['all'].concat(cats).map((c) => `<button class="btn${aiCat === c ? ' is-on' : ''}" type="button" data-cat="${c}">${c === 'all' ? 'すべて' : esc(PACK_CAT_BY.get(c))}</button>`).join('');
-      const html = [];
-      for (const it of p.items.filter((x) => aiCat === 'all' || x.cat === aiCat)) {
+      const items = p.items.filter((x) => aiCat === 'all' || x.cat === aiCat); total = items.length;
+      for (const it of items.filter((x) => aiMatch(x.name))) {
         const r = await getOne(wdb, S_BLOBS, it.blobId); if (!r || !r.blob) continue;
-        const u = URL.createObjectURL(r.blob); libUrls.push(u);
-        html.push(`<button class="pick-item" type="button" data-id="${esc(r.id)}"><span class="pi-img"><img src="${u}" alt=""></span><span class="pi-name">${esc(it.name)}</span><span class="pi-sub">${esc(PACK_CAT_BY.get(it.cat) || 'その他')}</span></button>`);
+        html.push(aiItemHtml(r, it.name, PACK_CAT_BY.get(it.cat) || 'その他'));
       }
-      $('aiLib').innerHTML = html.join('') || '<div class="field-hint">このパックには素材がありません。</div>';
+      if (!p.items.length) html.push('<div class="field-hint">このパックには素材がありません。</div>');
     }
+    const shown = html.filter((h) => h.startsWith('<button')).length;
+    if (aiQ && total && !shown) html.push(`<div class="field-hint">「${esc(aiQ)}」を含む素材はありません。</div>`);
+    $('aiCount').textContent = aiQ && total ? `${shown} / ${total}` : '';
+    $('aiLib').innerHTML = html.join('');
     $('aiToLib').checked = false;
   }
+  let aiSearchTimer = null;
+  $('aiSearch').addEventListener('input', () => { clearTimeout(aiSearchTimer); aiSearchTimer = setTimeout(() => { aiQ = $('aiSearch').value.trim().slice(0, 40); renderLibPicker(); }, 250); });
   $('aiTabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-tab]'); if (!b) return;
     aiTab = b.dataset.tab; aiCat = 'all';
@@ -4220,6 +4256,17 @@
   });
   $('aiCats').addEventListener('click', (e) => { const b = e.target.closest('[data-cat]'); if (!b) return; aiCat = b.dataset.cat; renderLibPicker(); });
   $('aiLib').addEventListener('click', async (e) => {
+    const f = e.target.closest('[data-fav]');
+    if (f) { // ☆／★：お気に入りの付け外し（素材は足さない）
+      e.preventDefault(); e.stopPropagation();
+      const id = f.dataset.fav;
+      if (favs.has(id)) favs.delete(id); else { if (favs.size >= 2000) { showToast('お気に入りは 2000 個までです', true); return; } favs.add(id); }
+      saveFavs();
+      if (aiTab === 'fav') renderLibPicker();
+      else { const on = favs.has(id); f.classList.toggle('is-on', on); f.textContent = on ? '★' : '☆'; f.title = on ? 'お気に入りから外す' : 'お気に入りにする';
+        const t = $('aiTabs').querySelector('[data-tab="fav"]'); if (t) t.textContent = `★ お気に入り（${favs.size}）`; }
+      return;
+    }
     const b = e.target.closest('.pick-item'); if (!b) return;
     const rec = await getOne(wdb, S_BLOBS, b.dataset.id);
     if (!rec) { showToast('素材が見つかりません', true); return; }
