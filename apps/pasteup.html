@@ -6,7 +6,7 @@
 <title>PASTEUP</title>
 <script src="sideops-theme-bridge.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=IBM+Plex+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=IBM+Plex+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
 <!-- 文字の書体（キャンバスに描く用）。読み込めなくても、端末の書体で描く -->
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;800&family=Dela+Gothic+One&family=Yomogi&family=Yuji+Syuku&family=Noto+Serif+JP:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -27,7 +27,7 @@
     --text-dim: #b8c4cc;
     --text-faint: #5c6b73;
     --font-display: 'Rajdhani', sans-serif;
-    --font-body: 'IBM Plex Sans JP', sans-serif;
+    --font-body: 'Noto Sans JP', 'IBM Plex Sans JP', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
     /* --- テーマ連携用（本体から上書きされる。単体表示時はこの既定値） --- */
     --bg-rgb: 5, 7, 10;
     --panel-rgb: 14, 22, 32;
@@ -422,6 +422,100 @@
     .side-sec-head.props-head { display: none; }
     .props-pane { padding-top: 6px; }
   }
+
+  /* ===== 見た目 D 案（2026-12-02。REELWORKS と同じ考え方：立体のボタン・線＋薄い塗りのアイコン・Noto Sans JP の詰め組み）=====
+     色はテーマの変数から作る（本体のテーマに合わせて変わる）。--d- の付いた値だけを使えば、ほかのアプリにも移せる */
+  :root {
+    --d-hi: inset 0 1px 0 rgba(var(--text-rgb), .08);
+    --d-btn: linear-gradient(180deg, rgba(var(--text-rgb), .075), rgba(var(--text-rgb), .02)), var(--panel);
+    --d-btn-sh: inset 0 1px 0 rgba(var(--text-rgb), .08), inset 0 -1px 0 rgba(var(--shadow-rgb), .35), 0 2px 6px rgba(var(--shadow-rgb), .35);
+    --d-pri: linear-gradient(180deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, 0) 62%), var(--cyan);
+    --d-pri-sh: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(0, 0, 0, .2), 0 4px 14px rgba(var(--cyan-rgb), .28);
+    --d-card: linear-gradient(180deg, rgba(var(--text-rgb), .045), rgba(var(--text-rgb), .012)), var(--panel);
+    --d-well-sh: inset 0 2px 4px rgba(var(--shadow-rgb), .45), 0 1px 0 rgba(var(--text-rgb), .04);
+    --d-edge: rgba(var(--text-rgb), .07);
+  }
+  html, body { font-feature-settings: "palt"; }
+  body { background: radial-gradient(120% 60% at 50% 12%, rgba(var(--cyan-rgb), .05), transparent 62%), var(--bg); }
+  svg .ic { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  svg .du { fill: currentColor; fill-opacity: .2; stroke: none; }
+  .btn { border-radius: 10px; background: var(--d-btn); border: 1px solid var(--d-edge); box-shadow: var(--d-btn-sh); font-size: 12px; padding: 7px 12px; transition: filter .12s, color .12s; }
+  .btn:hover { border-color: rgba(var(--cyan-rgb), .4); color: var(--text); }
+  .btn:active { filter: brightness(1.15); }
+  .btn.small { padding: 5px 10px; font-size: 11.5px; border-radius: 9px; }
+  .btn.primary { background: var(--d-pri); color: var(--on-accent); border-color: transparent; font-weight: 700; box-shadow: var(--d-pri-sh); }
+  .btn.primary:hover { background: var(--d-pri); color: var(--on-accent); filter: brightness(1.07); }
+  .btn.danger { background: linear-gradient(180deg, rgba(var(--magenta-rgb), .2), rgba(var(--magenta-rgb), .08)); border-color: rgba(var(--magenta-rgb), .35); color: var(--magenta); }
+  .btn.danger:hover { background: linear-gradient(180deg, rgba(var(--magenta-rgb), .28), rgba(var(--magenta-rgb), .12)); color: var(--magenta); }
+  .btn.is-on { background: linear-gradient(180deg, rgba(var(--cyan-rgb), .22), rgba(var(--cyan-rgb), .07)); border-color: rgba(var(--cyan-rgb), .5); color: var(--cyan); }
+  .btn.is-armed { background: rgba(var(--magenta-rgb), .25); border-color: var(--magenta); color: var(--magenta); }
+  .btn:disabled:hover { background: var(--d-btn); border-color: var(--d-edge); color: var(--text-dim); filter: none; }
+  .btn.primary:disabled:hover { background: var(--d-pri); color: var(--on-accent); }
+  .btn svg { width: 16px; height: 16px; vertical-align: -3px; }
+  .seg { border-radius: 10px; box-shadow: var(--d-btn-sh); }
+  .seg .btn { box-shadow: none; border-radius: 0; }
+  .seg .btn:first-child { border-radius: 10px 0 0 10px; }
+  .seg .btn:last-child { border-radius: 0 10px 10px 0; }
+  .seg.seg-wrap { box-shadow: none; gap: 5px; }
+  .seg.seg-wrap .btn { border-radius: 9px; box-shadow: var(--d-btn-sh); }
+  .seg.seg-wrap .btn + .btn { border-left: 1px solid var(--d-edge); }
+  .p-row select, .p-select, .p-row input[type=number], .p-text, .ai-search input, .field-input, input[type=text], input[type=search], textarea {
+    border-radius: 9px; border-color: var(--d-edge); box-shadow: var(--d-well-sh);
+  }
+  input[type=range] { accent-color: var(--cyan); }
+  input[type=color] { border-radius: 8px; }
+  .hamburger-btn { border-radius: 10px; background: var(--d-btn); border: 1px solid var(--d-edge); box-shadow: var(--d-btn-sh); display: inline-flex; align-items: center; justify-content: center; }
+  .hamburger-btn svg { width: 20px; height: 20px; }
+  .menu-panel { border-radius: 14px; background: var(--d-card); border: 1px solid var(--d-edge); box-shadow: var(--d-hi), 0 16px 40px rgba(var(--shadow-rgb), .55); overflow: hidden; }
+  .modal { border-radius: 18px; background: var(--d-card); border: 1px solid var(--d-edge); box-shadow: var(--d-hi), 0 24px 60px rgba(var(--shadow-rgb), .6); }
+  .note-box { border-radius: 12px; background: rgba(var(--text-rgb), .03); border-color: var(--d-edge); }
+  .lib-row, .nm-char { border-radius: 12px; background: var(--d-card); border-color: var(--d-edge); box-shadow: var(--d-hi); }
+  .nm-panel { border-radius: 10px; }
+  .pick-item { border-radius: 12px; overflow: hidden; border-color: var(--d-edge); box-shadow: var(--d-hi); }
+  .proj-card { border-radius: 14px; overflow: hidden; background: var(--d-card); border-color: var(--d-edge); box-shadow: var(--d-hi), 0 6px 16px rgba(var(--shadow-rgb), .35); }
+  .proj-card:hover { border-color: rgba(var(--cyan-rgb), .45); }
+  .app-bar, .ed-bar { border-bottom-color: transparent; }
+  /* 編集の画面 */
+  .ib { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; flex-shrink: 0; border-radius: 11px; cursor: pointer; color: var(--text-dim);
+    background: var(--d-btn); border: 1px solid var(--d-edge); box-shadow: var(--d-btn-sh); }
+  .ib svg { width: 19px; height: 19px; }
+  .ib:hover { color: var(--text); }
+  .ib:active { filter: brightness(1.15); }
+  .ib:disabled { opacity: .35; cursor: not-allowed; }
+  .ed-export { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; font-size: 13px; border-radius: 11px; }
+  .ed-tools-scroll { gap: 6px; }
+  .ed-main { position: relative; }
+  .ed-dock { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; width: 70px; flex-shrink: 0; background: var(--d-card); border-right: 1px solid var(--d-edge); box-shadow: var(--d-hi); }
+  .dk { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 56px; height: 54px; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--text-dim); font: 500 10px var(--font-body); cursor: pointer; }
+  .dk svg { width: 22px; height: 22px; }
+  .dk:hover { color: var(--text); background: rgba(var(--text-rgb), .05); }
+  .dk.is-on { color: var(--cyan); background: rgba(var(--cyan-rgb), .12); }
+  .stage-wrap { background: radial-gradient(90% 70% at 50% 40%, rgba(var(--text-rgb), .035), transparent 70%), var(--bg-alt); }
+  .zoom-ctl { border-radius: 12px; background: rgba(var(--panel-rgb), .9); border-color: var(--d-edge); box-shadow: var(--d-hi), 0 6px 16px rgba(var(--shadow-rgb), .5); }
+  .brush-bar { border-radius: 12px; box-shadow: var(--d-hi), 0 6px 16px rgba(var(--shadow-rgb), .5); }
+  .side { background: linear-gradient(180deg, rgba(var(--text-rgb), .03), transparent 40%), var(--bg); border-left-color: var(--d-edge); }
+  .p-sec { background: var(--d-card); border: 1px solid var(--d-edge); border-radius: 14px; padding: 10px 12px 6px; margin-bottom: 10px; box-shadow: var(--d-hi); }
+  .p-sec:first-child { border-top: 1px solid var(--d-edge); }
+  .p-sec-title { color: var(--text); font-weight: 700; font-size: 12px; }
+  .p-sec-title::before { color: var(--cyan); }
+  .p-more { margin: 4px 0 6px; }
+  .p-more > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 10px; border-radius: 10px;
+    border: 1px dashed rgba(var(--text-rgb), .14); color: var(--text-dim); font-size: 11.5px; user-select: none; -webkit-user-select: none; }
+  .p-more > summary::-webkit-details-marker { display: none; }
+  .p-more > summary::after { content: '▾'; color: var(--text-faint); }
+  .p-more[open] > summary { margin-bottom: 8px; border-style: solid; border-color: var(--d-edge); }
+  .p-more[open] > summary::after { content: '▴'; }
+  /* 説明をしまう（☰「説明を出す」で出す）。id の付いたものは、その時の様子を出す欄なのでしまわない */
+  body.hints-off .field-hint:not([id]), body.hints-off .p-hint:not([id]), body.hints-off .note-box:not([id]), body.hints-off .menu-note { display: none !important; }
+  @media (max-width: 760px) {
+    .ed-bar { padding: 8px 10px; gap: 6px; }
+    .ed-bar .btn.ed-export { padding: 0 12px; font-size: 12.5px; }
+    .ed-dock { order: 2; flex-direction: row; justify-content: space-between; width: auto; margin: 6px 10px 8px; padding: 4px; border-radius: 18px; border: 1px solid rgba(var(--cyan-rgb), .1); box-shadow: var(--d-hi), 0 8px 20px rgba(var(--shadow-rgb), .45); }
+    .dk { width: auto; flex: 1; height: 52px; }
+    .stage-wrap { order: 1; }
+    .side { order: 3; border-top: none; border-radius: 22px 22px 0 0; box-shadow: var(--d-hi), 0 -10px 30px rgba(var(--shadow-rgb), .45); }
+    .side-tabs { border-bottom-color: var(--d-edge); }
+  }
 </style>
 </head>
 <body>
@@ -433,8 +527,9 @@
       <button class="btn" id="newPackBtn" type="button" title="漫画に貼る効果音・擬音・手書きのセリフなどを作って、素材パックにまとめる">＋ 新しく素材を作る</button>
       <button class="btn primary" id="newBtn" type="button">＋ 新しく編集する</button>
       <div class="menu-wrap">
-        <button class="hamburger-btn" id="menuBtn" type="button" title="メニュー">☰</button>
+        <button class="hamburger-btn" id="menuBtn" type="button" title="メニュー" aria-label="メニュー"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ic" d="M5 7h14M5 12h14M5 17h14"/></svg></button>
         <div class="menu-panel" id="menuPanel">
+          <button class="menu-panel-item" id="miHints" type="button">説明を出す</button>
           <button class="menu-panel-item" id="miEps" type="button">話（ページをまとめて書き出す）</button>
           <button class="menu-panel-item" id="miSign" type="button">書き出しの署名</button>
           <button class="menu-panel-item" id="miPacks" type="button">素材パック（読み込み・書き出し）</button>
@@ -454,24 +549,19 @@
 <!-- 編集の画面 -->
 <div class="editor-overlay" id="editor">
   <div class="ed-bar">
-    <button class="btn small" id="edBack" type="button" title="一覧へ（自動で保存しています）">← 一覧</button>
+    <button class="ib" id="edBack" type="button" title="一覧へ（自動で保存しています）" aria-label="一覧へ戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ic" d="M15 5l-7 7 7 7"/></svg></button>
     <button class="ed-name" id="edName" type="button" title="名前を変える"></button>
     <span class="ed-status" id="edStatus"></span>
     <div class="ed-tools">
       <div class="ed-tools-scroll">
-      <button class="btn small" id="undoBtn" type="button" title="元に戻す（Ctrl+Z）">↶</button>
-      <button class="btn small" id="redoBtn" type="button" title="やり直す（Ctrl+Y）">↷</button>
-      <button class="btn small" id="addPanelBtn" type="button" title="コマを足す" hidden>＋コマ</button>
-      <button class="btn small" id="addImgBtn" type="button">＋画像</button>
-      <button class="btn small" id="addTextBtn" type="button">＋文字</button>
-      <button class="btn small" id="addLinesBtn" type="button" title="集中線・スピード線・ベタフラッシュを足す">＋効果線</button>
-      <button class="btn small" id="addMosaicBtn" type="button" title="モザイク・ぼかし・塗りつぶし・すりガラス・湯気・光の帯の範囲を足す">＋モザイク</button>
-      <button class="btn small" id="brushBtn" type="button" title="消しゴム・ペン（選んでいる画像・文字、選んでいなければ下の画像）">消しゴム</button>
+      <button class="ib" id="undoBtn" type="button" title="元に戻す（Ctrl+Z）" aria-label="元に戻す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ic" d="M9 14L4 9l5-5"/><path class="ic" d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>
+      <button class="ib" id="redoBtn" type="button" title="やり直す（Ctrl+Y）" aria-label="やり直す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ic" d="M15 14l5-5-5-5"/><path class="ic" d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button>
       </div>
-      <button class="btn small primary" id="exportBtn" type="button">書き出す</button>
+      <button class="btn primary ed-export" id="exportBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ic" d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg><span>書き出す</span></button>
       <div class="menu-wrap">
-        <button class="hamburger-btn" id="edMenuBtn" type="button" title="メニュー">☰</button>
+        <button class="hamburger-btn" id="edMenuBtn" type="button" title="メニュー" aria-label="メニュー"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ic" d="M5 7h14M5 12h14M5 17h14"/></svg></button>
         <div class="menu-panel" id="edMenuPanel">
+          <button class="menu-panel-item" id="emHints" type="button">説明を出す</button>
           <button class="menu-panel-item" id="emRename" type="button">名前を変える</button>
           <button class="menu-panel-item" id="emSwap" type="button">下の画像を差し替える</button>
           <button class="menu-panel-item" id="emReuse" type="button">この配置で別の画像を使う（複製）</button>
@@ -485,6 +575,14 @@
     </div>
   </div>
   <div class="ed-main">
+    <nav class="ed-dock" id="edDock" aria-label="足す">
+      <button class="dk" id="addImgBtn" type="button" title="画像を重ねる"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="du" x="3" y="5" width="18" height="14" rx="2.5"/><rect class="ic" x="3" y="5" width="18" height="14" rx="2.5"/><path class="ic" d="M3 16l5-5 4 4 3-3 6 6"/><circle class="ic" cx="16" cy="9" r="1.5"/></svg><span>画像</span></button>
+      <button class="dk" id="addTextBtn" type="button" title="文字・吹き出しを足す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="du" d="M12 4C7 4 3 7 3 10.5c0 2 1.3 3.8 3.3 5L5 20l4.6-2.6c.8.1 1.6.2 2.4.2 5 0 9-3 9-6.6S17 4 12 4z"/><path class="ic" d="M12 4C7 4 3 7 3 10.5c0 2 1.3 3.8 3.3 5L5 20l4.6-2.6c.8.1 1.6.2 2.4.2 5 0 9-3 9-6.6S17 4 12 4z"/></svg><span>文字</span></button>
+      <button class="dk" id="addPanelBtn" type="button" title="コマを足す" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="du" x="3" y="3" width="18" height="18" rx="1.5"/><path class="ic" d="M3 3h18v18H3zM3 11h18M12 11v10"/></svg><span>コマ</span></button>
+      <button class="dk" id="addLinesBtn" type="button" title="集中線・スピード線・ベタフラッシュを足す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ic" d="M12 12L3 5M12 12l9-7M12 12L3 19M12 12l9 7M12 12V3M12 12v9"/></svg><span>効果線</span></button>
+      <button class="dk" id="addMosaicBtn" type="button" title="モザイク・ぼかし・塗りつぶし・すりガラス・湯気・光の帯の範囲を足す"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="du" x="4" y="4" width="16" height="16" rx="2"/><path class="ic" d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><span>モザイク</span></button>
+      <button class="dk" id="brushBtn" type="button" title="消しゴム・ペン（選んでいる画像・文字、選んでいなければ下の画像）"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="du" d="M4 15l8-8 5 5-8 8H4z"/><path class="ic" d="M4 15l8-8 5 5-8 8H4zM14 5l5 5M20 20H11"/></svg><span>消す</span></button>
+    </nav>
     <div class="stage-wrap" id="stageWrap"><canvas id="cv" tabindex="0"></canvas>
       <div class="zoom-ctl" id="zoomCtl"><button class="btn small" id="zoomOut" type="button" title="縮小">－</button><span class="zc-pct" id="zoomPct">100%</span><button class="btn small" id="zoomIn" type="button" title="拡大（2本指・ホイールでも）">＋</button><button class="btn small" id="zoomFit" type="button" title="ページ全体を表示">全体</button></div>
       <div class="brush-bar" id="brushBar" hidden>
@@ -515,13 +613,14 @@
           <div class="p-sec" id="secText">
             <div class="p-sec-title">文字</div>
             <textarea class="p-text" id="pText" maxlength="2000" placeholder="ここに文字を入れる（改行もできます）"></textarea>
-            <div class="p-row"><input type="color" id="pRichColor" value="#e0182d" title="色"><button class="btn small" id="pRichColorBtn" type="button">選んだ字に色</button><button class="btn small" id="pRubyBtn" type="button">選んだ字にルビ</button><button class="btn small" id="pRichClear" type="button">色・ルビを外す</button></div>
-            <div class="p-hint">書き方：&lt;#ff0000&gt;赤い字&lt;/&gt;・｜漢字《かんじ》（漢字だけなら 漢字《かんじ》）。縦書きでは、半角の数字2〜3桁と !? は自動で横に並べます（縦中横）。</div>
             <div class="p-row"><label class="p-lab">書体</label><select id="pFont"></select>
               <label class="p-check"><input type="checkbox" id="pBold"> 太字</label></div>
             <div class="p-row"><label class="p-lab">大きさ</label><input type="range" id="pSizeR" min="8" max="400" step="1"><input type="number" id="pSize" min="4" max="1500" step="1"></div>
             <div class="p-row"><label class="p-lab">文字の色</label><input type="color" id="pColor">
               <label class="p-check"><input type="checkbox" id="pVertical"> 縦書き</label></div>
+            <details class="p-more"><summary>詳しく（色とルビ・揃え・行間・字間・縁取り・影）</summary>
+            <div class="p-row"><input type="color" id="pRichColor" value="#e0182d" title="色"><button class="btn small" id="pRichColorBtn" type="button">選んだ字に色</button><button class="btn small" id="pRubyBtn" type="button">選んだ字にルビ</button><button class="btn small" id="pRichClear" type="button">色・ルビを外す</button></div>
+            <div class="p-hint">書き方：&lt;#ff0000&gt;赤い字&lt;/&gt;・｜漢字《かんじ》（漢字だけなら 漢字《かんじ》）。縦書きでは、半角の数字2〜3桁と !? は自動で横に並べます（縦中横）。</div>
             <div class="p-row"><label class="p-lab">揃え</label>
               <span class="seg" id="pAlign"><button class="btn" type="button" data-v="left">左</button><button class="btn" type="button" data-v="center">中</button><button class="btn" type="button" data-v="right">右</button></span>
             </div>
@@ -530,21 +629,24 @@
             <div class="p-row"><label class="p-lab">字間</label><input type="range" id="pLs" min="-0.2" max="1" step="0.02"><input type="number" id="pLsN" min="-0.2" max="1" step="0.02"></div>
             <div class="p-row"><label class="p-lab">縁取り</label><input type="color" id="pStrokeC"><input type="range" id="pStrokeWR" min="0" max="40" step="1"><input type="number" id="pStrokeW" min="0" max="200" step="1"></div>
             <div class="p-row"><label class="p-check"><input type="checkbox" id="pShadow"> 影を付ける</label></div>
+            </details>
           </div>
           <div class="p-sec" id="secFrame">
             <div class="p-sec-title">枠（吹き出し・台紙）</div>
             <div class="p-row"><label class="p-lab">形</label><select id="pFrame"></select></div>
             <div id="frameOpts">
+              <div class="p-row"><label class="p-check"><input type="checkbox" id="pTail"> しっぽを付ける</label></div>
+              <details class="p-more"><summary>詳しく（塗り・線・余白・しっぽの曲がり・2つ）</summary>
               <div class="p-row"><label class="p-lab">塗り</label><input type="color" id="pFill"><input type="range" id="pFillA" min="0" max="100" step="1"><input type="number" id="pFillAN" min="0" max="100" step="1"></div>
               <div class="p-hint">右の数字は塗りの濃さ（0で透明）</div>
               <div class="p-row"><label class="p-lab">線</label><input type="color" id="pLine"><input type="range" id="pLineWR" min="0" max="30" step="1"><input type="number" id="pLineW" min="0" max="200" step="1"></div>
               <div class="p-row"><label class="p-lab">線の種類</label><select id="pLineStyle"></select></div>
               <div class="p-row"><label class="p-lab">余白</label><input type="range" id="pPadR" min="0" max="200" step="1"><input type="number" id="pPad" min="0" max="1000" step="1"></div>
-              <div class="p-row"><label class="p-check"><input type="checkbox" id="pTail"> しっぽを付ける</label></div>
               <div class="p-row" id="pTailBRow"><label class="p-lab">曲がり</label><input type="range" id="pTailB" min="-100" max="100" step="1" style="flex:1"><span class="p-hint" style="margin:0;min-width:3em" id="pTailBV"></span></div>
               <div class="p-row" id="pTail2Row0"><label class="p-check"><input type="checkbox" id="pTail2"> しっぽを2つ（2人が同時に話す）</label></div>
               <div class="p-row" id="pTail2BRow"><label class="p-lab">2つ目の曲がり</label><input type="range" id="pTail2B" min="-100" max="100" step="1" style="flex:1"><span class="p-hint" style="margin:0;min-width:3em" id="pTail2BV"></span></div>
               <div class="p-hint">しっぽの先は、画面の ◆ をドラッグして動かします（2つ目はピンクの ◆）。曲がりは 0 でまっすぐ、＋と−で反対向きに曲がります</div>
+              </details>
             </div>
           </div>
           <div class="p-sec" id="secStyle">
@@ -1312,6 +1414,14 @@
   function getAllKeys(dbh, s) { return idbReq(dbh, s, 'readonly', (st) => st.getAllKeys()).then((v) => v || []); }
 
   /* ===================== モーダル・確認 ===================== */
+  // 説明（灰色の小さい字の説明・はじめの説明の箱）を出すか。既定はしまう（見た目 D 案。☰「説明を出す」で出す。端末ごと）
+  const LS_HINTS = 'sideops_pasteup_hints';
+  function setHints(on, quiet) {
+    document.body.classList.toggle('hints-off', !on);
+    ['miHints', 'emHints'].forEach((id) => { const b = $(id); if (b) b.textContent = on ? '説明をしまう' : '説明を出す'; });
+    try { localStorage.setItem(LS_HINTS, on ? 'on' : 'off'); } catch (_) { /* 覚えられなくても動く */ }
+    if (!quiet) showToast(on ? '説明を出しました' : '説明をしまいました（☰「説明を出す」でいつでも出せます）');
+  }
   function openModal(id) { $(id).classList.add('is-open'); closeMenus(); }
   function closeModal(id) { $(id).classList.remove('is-open'); }
   document.querySelectorAll('.modal-overlay').forEach((ov) => {
@@ -2838,6 +2948,9 @@
     const bgRgb = (getComputedStyle(document.documentElement).getPropertyValue('--bg-rgb') || '').trim() || '5, 7, 10';
     ctx.fillStyle = `rgba(${bgRgb},.72)`;
     ctx.fill(out, 'evenodd');
+    ctx.save(); ctx.clip(out, 'evenodd'); // 見た目 D 案：ページを台から浮かせる影（ページの外にだけ）
+    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 10; ctx.fillStyle = '#000';
+    ctx.fillRect(view.ox, view.oy, cur.W * view.s, cur.H * view.s); ctx.restore();
     ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1;
     ctx.strokeRect(view.ox - 0.5, view.oy - 0.5, cur.W * view.s + 1, cur.H * view.s + 1);
     if (guides.v || guides.h) {
@@ -3251,7 +3364,7 @@
     if (!brushable(id)) { showToast('消しゴムは、画像・文字・下の画像に使えます（モザイクは「形」の［なぞる］で）', true); return; }
     const L = layerById(id);
     if (L && L.hidden) { showToast('隠しているものには使えません。［見］で表示してから', true); return; }
-    brush.on = true; brush.target = id;
+    brush.on = true; brush.target = id; $('brushBtn').classList.add('is-on');
     selId = id;
     renderLayerList(); refreshProps();
     updateBrushBar();
@@ -3289,6 +3402,7 @@
   }
   function exitBrush() {
     if (!brush.on) return;
+    $('brushBtn').classList.remove('is-on');
     if (drag && drag.kind === 'brush') drag = null;
     const BL = layerById(brush.target);
     if (BL && BL.type === 'mosaic') {
@@ -6699,6 +6813,9 @@
     }).join('') : '<div class="field-hint">まだ話がありません。「＋ 新しい話」で作ります。</div>';
   }
   $('miEps').addEventListener('click', () => { closeMenus(); openEps(); });
+  let hintsOn = false; try { hintsOn = localStorage.getItem(LS_HINTS) === 'on'; } catch (_) { /* しまったまま */ }
+  setHints(hintsOn, true);
+  ['miHints', 'emHints'].forEach((id) => $(id).addEventListener('click', () => { closeMenus(); hintsOn = !hintsOn; setHints(hintsOn); }));
   $('epNew').addEventListener('click', async () => {
     const name = await promptBox('話の名前', `第${episodes.length + 1}話`);
     if (!name) return;
