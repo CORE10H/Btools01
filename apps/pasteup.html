@@ -813,9 +813,9 @@
               <div class="p-row"><label class="p-lab">消す色</label>
                 <select id="mkBgKey"><option value="auto">自動（まわりの色）</option><option value="white">白</option><option value="black">黒</option><option value="pick">色を指定</option></select>
                 <input type="color" id="mkBgColor" value="#00ff00"></div>
-              <div class="p-row"><label class="p-lab">強さ</label><input type="range" id="mkBgStrength" min="0" max="100" step="1" value="50"><span class="p-hint" style="margin:0" id="mkBgStrengthV"></span></div>
+              <details class="p-more"><summary>詳しく（強さ・消す範囲・ふち）</summary><div class="p-row"><label class="p-lab">強さ</label><input type="range" id="mkBgStrength" min="0" max="100" step="1" value="50"><span class="p-hint" style="margin:0" id="mkBgStrengthV"></span></div>
               <div class="p-row"><label class="p-check"><input type="checkbox" id="mkBgFlood" checked> まわりとつながった部分だけ消す</label></div>
-              <div class="p-row"><label class="p-lab">ふちを削る</label><input type="range" id="mkBgErode" min="0" max="3" step="1" value="0"><span class="p-hint" style="margin:0" id="mkBgErodeV"></span></div>
+              <div class="p-row"><label class="p-lab">ふちを削る</label><input type="range" id="mkBgErode" min="0" max="3" step="1" value="0"><span class="p-hint" style="margin:0" id="mkBgErodeV"></span></div></details>
             </div>
             <div class="p-hint" id="mkBgInfo"></div>
           </div>
@@ -1060,8 +1060,10 @@
     <div class="field-group">
       <div class="p-row" style="margin:0">
         <button class="btn primary" id="pkNew" type="button">＋ 新しいパック</button>
-        <button class="btn" id="pkImport" type="button">パックを読み込む…</button>
-        <button class="btn" id="pkFromLib" type="button" title="この端末の「素材」を1つのパックにまとめる（素材はそのまま残る）">今の素材をパックにまとめる</button>
+      </div>
+      <div class="p-row" style="margin:8px 0 0">
+        <button class="btn small" id="pkImport" type="button">パックを読み込む…</button>
+        <button class="btn small" id="pkFromLib" type="button" title="この端末の「素材」を1つのパックにまとめる（素材はそのまま残る）">今の素材をパックにまとめる</button>
       </div>
     </div>
     <div id="pkList"></div>
@@ -1112,11 +1114,13 @@
       <div class="field-label">コマ割り（あとから自由に変えられます）</div>
       <select class="field-select" id="mgLayout"></select>
     </div>
+    <details class="p-more"><summary>詳しく（余白・間隔・枠線）</summary>
     <div class="field-group">
       <div class="p-row" style="margin:0"><label class="p-lab">余白</label><input class="field-input" id="mgM" type="number" min="0" max="4000" style="flex:1"><label class="p-lab">間隔</label><input class="field-input" id="mgG" type="number" min="0" max="2000" style="flex:1"></div>
       <div class="p-row" style="margin:6px 0 0"><label class="p-lab">枠線</label><input class="field-input" id="mgBw" type="number" min="0" max="500" style="flex:1"><input type="color" id="mgBc" value="#000000"></div>
       <div class="field-hint">数字はピクセル。大きさを選ぶと、その大きさに合う値に変わります。</div>
     </div>
+    </details>
     <div class="modal-footer"><button class="btn primary" id="mgCreate" type="button">作る</button></div>
   </div>
 </div>
@@ -1156,6 +1160,7 @@
         <option value="jpeg">JPEG（軽い・透明な部分は白に）</option>
       </select>
     </div>
+    <details class="p-more"><summary>詳しく（大きさ・JPEG の画質）</summary>
     <div class="field-group" id="exQualityRow">
       <div class="field-label">JPEG の画質 <span id="exQualityV"></span></div>
       <input type="range" id="exQuality" min="60" max="100" step="1" value="92" style="width:100%;accent-color:var(--cyan)">
@@ -1164,6 +1169,7 @@
       <div class="field-label">大きさ</div>
       <select class="field-select" id="exSize"></select>
     </div>
+    </details>
     <div class="field-group">
       <div class="field-label">ファイル名</div>
       <input class="field-input" id="exName" maxlength="60">
@@ -1187,11 +1193,12 @@
       <button class="btn primary" id="ftPick" type="button">ファイルを選ぶ</button>
       <div class="field-hint">この端末だけに置きます（同期しません）。1ファイル50MBまで。</div>
     </div>
-    <div class="sub-title">Google Fonts から（名前で）</div>
+    <details class="p-more"><summary>Google Fonts から名前で足す</summary>
     <div class="field-group">
-      <div class="p-row" style="margin:0"><input class="field-input" id="ftGName" maxlength="60" placeholder="例：Kaisei Decol" style="flex:1"><button class="btn primary" id="ftGAdd" type="button">追加</button></div>
+      <div class="p-row" style="margin:0"><input class="field-input" id="ftGName" maxlength="60" placeholder="例：Kaisei Decol" style="flex:1"><button class="btn" id="ftGAdd" type="button">追加</button></div>
       <div class="field-hint">fonts.google.com に載っている書体の名前（英字）を入れます。使うたびに Google から読み込むので、ネットにつながっている必要があります。テンプレートに使えば、ほかの端末でも同じ書体になります。</div>
     </div>
+    </details>
     <div class="sub-title">取り込んだ書体</div>
     <div id="ftList"></div>
   </div>
@@ -1209,9 +1216,9 @@
       <div class="p-row"><label class="p-lab">消す色</label>
         <select id="bgKey"><option value="auto">自動（まわりの色）</option><option value="white">白</option><option value="black">黒</option><option value="pick">色を指定</option></select>
         <input type="color" id="bgColor" value="#00ff00"></div>
-      <div class="p-row"><label class="p-lab">強さ</label><input type="range" id="bgStrength" min="0" max="100" step="1" value="50"><span class="p-hint" style="margin:0" id="bgStrengthV"></span></div>
+      <details class="p-more"><summary>詳しく（強さ・消す範囲・ふち）</summary><div class="p-row"><label class="p-lab">強さ</label><input type="range" id="bgStrength" min="0" max="100" step="1" value="50"><span class="p-hint" style="margin:0" id="bgStrengthV"></span></div>
       <div class="p-row"><label class="p-check"><input type="checkbox" id="bgFlood" checked> まわりとつながった部分だけ消す（絵の中の同じ色は残す）</label></div>
-      <div class="p-row"><label class="p-lab">ふちを削る</label><input type="range" id="bgErode" min="0" max="3" step="1" value="0"><span class="p-hint" style="margin:0" id="bgErodeV"></span></div>
+      <div class="p-row"><label class="p-lab">ふちを削る</label><input type="range" id="bgErode" min="0" max="3" step="1" value="0"><span class="p-hint" style="margin:0" id="bgErodeV"></span></div></details>
     </div>
     <div class="modal-footer">
       <button class="btn" type="button" data-close data-sideops-back-close>やめる</button>
@@ -6230,7 +6237,7 @@
     if (!makerOpen()) return;
     const v = mk.v, g = mkCtx, d = v.dpr, im = mkShown();
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, mkCv.width, mkCv.height);
-    $('mkEmpty').hidden = !!mk.src;
+    $('mkEmpty').hidden = !!mk.src; $('mkOpen').classList.toggle('primary', !mk.src);
     if (!im) return;
     g.setTransform(d, 0, 0, d, 0, 0);
     const bgc = (BG_VIEWS.find((b) => b[0] === bgView) || [])[2];
