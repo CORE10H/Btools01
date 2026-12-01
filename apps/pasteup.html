@@ -827,6 +827,8 @@
     <div class="sub-title">② 依頼文</div>
     <div class="p-row"><label class="p-lab">ページ数</label><input type="number" id="nmPages" min="1" max="40" step="1" style="width:70px">
       <label class="p-lab" style="width:auto">1ページのコマ</label><select id="nmPer" class="p-select"><option value="3〜4">3〜4</option><option value="4〜5">4〜5</option><option value="5〜6">5〜6</option></select></div>
+    <div class="p-row"><label class="p-lab">画像のモデル</label><span class="seg seg-wrap" id="nmModel"><button class="btn" type="button" data-v="wai">SeaArt</button><button class="btn" type="button" data-v="grok">Grok Imagine</button><button class="btn" type="button" data-v="nano">Nano Banana</button></span></div>
+    <div class="field-hint">モデルで依頼文が変わります（SeaArt＝Danbooru のタグ、Grok Imagine・Nano Banana＝英語の文章）。あとでモデルを変えたときは、依頼文を出し直してください。白黒／カラーは⑥で選びます。</div>
     <div class="field-hint" id="nmRatio"></div>
     <div class="p-row"><button class="btn primary" id="nmReq" type="button">依頼文をコピー</button></div>
     <textarea class="p-text" id="nmReqView" rows="6" readonly hidden></textarea>
@@ -852,14 +854,17 @@
 
     <div id="nmPromptBox" hidden>
       <div class="sub-title">⑥ プロンプトの一覧</div>
-      <div class="field-hint">SeaArt（WAI-Illustrious）向けに、コマごとに「人数 → 人物の見た目 → 服 → 表情 → ポーズ → 視線 → 画角 → 角度 → 場所 → 小道具 → 光 → 画風 → 品質タグ」の順でつなげ、ネガティブと推奨の解像度も出します（同じタグは1つに。1人のコマは solo を足し、2人以上は外す）。生成した画像は、ファイル名を p01_k02.png（1ページ目の2コマ目）のようにして保存しておくと、⑦でまとめて入れられます。</div>
-      <div class="p-row"><label class="p-lab">モデル</label><span class="p-hint" style="margin:0">SeaArt（WAI-Illustrious-SDXL）</span></div>
+      <div class="field-hint"><span id="nmPromptDesc"></span>生成した画像は、ファイル名を p01_k02.png（1ページ目の2コマ目）のようにして保存しておくと、⑦でまとめて入れられます。</div>
+      <div class="p-row"><label class="p-lab">モデル</label><span class="p-hint" style="margin:0" id="nmModelLabel"></span><span class="p-hint" style="margin:0">（変えるのは②で）</span></div>
       <div class="p-row"><label class="p-lab">色</label><span class="seg" id="nmColor"><button class="btn" type="button" data-v="mono">白黒の漫画</button><button class="btn" type="button" data-v="color">カラー</button></span></div>
+      <div id="nmProseOpts" hidden><div class="p-row"><label class="p-lab">画風の文</label><input class="p-select nm-tags" id="nmStyleEn" maxlength="300" placeholder="例：Soft pastel palette with gentle film grain.（なくてよい）" style="flex:1"></div></div>
+      <div id="nmWaiOpts">
       <div class="p-row"><label class="p-lab">画風のタグ</label><input class="p-select nm-tags" id="nmHead" maxlength="500" placeholder="例：anime coloring, flat color（なくてよい）" style="flex:1"></div>
       <div class="p-row"><label class="p-lab">品質タグ</label><input class="p-select nm-tags" id="nmQuality" maxlength="300" style="flex:1"></div>
       <div class="p-lab-row">ネガティブ（全部のコマ。1人のコマには multiple girls などを足します）</div>
       <textarea class="p-text nm-tags" id="nmNeg" maxlength="1000" rows="2"></textarea>
       <div class="p-row"><button class="btn small" id="nmWaiReset" type="button">品質タグ・ネガティブを既定に戻す</button></div>
+      </div>
       <div class="p-row"><button class="btn small" id="nmPromptShow" type="button">一覧を見る／閉じる</button><button class="btn small primary" id="nmPromptAll" type="button">全部コピー</button></div>
       <div id="nmPrompts" hidden></div>
     </div>
@@ -6566,6 +6571,11 @@
   const NM_TAGF_LABEL = { count: '人数', expr: '表情', act: 'ポーズ・動き', gaze: '視線', place: '場所・背景', light: '時間・光', props: '小道具' };
   const NM_TAGF_KEY = { count: ['count'], expr: ['expression', 'expr'], act: ['action', 'pose', 'act'], gaze: ['gaze'], place: ['place', 'background', 'location'], light: ['light', 'lighting', 'time'], props: ['props', 'objects'] };
   // WAI（SeaArt）の既定値（画像生成プロンプト作成ナレッジ §3.2・§3.3）
+  // 画像のモデル（2026-12-02）：wai＝SeaArt（タグ）、grok＝Grok Imagine（英文）、nano＝Nano Banana（英文）
+  const NM_MODELS = { wai: 'SeaArt（WAI-Illustrious）', grok: 'Grok Imagine', nano: 'Nano Banana' };
+  const NM_MEDIUM = { mono: 'black-and-white manga illustration with clean ink lines and screentone shading', color: 'anime-style illustration with clean lines and soft cel shading' };
+  const NANO_RATIOS = [[1, 1], [3, 2], [2, 3], [3, 4], [4, 3], [4, 5], [5, 4], [9, 16], [16, 9], [21, 9]];
+  const GROK_RATIOS = [[1, 1], [3, 2], [2, 3], [4, 3], [3, 4], [16, 9], [9, 16]];
   const WAI_QUALITY = 'masterpiece, best quality, amazing quality';
   const WAI_NEG = 'bad quality, worst quality, worst detail, sketch, censor, nsfw';
   const WAI_SETTINGS = 'Euler a・Steps 25〜30・CFG 5〜7・Clip Skip 2・Hires fix 1.5倍（denoise 0.35〜0.5）';
@@ -6621,12 +6631,13 @@
       shot, angle, count: tf.count, expr: tf.expr, act: tf.act, gaze: tf.gaze, place: tf.place, light: tf.light, props: tf.props,
       ar: nmEnum(k.ar, NM_AR, NM_ALIAS.ar, 'portrait', w, '形'),
       fx: nmEnum(k.fx, NM_FX, NM_ALIAS.fx, 'none', w, '効果線'),
+      en: nmStr(k.en != null ? k.en : k.prose, 3000).replace(/\n+/g, ' '), // 英文のプロンプト（Grok Imagine・Nano Banana）
       scene: nmStr(k.scene, 1000), prompt: nmTagStr(k.other != null ? k.other : k.prompt, NM_MAX.prompt), // prompt＝その他のタグ（前の形のネームでは、コマのタグ全部）
       chars: nmList(k.chars, 8, 40), lines, sfx: nmList(k.sfx, 8, 20),
     };
   }
   // 人物：tags＝見た目（髪・目・体つき）、wear＝服。どちらも Danbooru のタグ
-  function normChar(c) { c = c && typeof c === 'object' ? c : {}; return { name: nmStr(c.name, 40), tags: nmTagStr(c.look != null ? c.look : c.tags, NM_MAX.tags), wear: nmTagStr(c.wear != null ? c.wear : c.outfit, NM_MAX.tags), memo: nmStr(c.memo != null ? c.memo : c.desc, 500) }; }
+  function normChar(c) { c = c && typeof c === 'object' ? c : {}; return { name: nmStr(c.name, 40), tags: nmTagStr(c.look != null ? c.look : c.tags, NM_MAX.tags), wear: nmTagStr(c.wear != null ? c.wear : c.outfit, NM_MAX.tags), en: nmStr(c.en, 1000).replace(/\n+/g, ' '), memo: nmStr(c.memo != null ? c.memo : c.desc, 500) }; }
   function normNemu(n) {
     n = n && typeof n === 'object' ? n : {};
     const o = n.opt || {};
@@ -6634,7 +6645,7 @@
       setting: typeof n.setting === 'string' ? n.setting.slice(0, NM_MAX.setting) : '',
       chars: (Array.isArray(n.chars) ? n.chars : []).map(normChar).slice(0, NM_MAX.chars),
       opt: { pages: Math.round(num(o.pages, 8, 1, 40)), per: NM_PER.includes(o.per) ? o.per : '4〜5', head: nmTagStr(o.head, 500),
-        model: 'wai', color: o.color === 'color' ? 'color' : 'mono', // model：今は SeaArt（WAI）だけ。あとで Grok Imagine・Nano Banana を足す
+        model: NM_MODELS[o.model] ? o.model : 'wai', color: o.color === 'color' ? 'color' : 'mono', styleEn: nmStr(o.styleEn, 300).replace(/\n+/g, ' '),
         quality: typeof o.quality === 'string' ? nmTagStr(o.quality, 300) : WAI_QUALITY, neg: typeof o.neg === 'string' ? nmTagStr(o.neg, 1000) : WAI_NEG },
       title: nmStr(n.title, 100),
       pages: (Array.isArray(n.pages) ? n.pages : []).slice(0, NM_MAX.pages).map((p) => ({ panels: (Array.isArray(p && p.panels) ? p.panels : []).slice(0, NM_MAX.panels).map((k) => normPanel(k)) })),
@@ -6667,7 +6678,29 @@
     }
     return '縦長のページ（B5 くらい。幅:高さ＝1:1.41）';
   }
-  function nmSchemaText() {
+  function nmSchemaText(model) {
+    if (model && model !== 'wai') return `{
+  "title": "この話のタイトル",
+  "characters": [
+    { "name": "人物の名前", "en": "a slim teenage girl with shoulder-length black hair in a blunt bob and red eyes, wearing a white blouse, a black pleated skirt and a red ribbon", "memo": "役どころ（日本語・短く）" }
+  ],
+  "pages": [
+    { "panels": [
+      {
+        "size": "large",
+        "ar": "portrait",
+        "scene": "コマの絵の内容（日本語）",
+        "chars": ["人物の名前"],
+        "shot": "cowboy shot",
+        "angle": "from below",
+        "en": "英語の文章のプロンプト（下の決まりどおり）",
+        "lines": [ { "type": "shout", "who": "人物の名前", "text": "セリフ" } ],
+        "sfx": ["ガタッ"],
+        "fx": "focus"
+      }
+    ] }
+  ]
+}`;
     return `{
   "title": "この話のタイトル",
   "characters": [
@@ -6698,7 +6731,53 @@
   ]
 }`;
   }
-  function nmRulesText() {
+  function nmProseRules(model, color) {
+    const med = NM_MEDIUM[color] || NM_MEDIUM.mono;
+    const common = `- characters の en：人物の見た目を英語の1文で（年齢層・体つき・髪の長さと色と髪型・目の色・服を部位ごとに色と素材で）。コマの en では、その人物が映るたびにこの文をほぼそのまま入れる（どのコマでも同じ見た目にするため）
+- shot・angle は下の決まった言葉で（ネームを読むため）。en の中ではカメラの言葉で書く（close-up, framed from the knees up, low angle, seen from behind など）
+- 絵の中に吹き出し・セリフ・効果音の文字を描かない（アプリが入れる）。文字のない場面として描写する
+- masterpiece, 4k, 8k, ultra detailed, best quality などの品質の言葉・"(word:1.2)" の重み付け・タグの羅列を書かない
+- 否定の一覧を書かず、肯定形で書く（no people ではなく an empty street）
+- 全年齢。露出のある絵にしない
+- 日本語を混ぜない`;
+    if (model === 'grok') return `## 画像生成のプロンプト（Grok Imagine 用・英語の文章）
+各コマの en に、完成した1枚の絵を写真家への指示書のような英語の文章で、4〜6文で書いてください。順番：
+1. 1文目：被写体・その形・何に支えられているか（座る・立つ・もたれる）・場所を1文で
+2. 主要な要素と個数・カメラの角度・視線の入口（焦点）
+3. 具体的な小道具と色面
+4. 光：光源・方向・硬さ（被写体が読める明るさに）
+5. 色：被写体の色と背景の色を分けて
+6. 構図・余白（被写体が画面のどこにいるか）。最後に絵の種類「${med}」を入れる
+- ムード・映画名・避けたいものから書き始めない
+- 欠陥の言葉（no dust, no scratches など）を書かない。否定は個数や特定の物だけ、肯定と対に（one stainless spoon resting on the saucer）
+- 素材は肯定で（brushed steel with fine horizontal grain）。質感の言葉は1回、正しい面にだけ
+${common}`;
+    return `## 画像生成のプロンプト（Nano Banana 用・英語の文章）
+各コマの en に、クリエイティブディレクターの指示書のような英語の文章で、3〜8文で書いてください。キーワードを並べず、場面を物語のように描写する。
+- 「Create a ${med} of 」で始め、被写体（見た目・素材）→ 動作 → 場所・時間・天気 → 構図（画角・カメラの角度・画面の中の位置）→ 光（光源・方向・質）→ 色の順に書く
+- カメラ・光の言葉を具体的に（low-angle shot with shallow depth of field, golden hour backlighting creating long shadows など）。素材は具体的に（suit jacket ではなく navy blue tweed）
+- 比率はアプリが最後に足すので書かない
+${common}`;
+  }
+  function nmRulesText(model, color) {
+    if (model && model !== 'wai') return `## コマ割り・セリフ
+- size：コマの大きさ。"large"（見せ場の大ゴマ）／"medium"／"small"
+- ar：コマの形＝生成する画像の比率。"portrait"（縦長）／"landscape"（横長）／"square"。人物1人は縦長、風景・複数人は横長が向く
+- scene：コマの絵の内容（日本語。ネームを読む人向け）
+- chars：そのコマに映る人物（characters の name と同じ表記）。映らないなら []
+- shot（画角）："extreme close-up"／"close-up"／"portrait"／"upper body"／"cowboy shot"（膝上）／"full body"／"wide shot"／"very wide shot"
+- angle（角度）：""（ふつう）／"from above"／"from below"／"from side"／"from behind"／"dutch angle"／"pov"
+- lines：吹き出しに入るセリフ。読む順に。type は "normal"／"shout"（叫び）／"think"（心の声）／"narration"（ナレーション。who は空）。1つは30字くらいまで
+- sfx：絵に描く擬音・効果音（カタカナ）。なければ []
+- fx：効果線。"none"／"focus"（集中線）／"speed"（スピード線）
+- pages の順がページの順、panels の順が読む順（右上から左へ、上から下へ）
+
+${nmProseRules(model, color)}
+
+### 出す前の見直し
+- 1文目に被写体と場所があるか（ムードから始めていないか）
+- 品質の言葉・否定の羅列・同じ形容の繰り返しがないか
+- 人物の見た目が characters の en と同じか、chars に入れた人物が全員描かれているか`;
     return `## コマ割り・セリフ
 - size：コマの大きさ。"large"（見せ場の大ゴマ）／"medium"／"small"
 - ar：コマの形＝生成する画像の比率。"portrait"（縦長）／"landscape"（横長）／"square"。人物1人は縦長、風景・複数人は横長が向く
@@ -6741,13 +6820,15 @@
   function nmCharsBlock(n) {
     const cs = n.chars.filter((c) => c.name);
     if (!cs.length) return '';
+    if (n.opt.model !== 'wai') return `\n# 決まっている登場人物（name と en は変えずに、そのまま characters に入れてください。空の欄は考えて埋めてください。ほかに要る人物は足してください）\n` +
+      cs.map((c) => `- ${c.name}：en「${c.en || '（まだ）'}」${c.memo ? `（${c.memo.replace(/\n+/g, ' ')}）` : ''}`).join('\n') + '\n';
     return `\n# 決まっている登場人物（name・look・wear は変えずに、そのまま characters に入れてください。空の欄は考えて埋めてください。ほかに要る人物は足してください）\n` +
       cs.map((c) => `- ${c.name}：look「${c.tags || '（まだ）'}」 wear「${c.wear || '（まだ）'}」${c.memo ? `（${c.memo.replace(/\n+/g, ' ')}）` : ''}`).join('\n') + '\n';
   }
   function nmRequestText(e) {
     const n = e.nemu;
     return `あなたは日本の漫画のネーム（コマ割り・構図・セリフの設計）を作る漫画家で、画像生成AIのプロンプトの専門家でもあります。
-下の「設定とプロット」から、${n.opt.pages}ページの漫画のネームを作り、各コマの絵を画像生成AI（SeaArt の WAI-Illustrious-SDXL。Danbooru のタグで学習したアニメ系のモデル）用のタグで書いてください。
+下の「設定とプロット」から、${n.opt.pages}ページの漫画のネームを作り、${n.opt.model === 'wai' ? '各コマの絵を画像生成AI（SeaArt の WAI-Illustrious-SDXL。Danbooru のタグで学習したアニメ系のモデル）用のタグで書いてください。' : `各コマの絵を画像生成AI（${NM_MODELS[n.opt.model]}。英語の文章で指示するモデル）用の英語の文章で書いてください。絵は「${NM_MEDIUM[n.opt.color]}」です。`}
 
 # 条件
 - 右綴じ・右から左に読む日本の漫画。1ページのコマは ${n.opt.per} を目安に。見せ場・感情の山は大ゴマにする
@@ -6757,9 +6838,9 @@
 ${nmCharsBlock(n)}
 # 答えの形
 次の形の JSON だけを、\`\`\`json のコードブロック1つで出してください。前後の説明は要りません。
-${nmSchemaText()}
+${nmSchemaText(n.opt.model)}
 
-${nmRulesText()}
+${nmRulesText(n.opt.model, n.opt.color)}
 
 # 設定とプロット
 ${n.setting.trim() || '（なし）'}
@@ -6772,9 +6853,9 @@ ${errs.map((x) => '- ' + x).join('\n')}
 同じ内容で、決まった形の JSON だけを \`\`\`json のコードブロック1つで、全部出し直してください。
 
 # 答えの形
-${nmSchemaText()}
+${nmSchemaText(e.nemu.opt.model)}
 
-${nmRulesText()}
+${nmRulesText(e.nemu.opt.model, e.nemu.opt.color)}
 ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''}`;
   }
 
@@ -6852,7 +6933,8 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
         <input class="p-select nm-in" data-f="memo" maxlength="500" placeholder="メモ（役どころ）" value="${esc(c.memo)}" style="flex:1">
         <button class="btn small danger" type="button" data-act="del">×</button></div>
       <div class="p-lab-row">見た目（髪・目・体つき）</div><textarea class="p-text nm-in nm-tags" data-f="tags" maxlength="${NM_MAX.tags}" placeholder="例：long hair, black hair, blunt bangs, red eyes, slim">${esc(c.tags)}</textarea>
-      <div class="p-lab-row">服</div><textarea class="p-text nm-in nm-tags" data-f="wear" maxlength="${NM_MAX.tags}" placeholder="例：white blouse, black pleated skirt, red ribbon">${esc(c.wear)}</textarea></div>`).join('')
+      <div class="p-lab-row">服</div><textarea class="p-text nm-in nm-tags" data-f="wear" maxlength="${NM_MAX.tags}" placeholder="例：white blouse, black pleated skirt, red ribbon">${esc(c.wear)}</textarea>
+      <div class="p-lab-row">見た目（英文。Grok Imagine・Nano Banana 用）</div><textarea class="p-text nm-in nm-tags" data-f="en" maxlength="1000" placeholder="例：a slim teenage girl with shoulder-length black hair and red eyes, wearing a white blouse and a black pleated skirt">${esc(c.en)}</textarea></div>`).join('')
       : '<div class="field-hint">まだいません。LLM の答えから入るほか、［＋ 人物］で先に決めておけます（決めた見た目は依頼文に入り、そのまま使ってもらいます）。</div>';
   }
   function nmPanelHead(k) {
@@ -6878,7 +6960,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
         ${k.chars.length ? `<div class="nm-meta">映る人：${esc(k.chars.join('、'))}</div>` : ''}
         ${k.lines.map((l) => `<div class="nm-line">${esc(nmLineText(l))}</div>`).join('')}
         ${k.sfx.length ? `<div class="nm-meta">効果音：${esc(k.sfx.join('、'))}</div>` : ''}
-        <div class="nm-prompt">${esc(nmWai(n, k).pos)}</div></div>`).join('')}
+        <div class="nm-prompt">${esc(nmPrompt(n, k).pos)}</div></div>`).join('')}
     </div>`).join('') + '<div class="p-row"><button class="btn small" type="button" data-act="padd">＋ ページを足す</button></div>'
       : '<div class="field-hint">まだネームがありません。上の依頼文を LLM に渡し、答えを貼って［読み込む］。</div>';
   }
@@ -6902,15 +6984,17 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
         <button class="btn small" type="button" data-act="lup" ${li ? '' : 'disabled'}>↑</button><button class="btn small danger" type="button" data-act="ldel">×</button></div>`).join('')}
       <div class="p-row"><button class="btn small" type="button" data-act="ladd" ${k.lines.length >= NM_MAX.lines ? 'disabled' : ''}>＋ セリフ</button></div>
       <div class="p-row"><label class="p-lab">効果音</label><input class="p-select nm-f" data-f="sfx" maxlength="200" placeholder="「、」で区切る" value="${esc(k.sfx.join('、'))}" style="flex:1"></div>
-      <div class="p-lab-row">画像のタグ（Danbooru のタグを「, 」で。人物の見た目・服はキャラクター表から、品質タグ・画風はアプリがつなげます）</div>
+      <div class="p-lab-row">英文のプロンプト（Grok Imagine・Nano Banana 用）</div><textarea class="p-text nm-f nm-tags" data-f="en" maxlength="3000" rows="3">${esc(k.en)}</textarea>
+      <div class="p-lab-row">画像のタグ（SeaArt 用。Danbooru のタグを「, 」で。人物の見た目・服はキャラクター表から、品質タグ・画風はアプリがつなげます）</div>
       ${NM_TAGF.map((f) => `<div class="p-row nm-tf"><label class="p-lab">${NM_TAGF_LABEL[f]}</label><input class="p-select nm-f nm-tags" data-f="${f}" maxlength="400" value="${esc(k[f])}" style="flex:1;min-width:10em"></div>`).join('')}
       <div class="p-row nm-tf"><label class="p-lab">その他</label><input class="p-select nm-f nm-tags" data-f="prompt" maxlength="${NM_MAX.prompt}" value="${esc(k.prompt)}" style="flex:1;min-width:10em"></div>
-      <div class="nm-prompt">→ ${esc(nmWai(nmEp().nemu, k).pos)}</div>
+      <div class="nm-prompt">→ ${esc(nmPrompt(nmEp().nemu, k).pos)}</div>
     </div>`;
   }
   function nmReadEdit(box, k) {
     const v = (f) => { const el = box.querySelector(`.nm-f[data-f="${f}"]`); return el ? el.value : ''; };
     k.size = NM_SIZE[v('size')] ? v('size') : 'medium'; k.ar = NM_AR[v('ar')] ? v('ar') : 'portrait'; k.fx = NM_FX[v('fx')] ? v('fx') : 'none';
+    k.en = nmStr(v('en'), 3000).replace(/\n+/g, ' ');
     k.shot = nmStr(v('shot'), 40).toLowerCase(); k.angle = nmStr(v('angle'), 40).toLowerCase(); k.scene = nmStr(v('scene'), 1000); k.prompt = nmTagStr(v('prompt'), NM_MAX.prompt);
     NM_TAGF.forEach((f) => { k[f] = nmTagStr(v(f), 400); });
     k.chars = nmList(v('chars'), 8, 40); k.sfx = nmList(v('sfx'), 8, 20);
@@ -6966,7 +7050,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
       n.pages = r.data.pages; n.title = r.data.title; n.importedAt = Date.now();
       r.data.chars.forEach((c) => { // キャラクター表に足す（同じ名前は、空いている欄だけ埋める）
         const have = n.chars.find((x) => x.name === c.name);
-        if (have) { if (!have.tags) have.tags = c.tags; if (!have.wear) have.wear = c.wear; if (!have.memo) have.memo = c.memo; }
+        if (have) { if (!have.tags) have.tags = c.tags; if (!have.wear) have.wear = c.wear; if (!have.en) have.en = c.en; if (!have.memo) have.memo = c.memo; }
         else if (n.chars.length < NM_MAX.chars) n.chars.push(c);
       });
     }, true, true);
@@ -7492,6 +7576,32 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     if (pos.length > 60) warns.push(`タグが多すぎます（${pos.length}）。大事なタグが効きにくくなります`);
     return { pos: pos.join(', '), neg: negU.join(', '), warns };
   }
+  function nearRatio(w, h, list) {
+    const r = Math.log(w / h); let best = list[0], d = 1e9;
+    list.forEach((x) => { const dd = Math.abs(Math.log(x[0] / x[1]) - r); if (dd < d) { d = dd; best = x; } });
+    return best;
+  }
+  // Grok Imagine・Nano Banana のプロンプト（英文）：LLM が書いた文＋画風の文＋（Nano Banana は）比率の文。見直しの注意も
+  function nmProse(n, k, ratio) {
+    const o = n.opt, warns = [];
+    let pos = k.en.trim();
+    if (!pos) warns.push(`英文のプロンプトがありません（依頼文を ${NM_MODELS[o.model]} で出し直すか、［直す］で書いてください）`);
+    if (pos && o.styleEn) pos += (/[.!?]$/.test(pos) ? ' ' : '. ') + o.styleEn.trim();
+    if (pos && o.model === 'nano' && ratio) {
+      const [a, b] = ratio.split(':').map(Number);
+      pos += (/[.!?]$/.test(pos) ? ' ' : '. ') + `${a === b ? 'Square' : a < b ? 'Vertical' : 'Horizontal'} ${ratio} composition.`;
+    }
+    if (/\b(masterpiece|best quality|amazing quality|ultra[- ]detailed|highres|absurdres|[48]k)\b/i.test(k.en)) warns.push('品質の言葉（masterpiece・4k など）が入っています（英文のモデルでは効かず、邪魔になります）');
+    if (/\([^()]+:\s*\d(\.\d+)?\)/.test(k.en)) warns.push('重み付け "(word:1.2)" は使えません（文字として読まれます）');
+    const commas = (k.en.match(/,/g) || []).length, periods = (k.en.match(/[.!?]/g) || []).length;
+    if (k.en && commas > 12 && periods < 2) warns.push('タグの羅列のようです（文章で書くと効きます）');
+    if (((k.en.match(/\b(no|without|not)\b/gi) || []).length) >= 3) warns.push('否定が多いです（肯定形に言い換えると効きます）');
+    if (/[ぁ-んァ-ン一-龥]/.test(k.en)) warns.push('日本語が混ざっています');
+    const missing = k.chars.filter((c) => { const x = n.chars.find((y) => y.name === c); return !x || !x.en; });
+    if (missing.length) warns.push(`英文の見た目がない人物：${missing.join('、')}（キャラクター表で足すと、見た目がそろいやすくなります）`);
+    return { pos, neg: '', warns };
+  }
+  function nmPrompt(n, k, ratio) { return n.opt.model === 'wai' ? nmWai(n, k) : nmProse(n, k, ratio); }
   function nmFileName(pi, ki) { return `p${String(pi + 1).padStart(2, '0')}_k${String(ki + 1).padStart(2, '0')}`; }
   async function nmPromptRows(e) {
     const n = e.nemu, sizes = new Map();
@@ -7504,8 +7614,10 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     n.pages.forEach((p, pi) => p.panels.forEach((k, ki) => {
       const pid = built[pi] && built[pi].panels[ki], sz = pid && sizes.get(pid);
       const shape = sz || (k.ar === 'landscape' ? { w: 3, h: 2 } : k.ar === 'square' ? { w: 1, h: 1 } : { w: 2, h: 3 });
-      const res = waiSize(shape.w, shape.h), r = nmWai(n, k);
-      rows.push({ pi, ki, file: nmFileName(pi, ki), res: `${res[0]}×${res[1]}`, ratio: nmRatio(shape.w, shape.h), size: sz ? `${Math.round(sz.w)}×${Math.round(sz.h)}` : '', pos: r.pos, neg: r.neg, warns: r.warns, scene: k.scene });
+      const model = n.opt.model, res = waiSize(shape.w, shape.h);
+      const rr = model === 'nano' ? nearRatio(shape.w, shape.h, NANO_RATIOS) : model === 'grok' ? nearRatio(shape.w, shape.h, GROK_RATIOS) : null;
+      const ratio = rr ? `${rr[0]}:${rr[1]}` : nmRatio(shape.w, shape.h), r = nmPrompt(n, k, ratio);
+      rows.push({ pi, ki, file: nmFileName(pi, ki), res: model === 'wai' ? `${res[0]}×${res[1]}` : `比率 ${ratio}`, ratio, size: sz ? `${Math.round(sz.w)}×${Math.round(sz.h)}` : '', pos: r.pos, neg: r.neg, warns: r.warns, scene: k.scene });
     }));
     return rows;
   }
@@ -7513,15 +7625,27 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
   async function renderNmPrompts() {
     const e = nmEp(); if (!e) return;
     nmRowsCache = await nmPromptRows(e);
-    $('nmPrompts').innerHTML = `<div class="field-hint">SeaArt の設定の目安：${esc(WAI_SETTINGS)}。解像度はコマの形に近い SDXL の推奨サイズです（低い解像度は品質が大きく落ちます）。</div>` + nmRowsCache.map((r, i) => `<div class="nm-panel" data-i="${i}">
-      <div class="nm-ph"><b>${r.pi + 1}-${r.ki + 1}</b> ${esc(r.file)}・${esc(r.res)}（${esc(r.ratio)}${r.size ? `・コマ ${esc(r.size)}` : ''}）<span class="spacer"></span><button class="btn small primary" type="button" data-act="pos">プロンプト</button><button class="btn small" type="button" data-act="neg">ネガティブ</button></div>
+    const model = nmEp().nemu.opt.model, wai = model === 'wai';
+    $('nmPrompts').innerHTML = `<div class="field-hint">${esc(nmModelHint(model))}</div>` + nmRowsCache.map((r, i) => `<div class="nm-panel" data-i="${i}">
+      <div class="nm-ph"><b>${r.pi + 1}-${r.ki + 1}</b> ${esc(r.file)}・${esc(r.res)}${(() => { const x = [wai ? r.ratio : '', r.size ? 'コマ ' + r.size : ''].filter(Boolean); return x.length ? esc('（' + x.join('・') + '）') : ''; })()}<span class="spacer"></span><button class="btn small primary" type="button" data-act="pos">プロンプト</button>${wai ? '<button class="btn small" type="button" data-act="neg">ネガティブ</button>' : ''}</div>
       ${r.scene ? `<div class="nm-meta">${esc(r.scene)}</div>` : ''}
       ${r.warns.length ? `<div class="nm-meta" style="color:var(--amber)">⚠ ${esc(r.warns.join('／'))}</div>` : ''}
       <div class="nm-prompt">${esc(r.pos) || '（プロンプトなし）'}</div>
-      <div class="nm-prompt" style="opacity:.75">ネガティブ：${esc(r.neg)}</div></div>`).join('');
+      ${wai ? `<div class="nm-prompt" style="opacity:.75">ネガティブ：${esc(r.neg)}</div>` : ''}</div>`).join('');
     $('nmPrompts').hidden = false;
   }
+  function nmModelHint(model) {
+    if (model === 'grok') return 'Grok Imagine：英文のプロンプトをそのまま貼ります。比率は Grok の画面で、ここに出した比率を選んでください（シリーズはそろえる）。直したいときは新しく作るより「変える所 → 同じに保つ物」の順の編集の文で。ネガティブはありません。';
+    if (model === 'nano') return 'Nano Banana：英文のプロンプト（最後に比率の文が入っています）をそのまま貼ります。人物をそろえたいときは、前に作った画像を参照画像として添え、どの画像を何に使うかを言葉で書くと効きます。ネガティブはありません。';
+    return `SeaArt の設定の目安：${WAI_SETTINGS}。解像度はコマの形に近い SDXL の推奨サイズです（低い解像度は品質が大きく落ちます）。`;
+  }
   function renderNmPromptOpts(n) {
+    $('nmModel').querySelectorAll('.btn').forEach((b) => b.classList.toggle('is-on', b.dataset.v === n.opt.model));
+    $('nmModelLabel').textContent = NM_MODELS[n.opt.model];
+    $('nmWaiOpts').hidden = n.opt.model !== 'wai'; $('nmProseOpts').hidden = n.opt.model === 'wai';
+    setVal('nmStyleEn', n.opt.styleEn || '');
+    $('nmPromptDesc').textContent = n.opt.model === 'wai' ? 'SeaArt（WAI-Illustrious）向けに、コマごとに「人数 → 人物の見た目 → 服 → 表情 → ポーズ → 視線 → 画角 → 角度 → 場所 → 小道具 → 光 → 画風 → 品質タグ」の順でつなげ、ネガティブと推奨の解像度も出します（同じタグは1つに。1人のコマは solo を足し、2人以上は外す）。'
+      : `${NM_MODELS[n.opt.model]} 向けに、LLM が書いた英文のプロンプトに画風の文${n.opt.model === 'nano' ? 'と比率の文' : ''}を足します。品質の言葉・重み付け・否定の羅列・日本語が入っていたら注意を出します。`;
     $('nmColor').querySelectorAll('.btn').forEach((b) => b.classList.toggle('is-on', b.dataset.v === n.opt.color));
     setVal('nmQuality', n.opt.quality); setVal('nmNeg', n.opt.neg); setVal('nmHead', n.opt.head || '');
   }
@@ -7530,6 +7654,14 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
   $('nmHead').addEventListener('change', () => nmOptSave((n) => { n.opt.head = nmTagStr($('nmHead').value, 500); }));
   $('nmQuality').addEventListener('change', () => nmOptSave((n) => { n.opt.quality = nmTagStr($('nmQuality').value, 300); }));
   $('nmNeg').addEventListener('change', () => nmOptSave((n) => { n.opt.neg = nmTagStr($('nmNeg').value, 1000); }));
+  $('nmModel').addEventListener('click', (ev) => {
+    const b = ev.target.closest('.btn'); if (!b) return;
+    nmOptSave((n) => { n.opt.model = NM_MODELS[b.dataset.v] ? b.dataset.v : 'wai'; }).then(() => {
+      const n = nmEp().nemu, need = n.opt.model === 'wai' ? n.pages.some((p) => p.panels.some((k) => !k.count && !k.expr && !k.prompt)) : n.pages.some((p) => p.panels.some((k) => !k.en));
+      showToast(`画像のモデルを ${NM_MODELS[n.opt.model]} にしました` + (n.pages.length && need ? '。今のネームにはこのモデル用のプロンプトがないコマがあります（依頼文を出し直すと入ります）' : ''));
+    });
+  });
+  $('nmStyleEn').addEventListener('change', () => nmOptSave((n) => { n.opt.styleEn = nmStr($('nmStyleEn').value, 300).replace(/\n+/g, ' '); }));
   $('nmColor').addEventListener('click', (ev) => { const b = ev.target.closest('.btn'); if (b) nmOptSave((n) => { n.opt.color = b.dataset.v === 'color' ? 'color' : 'mono'; }); });
   $('nmWaiReset').addEventListener('click', () => nmOptSave((n) => { n.opt.quality = WAI_QUALITY; n.opt.neg = WAI_NEG; }).then(() => showToast('品質タグとネガティブを既定に戻しました')));
   $('nmPrompts').addEventListener('click', (ev) => {
@@ -7541,7 +7673,8 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
   $('nmPromptAll').addEventListener('click', async () => {
     const e = nmEp(); if (!e) return;
     const rows = await nmPromptRows(e);
-    nmCopy(`SeaArt（WAI-Illustrious）：${WAI_SETTINGS}\n\n` + rows.map((r) => `■ ${r.file}（${r.res}・${r.ratio}）${r.scene ? ' ' + r.scene : ''}\nプロンプト：${r.pos}\nネガティブ：${r.neg}`).join('\n\n'), '全部のプロンプト');
+    const wai = e.nemu.opt.model === 'wai';
+    nmCopy(`${NM_MODELS[e.nemu.opt.model]}：${nmModelHint(e.nemu.opt.model)}\n\n` + rows.map((r) => `■ ${r.file}（${wai ? r.res + '・' : ''}${r.ratio}）${r.scene ? ' ' + r.scene : ''}\nプロンプト：${r.pos}${wai ? `\nネガティブ：${r.neg}` : ''}`).join('\n\n'), '全部のプロンプト');
   });
 
   // 画像をファイル名でまとめて入れる（p01_k02.png ＝ 1ページ目の2コマ目。1-2.png・01_02.png も可）
