@@ -124,7 +124,9 @@
   .cat-empty { font-size: 11px; color: var(--text-faint); padding: 14px 12px; border: 1px dashed var(--line); line-height: 1.7; }
 
   /* カードの大きさ：Shift＋ホイールで変える（--card-min。端末ごとに覚える） */
-  #boardView { --card-min: 180px; }
+  #boardView { --card-min: 180px; touch-action: pan-x pan-y; } /* 二本指の広げる・つまむはブラウザの拡大ではなく、カードの大きさに使う */
+  .menu-size { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; font-size: 12px; color: var(--text-dim); }
+  .menu-size .ms-label { margin-right: auto; }
   .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min), 100%), 1fr)); gap: 14px; }
   .p-card {
     --brand: var(--line-soft);
@@ -473,6 +475,12 @@
         <button class="menu-panel-item" data-menu="brand" type="button">ブランドの管理</button>
         <button class="menu-panel-item" data-menu="workbench" type="button">ワークベンチの管理</button>
         <button class="menu-panel-item" data-menu="cardorder" type="button">カードの並べ替え</button>
+        <div class="menu-size">
+          <span class="ms-label">カードの大きさ</span>
+          <button class="icon-btn sm" data-size="-1" type="button" title="小さく" aria-label="カードを小さく">−</button>
+          <button class="icon-btn sm" data-size="1" type="button" title="大きく" aria-label="カードを大きく">＋</button>
+          <button class="btn small" data-size="0" type="button" title="標準の大きさに戻す">標準</button>
+        </div>
         <button class="menu-panel-item" data-menu="stats" type="button">今週の達成</button>
         <div class="menu-sep"></div>
         <button class="menu-panel-item danger" data-menu="projdel" type="button">プロジェクトを削除</button>
@@ -815,6 +823,21 @@
     boardView._lastZoom = now;
     setCardSize(cardMin + (d < 0 ? CARD_STEP : -CARD_STEP));
   }, { passive: false });
+  // スマホ：二本指で広げると大きく、つまむと小さく（Shift＋ホイールと同じ幅・同じ段で変える）
+  let pinch = null;
+  const touchDist = (ts) => Math.hypot(ts[0].clientX - ts[1].clientX, ts[0].clientY - ts[1].clientY);
+  boardView.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 2) pinch = { d: Math.max(1, touchDist(e.touches)), base: cardMin };
+  }, { passive: true });
+  boardView.addEventListener('touchmove', (e) => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const v = Math.round(pinch.base * (touchDist(e.touches) / pinch.d) / CARD_STEP) * CARD_STEP;
+    setCardSize(v, true);
+  }, { passive: false });
+  const endPinch = (e) => { if (e.touches.length < 2) pinch = null; };
+  boardView.addEventListener('touchend', endPinch);
+  boardView.addEventListener('touchcancel', endPinch);
   const toastEl = $('toast');
   let toastTimer = 0;
 
@@ -862,9 +885,14 @@
   let cardMin = (() => { const v = parseInt(lsGet(CARD_SIZE_KEY), 10); return Number.isFinite(v) ? Math.min(CARD_MAX, Math.max(CARD_MIN, v)) : CARD_DEFAULT; })();
   function applyCardSize() { document.getElementById('boardView').style.setProperty('--card-min', cardMin + 'px'); }
   let cardSaveTimer = 0;
-  function setCardSize(v) {
+  // quiet：端に着いても知らせない（二本指で広げている途中は、何度も出さない）
+  function setCardSize(v, quiet) {
     const next = Math.min(CARD_MAX, Math.max(CARD_MIN, v));
-    if (next === cardMin) { showToast(next === CARD_MAX ? 'これ以上は大きくできません' : 'これ以上は小さくできません'); return; }
+    if (next === cardMin) {
+      if (quiet) return;
+      showToast(v === CARD_DEFAULT ? '標準の大きさです' : next === CARD_MAX ? 'これ以上は大きくできません' : 'これ以上は小さくできません');
+      return;
+    }
     cardMin = next; applyCardSize();
     showToast(`カードの大きさ ${Math.round(cardMin / CARD_DEFAULT * 100)}%`);
     clearTimeout(cardSaveTimer); cardSaveTimer = setTimeout(() => lsSet(CARD_SIZE_KEY, String(cardMin)), 300);
@@ -1984,6 +2012,12 @@
   });
   document.addEventListener('click', (e) => { if (isOpen(menuPanel) && !e.target.closest('.menu-wrap')) closeMenu(); });
   menuPanel.addEventListener('click', (e) => {
+    const sz = e.target.closest('[data-size]');
+    if (sz) { // 大きさのボタンはメニューを閉じずに何度でも押せる
+      const d = Number(sz.dataset.size);
+      setCardSize(d === 0 ? CARD_DEFAULT : cardMin + d * CARD_STEP);
+      return;
+    }
     const b = e.target.closest('[data-menu]');
     if (!b) return;
     closeMenu();
