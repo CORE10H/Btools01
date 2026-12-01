@@ -505,6 +505,15 @@
   .p-more > summary::after { content: '▾'; color: var(--text-faint); }
   .p-more[open] > summary { margin-bottom: 8px; border-style: solid; border-color: var(--d-edge); }
   .p-more[open] > summary::after { content: '▴'; }
+  /* ネームの画面のタブ */
+  .nm-steps { position: sticky; top: -18px; z-index: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 4px -4px 12px; padding: 6px 4px;
+    background: var(--panel); border-bottom: 1px solid var(--d-edge); }
+  .nm-steps button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 52px; padding: 6px 2px; border: 0; border-radius: 12px; background: none; color: var(--text-dim); font: 500 11px var(--font-body); cursor: pointer; }
+  .nm-steps button b { width: 22px; height: 22px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font: 700 12px var(--font-display); background: rgba(var(--text-rgb), .07); color: var(--text-dim); }
+  .nm-steps button.is-done b { background: rgba(var(--cyan-rgb), .18); color: var(--cyan); }
+  .nm-steps button.is-on { color: var(--text); background: rgba(var(--cyan-rgb), .1); box-shadow: inset 0 0 0 1px rgba(var(--cyan-rgb), .35); }
+  .nm-steps button.is-on b { background: var(--cyan); color: var(--on-accent); }
+  .nm-next { display: flex; justify-content: flex-end; margin: 18px 0 4px; }
   /* 説明をしまう（☰「説明を出す」で出す）。id の付いたものは、その時の様子を出す欄なのでしまわない */
   body.hints-off .field-hint:not([id]), body.hints-off .p-hint:not([id]), body.hints-off .note-box:not([id]), body.hints-off .menu-note { display: none !important; }
   @media (max-width: 760px) {
@@ -911,6 +920,18 @@
       <div id="ePick" style="max-height:34vh;overflow-y:auto"></div>
       <div class="p-row"><button class="btn small primary" id="ePickOk" type="button">足す</button><button class="btn small" id="ePickCancel" type="button">やめる</button></div>
     </div>
+    <div class="modal-footer">
+      <button class="btn danger" id="eDel" type="button">この話を削除</button>
+      <span class="spacer"></span>
+      <button class="btn primary" id="eOutOpen" type="button">書き出す…</button>
+    </div>
+  </div>
+</div>
+
+<!-- 話のまとめて書き出す（2026-12-02 話の画面から分けた） -->
+<div class="modal-overlay" id="mEpOut">
+  <div class="modal wide">
+    <div class="modal-head"><span class="modal-title" id="eOutTitle">まとめて書き出す</span><button class="modal-close" type="button" data-close>✕</button></div>
     <div class="sub-title">ページ番号</div>
     <div class="p-row"><label class="p-check"><input type="checkbox" id="eNbOn"> ページ番号を入れる</label><label class="p-lab" style="width:auto">最初の番号</label><input type="number" id="eNbStart" min="0" max="9999" step="1" style="width:70px"></div>
     <div class="p-row" id="eNbRow"><label class="p-lab">場所</label><span class="seg seg-wrap" id="eNbPos"><button class="btn" type="button" data-v="bc">下の真ん中</button><button class="btn" type="button" data-v="out">外側</button><button class="btn" type="button" data-v="br">右下</button><button class="btn" type="button" data-v="bl">左下</button></span></div>
@@ -928,7 +949,7 @@
     </div>
     <div class="field-hint" id="eOutInfo"></div>
     <div class="modal-footer">
-      <button class="btn danger" id="eDel" type="button">この話を削除</button>
+      <button class="btn" id="eOutBack" type="button">← 話に戻る</button>
       <span class="spacer"></span>
       <button class="btn" id="eShare" type="button">共有</button>
       <button class="btn primary" id="eSave" type="button">書き出す</button>
@@ -940,10 +961,17 @@
 <div class="modal-overlay" id="mNm">
   <div class="modal wide">
     <div class="modal-head"><span class="modal-title" id="nmTitle"></span><button class="modal-close" type="button" data-close>✕</button></div>
-    <div class="note-box">設定・プロットから、LLM（Claude・ChatGPT など）にネーム（コマ割り・構図・セリフ）と、コマごとの画像プロンプトを作ってもらいます。<br>① 設定・プロットを書く（MANUSCRIPT から読み込むこともできます）→ ②［依頼文をコピー］して LLM に貼る → ③ LLM の答えをコピーして［📋 貼り付けて読み込む］（または欄に貼って［読み込む］）→ ④ 下の一覧で読んで直す。<br>APIキーは使いません。この端末だけに置きます（話と一緒）。</div>
+    <div class="note-box">設定・プロットから、LLM（Claude・ChatGPT など）にネーム（コマ割り・構図・セリフ）と、コマごとの画像プロンプトを作ってもらいます。上のタブを左から順に進めます。APIキーは使いません。この端末だけに置きます（話と一緒）。</div>
     <div class="p-row"><button class="btn small" id="nmBack" type="button">← 話に戻る</button><span class="spacer" style="flex:1"></span><button class="btn small" id="nmUndo" type="button" hidden>ひとつ前に戻す</button></div>
+    <nav class="nm-steps" id="nmSteps" aria-label="段階">
+      <button type="button" data-step="1"><b>1</b><span>設定</span></button>
+      <button type="button" data-step="2"><b>2</b><span>依頼</span></button>
+      <button type="button" data-step="3"><b>3</b><span>ネーム</span></button>
+      <button type="button" data-step="4"><b>4</b><span>画像</span></button>
+    </nav>
 
-    <div class="sub-title at-head"><span>① 設定・プロット <span id="nmSetCount"></span></span><span class="lh-tools"><button class="btn small" id="nmMs" type="button">MANUSCRIPT から読み込む</button></span></div>
+    <section class="nm-step" data-step="1">
+    <div class="sub-title at-head"><span>設定・プロット <span id="nmSetCount"></span></span><span class="lh-tools"><button class="btn small" id="nmMs" type="button">MANUSCRIPT から読み込む</button></span></div>
     <div class="field-group" id="nmMsBox" hidden>
       <div class="field-hint">作品を選ぶと「設定とプロット」と設定集を写し、設定集の人物（名前・画像生成プロンプト）をキャラクター表に入れます。MANUSCRIPT の側は読むだけで、変えません。</div>
       <div id="nmMsList" style="max-height:34vh;overflow-y:auto"></div>
@@ -955,26 +983,32 @@
     <div class="sub-title at-head"><span>キャラクター表（見た目のタグ）</span><span class="lh-tools"><button class="btn small" id="nmCharAdd" type="button">＋ 人物</button></span></div>
     <div class="field-hint">見た目のタグは、どのコマのプロンプトにも同じようにつなげます（顔や服がコマごとに変わりにくくするため）。</div>
     <div id="nmChars"></div>
+      <div class="nm-next"><button class="btn" type="button" data-next="2">次へ：依頼文を作る</button></div>
+    </section>
 
-    <div class="sub-title">② 依頼文</div>
+    <section class="nm-step" data-step="2">
+    <div class="sub-title">依頼文</div>
     <div class="p-row"><label class="p-lab">ページ数</label><input type="number" id="nmPages" min="1" max="40" step="1" style="width:70px">
       <label class="p-lab" style="width:auto">1ページのコマ</label><select id="nmPer" class="p-select"><option value="3〜4">3〜4</option><option value="4〜5">4〜5</option><option value="5〜6">5〜6</option></select></div>
     <div class="p-row"><label class="p-lab">画像のモデル</label><span class="seg seg-wrap" id="nmModel"><button class="btn" type="button" data-v="wai">SeaArt</button><button class="btn" type="button" data-v="grok">Grok Imagine</button><button class="btn" type="button" data-v="nano">Nano Banana</button></span></div>
-    <div class="field-hint">モデルで依頼文が変わります（SeaArt＝Danbooru のタグ、Grok Imagine・Nano Banana＝英語の文章）。あとでモデルを変えたときは、依頼文を出し直してください。白黒／カラーは⑥で選びます。</div>
+    <div class="field-hint">モデルで依頼文が変わります（SeaArt＝Danbooru のタグ、Grok Imagine・Nano Banana＝英語の文章）。あとでモデルを変えたときは、依頼文を出し直してください。白黒／カラーは「画像」のタブで選びます。</div>
     <div class="field-hint" id="nmRatio"></div>
     <div class="p-row"><button class="btn primary" id="nmReq" type="button">依頼文をコピー</button></div>
     <textarea class="p-text" id="nmReqView" rows="6" readonly hidden></textarea>
 
-    <div class="sub-title">③ LLM の答えを貼る</div>
+    <div class="sub-title">LLM の答えを貼る</div>
     <textarea class="p-text" id="nmPaste" rows="5" maxlength="200000" placeholder="LLM の答え（JSON）をそのまま貼り付け"></textarea>
     <div class="p-row"><button class="btn primary" id="nmClipLoad" type="button" hidden>📋 貼り付けて読み込む</button><button class="btn primary" id="nmLoad" type="button">読み込む</button><button class="btn small" id="nmFix" type="button" hidden>出し直しの依頼文をコピー</button></div>
     <div id="nmMsg"></div>
+      <div class="nm-next"><button class="btn" type="button" data-next="3">次へ：ネームを読む・直す</button></div>
+    </section>
 
-    <div class="sub-title">④ ネーム <span id="nmSum"></span></div>
+    <section class="nm-step" data-step="3">
+    <div class="sub-title">ネーム <span id="nmSum"></span></div>
     <div id="nmList"></div>
 
     <div id="nmBuildBox" hidden>
-      <div class="sub-title">⑤ ネームから話を作る</div>
+      <div class="sub-title">ネームから話を作る</div>
       <div class="field-hint">ネームのページごとに漫画のページを作り、この話の最後に足します。コマ割りは大きさと形から選び（大ゴマ・横長は1段、縦長は2つ並べる。右から読む順）、セリフを吹き出しに、効果音を文字に（素材パックに同じ名前の素材があればそれを貼る）、効果線をコマに入れます。絵のないコマには、絵の内容を薄く出します（編集の画面だけ。書き出しません）。</div>
       <div class="p-row"><label class="p-lab">大きさ</label><select id="nmSize" class="p-select" style="flex:1"></select></div>
       <div class="p-row"><label class="p-check"><input type="checkbox" id="nmOptBub" checked> 吹き出し</label><label class="p-check"><input type="checkbox" id="nmOptVert" checked> 縦書き</label><label class="p-check"><input type="checkbox" id="nmOptSfx" checked> 効果音</label><label class="p-check"><input type="checkbox" id="nmOptFx" checked> 効果線</label></div>
@@ -982,12 +1016,16 @@
       <div class="p-row"><button class="btn primary" id="nmBuild" type="button">ネームから話を作る</button><button class="btn" id="nmSync" type="button" hidden>ネームの直しを写す</button></div>
       <div class="field-hint" id="nmSyncHint" hidden>［ネームの直しを写す］：作ったあとにネームで直したセリフ・効果音・効果線・絵の内容だけを、作ったページに写します（ページで直した文字や動かした吹き出しは、ネームが変わっていなければそのまま）。コマの数が変わったページは、そのページだけ作り直せます。</div>
       <div id="nmSyncMsg"></div>
+      <div class="nm-next"><button class="btn" type="button" data-next="4">次へ：プロンプト・画像</button></div>
     </div>
+    </section>
 
+    <section class="nm-step" data-step="4">
+    <div class="field-hint" id="nmStep4Empty">ネームを読み込むと、ここにコマごとのプロンプトが出ます（「依頼」のタブで）。</div>
     <div id="nmPromptBox" hidden>
-      <div class="sub-title">⑥ プロンプトの一覧</div>
-      <div class="field-hint"><span id="nmPromptDesc"></span>生成した画像は、ファイル名を p01_k02.png（1ページ目の2コマ目）のようにして保存しておくと、⑦でまとめて入れられます。</div>
-      <div class="p-row"><label class="p-lab">モデル</label><span class="p-hint" style="margin:0" id="nmModelLabel"></span><span class="p-hint" style="margin:0">（変えるのは②で）</span></div>
+      <div class="sub-title">プロンプトの一覧</div>
+      <div class="field-hint"><span id="nmPromptDesc"></span>生成した画像は、ファイル名を p01_k02.png（1ページ目の2コマ目）のようにして保存しておくと、下の「画像をまとめて入れる」で入れられます。</div>
+      <div class="p-row"><label class="p-lab">モデル</label><span class="p-hint" style="margin:0" id="nmModelLabel"></span><span class="p-hint" style="margin:0">（変えるのは「依頼」のタブで）</span></div>
       <div class="p-row"><label class="p-lab">色</label><span class="seg" id="nmColor"><button class="btn" type="button" data-v="mono">白黒の漫画</button><button class="btn" type="button" data-v="color">カラー</button></span></div>
       <div id="nmProseOpts" hidden><div class="p-row"><label class="p-lab">画風の文</label><input class="p-select nm-tags" id="nmStyleEn" maxlength="300" placeholder="例：Soft pastel palette with gentle film grain.（なくてよい）" style="flex:1"></div></div>
       <div id="nmWaiOpts">
@@ -1002,12 +1040,14 @@
     </div>
 
     <div id="nmImgBox" hidden>
-      <div class="sub-title">⑦ 画像をまとめて入れる</div>
+      <div class="sub-title">画像をまとめて入れる</div>
       <div class="field-hint">ファイル名で入れるコマを決めます：p01_k02.png（1ページ目の2コマ目）。1-2.png・01_02.png でも入ります。画像はコマいっぱいに入れるので、位置や大きさはページを開いて整えてください。</div>
       <div class="p-row"><label class="p-check"><input type="checkbox" id="nmOptFit" checked> 入れたコマの吹き出しを、絵の空いたところへ動かす</label></div>
       <div class="p-row"><button class="btn primary" id="nmImgPick" type="button">画像を選ぶ（いくつでも）</button><button class="btn" id="nmFit" type="button">吹き出しを絵に合わせて動かす（全部のページ）</button></div>
       <div id="nmImgMsg"></div>
     </div>
+    <div class="field-hint" id="nmImgEmpty" hidden>「ネーム」のタブで話を作ると、ここで画像をファイル名でまとめて入れられます。</div>
+    </section>
   </div>
 </div>
 <input type="file" id="nmImgFile" accept="image/*" hidden multiple>
@@ -6830,7 +6870,7 @@
   function renderEp() {
     const e = curEp(); if (!e) return;
     revokeEpUrls();
-    $('eTitle').textContent = e.name;
+    $('eTitle').textContent = e.name; $('eOutTitle').textContent = `まとめて書き出す：${e.name}`;
     const pages = e.pages.map((id) => projects.find((p) => p.id === id)).filter(Boolean);
     $('eCount').textContent = `（${pages.length}）`;
     $('ePages').innerHTML = pages.length ? pages.map((p, i) => `<div class="lib-row" data-id="${esc(p.id)}"><div class="lr-img">${thumbHtml(p)}</div>
@@ -6890,6 +6930,12 @@
     await loadEpisodes(); closeModal('mEp'); renderList(); renderEps(); openModal('mEps');
     showToast('話を削除しました（ページはそのまま残っています）');
   }));
+  $('eOutOpen').addEventListener('click', () => {
+    const e = curEp(); if (!e) return;
+    if (!e.pages.some((id) => projects.some((p) => p.id === id))) { showToast('まだページがありません', true); return; }
+    renderEp(); closeModal('mEp'); openModal('mEpOut');
+  });
+  $('eOutBack').addEventListener('click', () => { closeModal('mEpOut'); renderEp(); openModal('mEp'); });
   $('eAddNew').addEventListener('click', () => { pendingEp = epId; closeModal('mEp'); openMangaMaker(); });
   $('eAddPick').addEventListener('click', () => {
     const e = curEp(); if (!e) return;
@@ -7278,11 +7324,27 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     try { await saveEp(e); } catch (_) { showToast('保存できませんでした', true); }
     if (rerender !== false) renderNemu();
   }
+  // ネームの画面のタブ（1 設定・2 依頼・読み込み・3 ネーム・4 画像）。2026-12-02
+  let nmStep = 1;
+  function showNmStep(n, scroll) {
+    nmStep = clamp(Math.round(n) || 1, 1, 4);
+    document.querySelectorAll('#mNm .nm-step').forEach((el) => { el.hidden = +el.dataset.step !== nmStep; });
+    $('nmSteps').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', +b.dataset.step === nmStep));
+    if (nmStep === 4 && !$('nmPrompts').hidden) renderNmPrompts();
+    if (scroll !== false) { const m = $('mNm').querySelector('.modal'); if (m) m.scrollTop = 0; }
+  }
+  function nmStepDone(e) { // どこまで済んだか（タブに印を付ける）
+    const n = e.nemu;
+    return { 1: !!n.setting.trim(), 2: n.pages.length > 0, 3: nmBuiltAlive(n).length > 0 };
+  }
+  function nmFirstStep(e) { const d = nmStepDone(e); return !d[1] ? 1 : !d[2] ? 2 : !d[3] ? 3 : 4; }
+  $('nmSteps').addEventListener('click', (ev) => { const b = ev.target.closest('[data-step]'); if (b) showNmStep(+b.dataset.step); });
+  $('mNm').addEventListener('click', (ev) => { const b = ev.target.closest('[data-next]'); if (b) showNmStep(+b.dataset.next); });
   function openNemu() {
     const e = nmEp(); if (!e) return;
     nmEdit = null; nmLast = null; $('nmPrompts').hidden = true; $('nmImgMsg').innerHTML = ''; $('nmSyncMsg').innerHTML = ''; delete $('nmSize').dataset.touched;
     $('nmPaste').value = ''; $('nmMsg').innerHTML = ''; $('nmFix').hidden = true; $('nmReqView').hidden = true; $('nmMsBox').hidden = true;
-    closeModal('mEp'); renderNemu(); openModal('mNm');
+    closeModal('mEp'); renderNemu(); showNmStep(nmFirstStep(e)); openModal('mNm');
   }
   function renderNemu() {
     const e = nmEp(); if (!e) return;
@@ -7297,6 +7359,8 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     $('nmRatio').textContent = 'ページの形：' + nmRatioText(e);
     $('nmUndo').hidden = !e.nemuPrev;
     renderNmChars(n); renderNmList(n); renderNmBuild(e);
+    const done = nmStepDone(e);
+    $('nmSteps').querySelectorAll('button').forEach((b) => b.classList.toggle('is-done', !!done[b.dataset.step]));
     if (!$('nmPrompts').hidden) renderNmPrompts();
   }
   function renderNmChars(n) {
@@ -7329,7 +7393,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
       ${p.panels.map((k, ki) => nmEdit === `${pi}:${ki}` ? nmEditHtml(k, pi, ki) : `<div class="nm-panel" data-k="${ki}">
         <div class="nm-ph"><b>${pi + 1}-${ki + 1}</b> ${esc(nmPanelHead(k))}<span class="spacer"></span>
           <button class="btn small" type="button" data-act="kup" ${ki ? '' : 'disabled'}>↑</button><button class="btn small" type="button" data-act="kdown" ${ki < p.panels.length - 1 ? '' : 'disabled'}>↓</button>
-          <button class="btn small primary" type="button" data-act="kedit">直す</button></div>
+          <button class="btn small" type="button" data-act="kedit">直す</button></div>
         ${k.scene ? `<div class="nm-scene">${esc(k.scene)}</div>` : ''}
         ${k.chars.length ? `<div class="nm-meta">映る人：${esc(k.chars.join('、'))}</div>` : ''}
         ${k.lines.map((l) => `<div class="nm-line">${esc(nmLineText(l))}</div>`).join('')}
@@ -7432,6 +7496,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     $('nmMsg').innerHTML = `<div class="nm-ok">${r.data.pages.length} ページ・${total} コマを読み込みました。</div>` + (r.warns.length ? '<div class="field-hint">気になったところ（読み込みはしています）：</div>' + list(r.warns, '') : '');
     $('nmFix').hidden = !r.warns.length;
     $('nmPaste').value = '';
+    if (!r.warns.length) { showNmStep(3); showToast(`${r.data.pages.length} ページのネームを読み込みました`); }
   });
   // 貼り付けボタン（2026-11-28）：クリップボードの文を欄に入れて、そのまま読み込む（置き換えるときは読み込む側で確かめる）
   $('nmClipLoad').hidden = !(navigator.clipboard && navigator.clipboard.readText);
@@ -7646,6 +7711,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     $('nmImgBox').hidden = !alive.length;
     $('nmSync').hidden = $('nmSyncHint').hidden = !alive.length;
     $('nmPromptBox').hidden = !n.pages.length;
+    $('nmStep4Empty').hidden = !!n.pages.length; $('nmImgEmpty').hidden = !n.pages.length || !!alive.length;
     renderNmPromptOpts(n);
   }
   $('nmSize').addEventListener('change', () => { $('nmSize').dataset.touched = '1'; });
@@ -7682,7 +7748,8 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     } catch (err) { showToast('作れませんでした：' + (err && err.message || err), true); }
     finally { busy(false); }
     renderNemu();
-    if (made.length) showToast(`${made.length} ページ作りました。下の「プロンプトの一覧」で画像を作り、「画像をまとめて入れる」で入れます` + (cuts.length ? `（${cuts.join('・')} は重ねられる数（${MAX_LAYERS}）を超えた分を省きました）` : ''));
+    if (made.length) showNmStep(4);
+    if (made.length) showToast(`${made.length} ページ作りました。「画像」のタブでプロンプトをコピーして画像を作り、ファイル名でまとめて入れます` + (cuts.length ? `（${cuts.join('・')} は重ねられる数（${MAX_LAYERS}）を超えた分を省きました）` : ''));
   });
 
   /* ---- 6. ネームの直しを、作ったページに写す（2026-12-02）----
