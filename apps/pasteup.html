@@ -515,6 +515,8 @@
           <div class="p-sec" id="secText">
             <div class="p-sec-title">文字</div>
             <textarea class="p-text" id="pText" maxlength="2000" placeholder="ここに文字を入れる（改行もできます）"></textarea>
+            <div class="p-row"><input type="color" id="pRichColor" value="#e0182d" title="色"><button class="btn small" id="pRichColorBtn" type="button">選んだ字に色</button><button class="btn small" id="pRubyBtn" type="button">選んだ字にルビ</button><button class="btn small" id="pRichClear" type="button">色・ルビを外す</button></div>
+            <div class="p-hint">書き方：&lt;#ff0000&gt;赤い字&lt;/&gt;・｜漢字《かんじ》（漢字だけなら 漢字《かんじ》）。縦書きでは、半角の数字2〜3桁と !? は自動で横に並べます（縦中横）。</div>
             <div class="p-row"><label class="p-lab">書体</label><select id="pFont"></select>
               <label class="p-check"><input type="checkbox" id="pBold"> 太字</label></div>
             <div class="p-row"><label class="p-lab">大きさ</label><input type="range" id="pSizeR" min="8" max="400" step="1"><input type="number" id="pSize" min="4" max="1500" step="1"></div>
@@ -1698,29 +1700,66 @@
   const V_ROT = new Set([...'ー－―—‐-~～〜…‥「」『』（）()【】〔〕［］[]｛｝{}〈〉《》<>＜＞＝=：:；;→←↑↓']);
   const V_PUNCT = new Set([...'、。，．,.']);
   const V_SMALL = new Set([...'ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ']);
+  /* 文字の書き方（2026-12-02）：
+     ・文字の一部の色：<#ff0000>赤い字</>（<#f00> も可。</> で元の色に戻す）
+     ・ルビ：｜漢字《かんじ》（｜は半角の | でも可）。漢字だけなら 漢字《かんじ》 でもよい（なろう・カクヨムと同じ書き方）
+     ・縦中横：縦書きのとき、半角の数字2〜3桁と !? !! ?? ?!（全角も）を1マスに横に並べる（自動）
+     1行は「マス」の並び：{ t:文字, c:色|null, ruby:{ text, n:何マスにかかるか }（最初のマスだけ）, g:ルビの組, tcy:縦中横 } */
+  const RICH_RE = /<#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})>|<\/>|[｜|]([^｜|《》\n]{1,20})《([^《》\n]{1,30})》|([\u4E00-\u9FFF々〆ヵヶ]{1,20})《([^《》\n]{1,30})》/g;
+  function stripRich(t) {
+    return String(t || '').replace(/<#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})>|<\/>/g, '').replace(/[｜|]([^｜|《》\n]{1,20})《[^《》\n]{1,30}》/g, '$1').replace(/([\u4E00-\u9FFF々〆ヵヶ]{1,20})《[^《》\n]{1,30}》/g, '$1');
+  }
+  function parseRich(text, vertical) {
+    const lines = [[]]; let color = null, g = 0, m, last = 0;
+    const push = (str, gid) => { for (const ch of str) { if (ch === '\n') { lines.push([]); continue; } lines[lines.length - 1].push({ t: ch, c: color, g: gid || 0 }); } };
+    RICH_RE.lastIndex = 0;
+    while ((m = RICH_RE.exec(text))) {
+      push(text.slice(last, m.index)); last = RICH_RE.lastIndex;
+      if (m[1]) color = '#' + (m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1]).toLowerCase();
+      else if (m[0] === '</>') color = null;
+      else {
+        const base = m[2] || m[4], rb = m[3] || m[5], line = lines[lines.length - 1], at = line.length;
+        g++; push(base, g);
+        if (line.length > at) line[at].ruby = { text: rb, n: line.length - at };
+      }
+    }
+    push(text.slice(last));
+    return vertical ? lines.map(tcyMerge) : lines;
+  }
+  const TCY_MARK = { '!': '!', '?': '?', '！': '!', '？': '?' };
+  function tcyMerge(cells) { // 縦中横：数字2〜3桁・!? の組を1マスに（ルビのかかったマス・色の違うマスはまとめない）
+    const out = [];
+    for (let i = 0; i < cells.length;) {
+      const c = cells[i], kind = /^[0-9]$/.test(c.t) ? 'd' : TCY_MARK[c.t] ? 'm' : '';
+      if (!kind || c.g) { out.push(c); i++; continue; }
+      let j = i;
+      while (j < cells.length && !cells[j].g && cells[j].c === c.c && (kind === 'd' ? /^[0-9]$/.test(cells[j].t) : !!TCY_MARK[cells[j].t])) j++;
+      const n = j - i;
+      if ((kind === 'd' && n >= 2 && n <= 3) || (kind === 'm' && n === 2)) { out.push({ t: cells.slice(i, j).map((x) => TCY_MARK[x.t] || x.t).join(''), c: c.c, g: 0, tcy: true }); i = j; }
+      else { for (let k = i; k < j; k++) out.push(cells[k]); i = j; }
+    }
+    return out;
+  }
   function layoutText(L) {
     const st = L.st, size = st.size;
     const text = L.text || '';
-    const lines = text.split('\n').map((s) => [...s]);
+    const lines = parseRich(text, st.vertical);
     mctx.font = fontCss(st);
     const lsPx = st.ls * size;
-    const empty = !text.trim();
+    const empty = !stripRich(text).trim();
+    const rp = lines.some((cs) => cs.some((c) => c.ruby)) ? size * 0.5 : 0; // ルビの分の場所
     if (!st.vertical) {
-      const lineH = size * st.lh;
-      const widths = lines.map((chars) => {
-        if (!chars.length) return 0;
-        if (!lsPx) return mctx.measureText(chars.join('')).width;
-        return chars.reduce((a, c) => a + mctx.measureText(c).width, 0) + lsPx * (chars.length - 1);
-      });
-      let tw = Math.max(0, ...widths), th = size + (lines.length - 1) * lineH;
+      const lineH = size * st.lh + rp;
+      const widths = lines.map((cs) => (cs.length ? cs.reduce((a, c) => a + mctx.measureText(c.t).width, 0) + lsPx * (cs.length - 1) : 0));
+      let tw = Math.max(0, ...widths), th = size + rp + (lines.length - 1) * lineH;
       if (empty) tw = Math.max(tw, size * 3);
-      return { lines, widths, tw: Math.max(tw, size * 0.5), th, lineH, lsPx, empty };
+      return { lines, widths, tw: Math.max(tw, size * 0.5), th, lineH, lsPx, empty, rp };
     }
-    const colW = size * st.lh, step = size + lsPx;
-    const lens = lines.map((chars) => chars.length ? chars.length * size + (chars.length - 1) * lsPx : 0);
-    let th = Math.max(0, ...lens), tw = size + (lines.length - 1) * colW;
+    const colW = size * st.lh + rp, step = size + lsPx;
+    const lens = lines.map((cs) => (cs.length ? cs.length * size + (cs.length - 1) * lsPx : 0));
+    let th = Math.max(0, ...lens), tw = size + rp + (lines.length - 1) * colW;
     if (empty) th = Math.max(th, size * 3);
-    return { lines, lens, tw, th: Math.max(th, size * 0.5), colW, step, lsPx, empty };
+    return { lines, lens, tw, th: Math.max(th, size * 0.5), colW, step, lsPx, empty, rp };
   }
 
   // 枠の大きさ（当たり判定・選択の枠にも使う）
@@ -2000,33 +2039,49 @@
         ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = size * 0.18 * k; ctx.shadowOffsetX = size * 0.05 * k; ctx.shadowOffsetY = size * 0.08 * k;
       }
       if (pass === 'stroke') { ctx.strokeStyle = st.strokeC; ctx.lineWidth = st.strokeW * 2; } else ctx.fillStyle = st.color;
-      const draw = (s, x, y) => (pass === 'stroke' ? ctx.strokeText(s, x, y) : ctx.fillText(s, x, y));
+      const font = fontCss(st), rs = size * 0.45, rfont = fontCss(st, rs);
+      const draw = (s, x, y, c) => { if (pass === 'stroke') ctx.strokeText(s, x, y); else { ctx.fillStyle = c || st.color; ctx.fillText(s, x, y); } };
+      // ルビ：base の範囲（横書きは x0〜x0+span、縦書きは y0〜y0+span）にそろえて、小さい字を並べる
+      const drawRuby = (rb, a0, span, cross, vertical, c) => {
+        const chars = [...rb]; if (!chars.length) return;
+        ctx.save(); ctx.font = rfont; ctx.textAlign = 'center';
+        const w = chars.length * rs, gap = w < span ? span / chars.length : rs, start = w < span ? a0 : a0 + span / 2 - w / 2;
+        chars.forEach((ch, k) => { const p = start + (k + 0.5) * gap; if (vertical) draw(ch, cross, p, c); else draw(ch, p, cross, c); });
+        ctx.restore(); ctx.font = font;
+      };
       if (!st.vertical) {
-        lay.lines.forEach((chars, i) => {
-          if (!chars.length) return;
-          const y = -lay.th / 2 + i * lay.lineH + size / 2;
+        lay.lines.forEach((cells, i) => {
+          if (!cells.length) return;
+          const y = -lay.th / 2 + lay.rp + i * lay.lineH + size / 2;
           const lw = lay.widths[i];
           let x = st.align === 'left' ? -lay.tw / 2 : st.align === 'right' ? lay.tw / 2 - lw : -lw / 2;
-          if (!lay.lsPx) { ctx.textAlign = 'left'; draw(chars.join(''), x, y); return; }
           ctx.textAlign = 'left';
-          chars.forEach((c) => { draw(c, x, y); x += ctx.measureText(c).width + lay.lsPx; });
+          const xs = cells.map((c) => { const x0 = x; x += ctx.measureText(c.t).width + lay.lsPx; return x0; });
+          cells.forEach((c, j) => {
+            draw(c.t, xs[j], y, c.c);
+            if (c.ruby) { const e = Math.min(cells.length, j + c.ruby.n) - 1, span = xs[e] + ctx.measureText(cells[e].t).width - xs[j]; drawRuby(c.ruby.text, xs[j], span, y - size / 2 - rs * 0.6, false, c.c); }
+          });
         });
       } else {
         ctx.textAlign = 'center';
-        lay.lines.forEach((chars, i) => {
-          if (!chars.length) return;
-          const x = lay.tw / 2 - size / 2 - i * lay.colW;
+        lay.lines.forEach((cells, i) => {
+          if (!cells.length) return;
+          const x = lay.tw / 2 - lay.rp - size / 2 - i * lay.colW;
           const len = lay.lens[i];
           const y0 = st.align === 'left' ? -lay.th / 2 : st.align === 'right' ? lay.th / 2 - len : -len / 2;
-          chars.forEach((c, j) => {
-            const cy = y0 + j * lay.step + size / 2;
-            if (V_ROT.has(c)) {
-              ctx.save(); ctx.translate(x, cy); ctx.rotate(Math.PI / 2); draw(c, 0, 0); ctx.restore();
+          cells.forEach((cl, j) => {
+            const c = cl.t, cy = y0 + j * lay.step + size / 2;
+            if (cl.tcy) { // 縦中横：1マスの幅に収まるよう横を縮める
+              const w = ctx.measureText(c).width, k = w > size * 0.98 ? size * 0.98 / w : 1;
+              ctx.save(); ctx.translate(x, cy); ctx.scale(k, 1); draw(c, 0, 0, cl.c); ctx.restore();
+            } else if (V_ROT.has(c)) {
+              ctx.save(); ctx.translate(x, cy); ctx.rotate(Math.PI / 2); draw(c, 0, 0, cl.c); ctx.restore();
             } else if (V_PUNCT.has(c)) {
-              draw(c, x + size * 0.6, cy - size * 0.55);
+              draw(c, x + size * 0.6, cy - size * 0.55, cl.c);
             } else if (V_SMALL.has(c)) {
-              draw(c, x + size * 0.1, cy - size * 0.1);
-            } else draw(c, x, cy);
+              draw(c, x + size * 0.1, cy - size * 0.1, cl.c);
+            } else draw(c, x, cy, cl.c);
+            if (cl.ruby) { const n = Math.min(cells.length - j, cl.ruby.n); drawRuby(cl.ruby.text, y0 + j * lay.step, n * size + (n - 1) * lay.lsPx, x + size / 2 + rs * 0.6, true, cl.c); }
           });
         });
       }
@@ -3552,7 +3607,7 @@
     if (L.type === 'panel') { const n = cur ? cur.layers.filter((P) => P.type === 'panel').indexOf(L) + 1 : 0; return `コマ ${n || ''}` + (L.img ? `（${L.img.name}）` : '（空）'); }
     if (L.type === 'lines') return LINE_LABEL[L.mode] || '効果線';
     if (L.type === 'mosaic') return MOSAIC_LABEL[L.mode] + (L.shape === 'ellipse' ? '（だ円）' : L.shape === 'brush' ? '（なぞり）' : '（四角）');
-    const t = (L.text || '').split('\n').find((s) => s.trim()) || '（空の文字）';
+    const t = stripRich(L.text || '').split('\n').find((s) => s.trim()) || '（空の文字）';
     return t.slice(0, 30);
   }
   function renderLayerList() {
@@ -3842,6 +3897,38 @@
     ensureFonts([L], 3000).then(requestRender);
   });
   $('pText').addEventListener('blur', () => commitHist());
+  // 文字の一部の色・ルビ（2026-12-02）：文字の欄で選んだところを書き方の印で囲む
+  function richEdit(fn) {
+    const L = selLayer(), ta = $('pText'); if (!L || L.type !== 'text') return;
+    const a = ta.selectionStart, b = ta.selectionEnd, v = ta.value;
+    const r = fn(v, a, b); if (!r) return;
+    if (r.text.length > MAX_TEXT) { showToast(`文字は ${MAX_TEXT} 字までです`, true); return; }
+    commitHist();
+    ta.value = r.text; ta.focus(); ta.setSelectionRange(r.a, r.b);
+    L.text = r.text; changed(true); ensureFonts([L], 3000).then(requestRender);
+  }
+  $('pRichColorBtn').addEventListener('click', () => richEdit((v, a, b) => {
+    if (a === b) { showToast('色を付ける字を、文字の欄で選んでください', true); return null; }
+    const sel = v.slice(a, b);
+    if (/[\n]/.test(sel) && sel.split('\n').length > 1) { /* 改行をまたいでもよい（色は行をまたいで続く） */ }
+    const open = `<${$('pRichColor').value.toLowerCase()}>`.replace('<#', '<#');
+    const t = v.slice(0, a) + open + sel + '</>' + v.slice(b);
+    return { text: t, a: a + open.length, b: a + open.length + sel.length };
+  }));
+  $('pRubyBtn').addEventListener('click', async () => {
+    const ta = $('pText'), a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b);
+    if (a === b || /[\n｜|《》<>]/.test(sel) || [...sel].length > 20) { showToast('ルビを付ける字（20字まで・1行の中）を、文字の欄で選んでください', true); return; }
+    const rb = await promptBox(`「${sel}」のルビ（読み）`, ''); if (!rb) return;
+    const clean = rb.replace(/[《》\n]/g, '').slice(0, 30); if (!clean) return;
+    ta.setSelectionRange(a, b);
+    richEdit((v) => { const ins = `｜${sel}《${clean}》`; return { text: v.slice(0, a) + ins + v.slice(b), a: a + 1, b: a + 1 + sel.length }; });
+  });
+  $('pRichClear').addEventListener('click', () => richEdit((v, a, b) => {
+    const whole = a === b, part = whole ? v : v.slice(a, b), out = stripRich(part);
+    if (out === part) { showToast(whole ? '色・ルビはありません' : '選んだところに色・ルビはありません（選ばずに押すと全部外します）'); return null; }
+    const t = whole ? out : v.slice(0, a) + out + v.slice(b);
+    return { text: t, a: whole ? 0 : a, b: whole ? 0 : a + out.length };
+  }));
   function bindInput(id, ev, apply) {
     $(id).addEventListener(ev, () => {
       const L = selLayer(); if (!L || L.type !== 'text') return;
