@@ -71,4 +71,5 @@ REELWORKS の作り直し（D 案）で決めた質感を、ほかのアプリ�
 - モーダルの箱はインラインで `background` を書いているアプリがあるため、重ねる絵（`background-image`）・角・縁の色だけ `!important` にしている
 - 動きを減らす設定の端末では、モーダルの出てくる動きと押したときの沈みを止める
 - 数字（`input[type=number]`・`output`・`code` など）は字詰めしない（桁がずれないように）
-- 読み込んでいるアプリ：FIELDNOTES（`memo.html`、2026-12-02 試し）。REELWORKS は自前の CSS で D 案になっているので読み込まない
+- 強調色は `--look-acc`（＝`--brand-accent` があればそれ、なければ `--cyan`）。PROMPTGALLERY RED は赤のまま（`mkred.pl` を直さずに済む）
+- 読み込んでいるアプリ（2026-12-02）：FIELDNOTES（先に試して実機で及第点）→ DISCOTICA・DONE MORE・LIBRARIUM・MANUSCRIPT・MINDFRAME・PROMPT GALLERY（RED も作り直しで）・RECON・SCAFFOLD・SCRIBIT・STAMPWORKS・TAGFORGE。REELWORKS と PASTEUP は自前の CSS で D 案になっているので読み込まない
