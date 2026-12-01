@@ -2037,9 +2037,11 @@
      保存しない：開くたび・変えるたびに作品・章・設定集から計算する（データの形・同期の版を変えない。端末の間で食い違わない）。
      いまここ＝途中の工程があればその最初。なければ、済んだいちばん先より後ろの、まだの最初。
      それより前のまだの工程は「飛ばした」（ネタ・素材は飛ばしてよい工程なので、せかさない） */
+  // w：一覧のカードの進み具合の帯での幅の割合（2026-12-01〜。ユーザー：「等分だと、手間のかかる本文と推敲が帯の中で少なく見える。合わせて5割くらいに」。
+  // ネタ1・プロット1・素材1・本文2・完成（推敲）2・本棚1 ＝ 本文と推敲で 4/8 ＝ 50%）
   const PROG_STEPS = [
-    { key: 'neta', label: 'ネタ' }, { key: 'plot', label: 'プロット' }, { key: 'assets', label: '素材' },
-    { key: 'final', label: '本文' }, { key: 'done', label: '完成' }, { key: 'book', label: '本棚' },
+    { key: 'neta', label: 'ネタ', w: 1 }, { key: 'plot', label: 'プロット', w: 1 }, { key: 'assets', label: '素材', w: 1 },
+    { key: 'final', label: '本文', w: 2 }, { key: 'done', label: '完成', w: 2 }, { key: 'book', label: '本棚', w: 1 },
   ];
   // 3 素材が済んだか：振り分け先（キービジュアル・章・設定集の画像生成プロンプト）のどれかが入っている
   const assetsDone = (w, chs) => !!w.kvPrompt.trim() || chs.some((c) => c.imgPrompt.trim()) || loreOf(w.id).some((l) => l.imgPrompt.trim());
@@ -3604,7 +3606,7 @@
       const p = progressOf(w);
       const bar = p.steps.map((s, i) => {
         const cls = s.done ? 'is-done' : [s.part ? 'is-part' : '', i === p.cur ? 'is-cur' : ''].join(' ').trim();
-        return `<i class="${cls}"${s.part ? ` style="--p:${Math.round(s.ratio * 100)}%"` : ''}></i>`;
+        return `<i class="${cls}" style="flex-grow:${s.w}${s.part ? `;--p:${Math.round(s.ratio * 100)}%` : ''}"></i>`;
       }).join('');
       const ago = formatAgo(w.updatedAt);
       const pick = worksSelecting ? ` is-selectable${worksPicked.has(w.id) ? ' is-picked' : ''}" aria-pressed="${worksPicked.has(w.id)}` : '';
