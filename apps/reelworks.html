@@ -120,10 +120,21 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000;border-radiu
 .knob{position:absolute;top:1px;left:-9px;width:20px;height:18px;border-radius:5px 5px 10px 10px;background:linear-gradient(180deg,#ff6b95,#ff2f6e);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 8px rgba(255,47,110,.6);pointer-events:auto;touch-action:none;cursor:grab}
 .knob::after{content:"";position:absolute;left:-10px;right:-10px;top:-6px;bottom:-10px}
 /* ダイアログ（プロジェクト一覧） */
-#projDlg{position:fixed;inset:0;background:rgba(0,0,0,.66);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:30}
-#projDlg.open{display:flex}
-#projDlg .pbox{background:var(--surf);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:14px 16px;width:min(94vw,480px);max-height:82dvh;overflow:auto;box-shadow:var(--hi),0 20px 50px rgba(0,0,0,.7)}
-#projDlg h4{margin:0 0 8px;font-size:15px}
+#projDlg,#relDlg{position:fixed;inset:0;background:rgba(0,0,0,.66);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:30}
+#projDlg.open,#relDlg.open{display:flex}
+#projDlg .pbox,#relDlg .pbox{background:var(--surf);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:14px 16px;width:min(94vw,480px);max-height:82dvh;overflow:auto;box-shadow:var(--hi),0 20px 50px rgba(0,0,0,.7)}
+#projDlg h4,#relDlg h4{margin:0 0 8px;font-size:15px}
+#relDlg .rexp{margin:0 0 8px;font-size:12px;line-height:1.6;color:var(--ink2)}
+#relDlg .rexp b{color:var(--acc)}
+.rrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px;margin:8px 0;border-radius:12px;background:rgba(255,255,255,.025);box-shadow:inset 0 0 0 1px rgba(255,107,107,.35)}
+.rrow.ok{box-shadow:inset 0 0 0 1px rgba(94,240,190,.35);opacity:.8}
+.rchip{padding:4px 8px;border-radius:8px;font:700 11px var(--f-body);background:rgba(255,255,255,.06);box-shadow:var(--hi);white-space:nowrap}
+.rinfo{display:flex;flex-direction:column;min-width:0}
+.rinfo b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rinfo small{font-size:11px;color:var(--dim)}
+.rst{font-size:12px;font-weight:700;color:var(--grn);white-space:nowrap}
+.rfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
+.warnchip{height:32px;min-height:0;padding:0 10px;border-radius:10px;font-size:12px;font-weight:700;color:#ffd27a;background:linear-gradient(180deg,rgba(255,176,32,.22),rgba(255,176,32,.1));box-shadow:inset 0 0 0 1px rgba(255,176,32,.45),var(--hi);white-space:nowrap}
 .prow{border-radius:12px;padding:10px;margin:8px 0;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;background:rgba(255,255,255,.025);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 .prow.cur{box-shadow:inset 0 0 0 1px rgba(0,240,208,.45)}
 .prow input{width:100%;min-width:0;padding:6px 8px;font:inherit}
@@ -209,6 +220,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 <header class="hdr">
   <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#03241f"/><circle cx="12" cy="12" r="2" fill="#19f7da"/><circle cx="12" cy="7" r="1.6" fill="#19f7da"/><circle cx="16.3" cy="14.5" r="1.6" fill="#19f7da"/><circle cx="7.7" cy="14.5" r="1.6" fill="#19f7da"/></svg></span>
   <div class="nm"><b>Reelworks</b><span id="hdrProj">新しいプロジェクト</span></div>
+  <button id="hdrMissing" class="warnchip hidden" title="つながっていない素材をつなぎ直す"></button>
   <span class="sp"></span>
   <button id="hdrExport" class="pri" disabled><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>書き出し</button>
 </header>
@@ -230,7 +242,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
     <div style="display:flex;gap:6px;align-items:center"><select id="bgMode" style="flex:1"><option value="color">単色</option><option value="blur">ぼかし</option></select><input type="color" id="bgColor" value="#000000" style="width:44px;height:38px;padding:2px;background:none;border:1px solid var(--rw-line);border-radius:6px"></div>
     <div id="bgDimRow" style="display:none"><div class="mh">ぼかし背景の暗さ</div><input type="range" id="bgDim" min="0" max="85" value="50" style="width:100%"></div>
     <div class="mh">プロジェクト（編集の中身は自動で保存）</div>
-    <button data-add="p">プロジェクト一覧</button><button data-add="r">素材を選び直す</button>
+    <button data-add="p">プロジェクト一覧</button><button data-add="r">素材をつなぎ直す</button>
     <div class="mh">音声</div>
     <div style="display:flex;gap:6px;align-items:center"><span style="font-size:12px;color:var(--dim)">形式</span><select id="exFmt" style="flex:1"><option value="m4a">M4A（小さい・AAC）</option><option value="wav">WAV（劣化なし・大きい）</option></select></div>
     <button data-add="x">動画から音声を抜き出す</button>
@@ -267,6 +279,14 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 <input id="fAudio" type="file" accept="audio/*" multiple hidden>
 <input id="fVoice" type="file" accept="audio/*" multiple hidden>
 <input id="fRelink" type="file" accept="video/*,image/*,audio/*" multiple hidden>
+<input id="fRelinkOne" type="file" hidden>
+<div id="relDlg" role="dialog" aria-labelledby="relTitle"><div class="pbox">
+  <h4 id="relTitle">素材をつなぎ直す</h4>
+  <p class="rexp">REELWORKS は、動画・画像・音声のファイルそのものは保存していません（端末の容量を使わないため）。<b>使っていたのと同じファイルを選ぶ</b>と、元どおりにつながります。</p>
+  <p class="rexp">「まとめて選ぶ」は、ファイルを全部まとめて選べば名前で自動でつなぎます。名前を変えたファイルは、その行の「選ぶ」で1つずつ選んでください。</p>
+  <div id="relList"></div>
+  <div class="rfoot"><button id="relDone">あとで</button><button id="relAll" class="pri">まとめて選ぶ</button></div>
+</div></div>
 <div id="projDlg"><div class="pbox"><h4>プロジェクト</h4>
   <div style="font-size:12px;color:var(--dim)">編集の中身（並べ方・トリム・テキスト・声・BGM の設定）は自動で保存します。素材のファイルは保存しないので、開いたら「素材を選び直す」で同じファイルを選んでください。</div>
   <div id="projList"></div>
@@ -359,7 +379,7 @@ function tcParts(s){s=Math.max(0,s);const m=Math.floor(s/60),ss=Math.floor(s%60)
 /* スライダーの中身の長さ（光る部分）。値が変わるたびに合わせる */
 function setP(el){if(el&&el.type==='range'){const mn=+el.min||0,mx=+el.max||100;el.style.setProperty('--p',((+el.value-mn)/(mx-mn||1)*100)+'%')}}
 document.addEventListener('input',e=>setP(e.target));
-function updHdr(){const e=$('hdrProj');if(e)e.textContent=curName||'新しいプロジェクト';const x=$('hdrExport'),b=$('export');if(x&&b)x.disabled=b.disabled}
+function updHdr(){const e=$('hdrProj');if(e)e.textContent=curName||'新しいプロジェクト';const mc=$('hdrMissing');if(mc){const n=missingNames().length;mc.classList.toggle('hidden',!n);mc.textContent='⚠ 素材 '+n}const x=$('hdrExport'),b=$('export');if(x&&b)x.disabled=b.disabled}
 /* 帯の波形：声は読み込んだ音から、BGM は wavePeaks（BGM のトリムと同じ）から。棒の数は1本の帯で最大600 */
 const vPeaks=new WeakMap(),bPeaks=new Map(),bWant=new Set();
 function pkMax(p){if(p.mx==null){let m=0.05;for(const v of p)if(v>m)m=v;p.mx=m}return p.mx}
@@ -1142,7 +1162,7 @@ $('play').onclick=async()=>{
   runFrom(ph);
 };
 $('export').onclick=async()=>{
-  if(missingNames().length){toast('つながっていない素材があります（⚙→素材を選び直す）');return}
+  if(missingNames().length){{toast('つながっていない素材があります');openRelink()};return}
   if($('exMode').value!=='rt'){const r=await fastExport();if(r!=='fallback')return}
   if(!window.MediaRecorder||!cv.captureStream){toast('このブラウザは書き出しに対応していません');return}
   ensureAudio();bgmWarm();await actx.resume();closeDl();
@@ -1481,7 +1501,7 @@ function renderMem(){
 /* ---------- プロジェクトの保存 ----------
    編集の中身（クリップの並び・トリム・補正、テキスト、声、BGM の設定、画面の比率と余白）を IndexedDB（sideops_reelworks）に自動で保存する。
    素材のファイル（動画・画像・音声）は保存しない（大きいため。ユーザーが B 案を選んだ。2026-11-30）。素材には名前とサイズの印（src）を付けておき、
-   開き直したら「素材を選び直す」で選んだファイルを印で照らし合わせてつなぎ直す（名前とサイズが同じもの → なければ名前が同じもの）。
+   開き直したら「素材をつなぎ直す」画面で選んだファイルを印で照らし合わせてつなぎ直す（名前とサイズが同じもの → なければ名前が同じもの）。
    同期（js/sync.js の DB_RULES）には入れない＝端末ごと。素材が端末にしかないため */
 const PDB='sideops_reelworks',PDB_VER=1;
 function mkey(f){return{name:f.name,size:f.size}}
@@ -1528,38 +1548,68 @@ function applyProj(rec){
   if(rec&&missingNames().length)showRelink();
 }
 function missingNames(){const m=new Set();for(const c of clips)if(c.missing)m.add(c.src.name);for(const n of voices)if(n.missing)m.add(n.src.name);for(const b of bgms)if(b.missing)m.add(b.src.name);return[...m]}
-function showRelink(){
-  const m=missingNames();if(!m.length)return;closeDl();
-  const d=$('dl');d.innerHTML=`<div>素材が ${m.length} 個つながっていません（${esc(m.slice(0,3).join('、'))}${m.length>3?' ほか':''}）</div><div style="display:flex;gap:8px;margin-top:8px"><button id="dlRelink" class="pri" style="min-height:32px">素材を選び直す</button><button id="dlx" style="min-height:32px">あとで</button></div>`;
-  d.classList.add('open');$('dlx').onclick=closeDl;$('dlRelink').onclick=()=>{closeDl();relinkPick()};
+/* ---------- 素材をつなぎ直す（2026-12-01 作り直し：前は小さな案内とファイル選びだけで分かりにくかった） ----------
+   プロジェクトを開いて素材がつながっていないときは、専用の画面を出す：どの素材が・どこで使われていて・つながったかを一覧にし、
+   「選ぶ」で1つずつ（名前が変わっていてもよい）、「まとめて選ぶ」で名前とサイズ（なければ名前）で自動につなぐ。
+   ヘッダーの「⚠ 素材 N」からいつでも開ける。つないだ素材は、今の編集と元に戻すの控えの両方を直す（元に戻しても外れないように） */
+const RL_TYPE={video:['動画','#00f0d0','video/*'],img:['画像','#00f0d0','image/*'],voice:['声','#ff5c8d','audio/*'],bgm:['BGM','#5ef0be','audio/*']};
+let rlAll=[],rlPick=-1;
+function needList(){
+  const m=new Map(),add=(o,type,where)=>{const k=keyStr(o.src);if(!m.has(k))m.set(k,{k,type,src:o.src,uses:{},done:false});const e=m.get(k);e.uses[where]=(e.uses[where]||0)+1};
+  for(const c of clips)if(c.missing)add(c,c.kind==='img'?'img':'video','動画トラック');
+  for(const n of voices)if(n.missing)add(n,'voice','声トラック');
+  for(const b of bgms)if(b.missing)add(b,'bgm','BGMトラック');
+  return[...m.values()];
 }
-function relinkPick(){if(running)return;if(!missingNames().length){toast('つながっていない素材はありません');return}$('fRelink').click()}
-/* 選んだファイルを、つながっていない素材と照らし合わせてつなぐ。今の編集と元に戻すの控えの両方を直す（元に戻しても外れないように） */
-$('fRelink').onchange=async e=>{
-  const files=[...e.target.files];e.target.value='';if(!files.length||running)return;
-  const need=new Map();
-  for(const c of clips)if(c.missing)need.set(keyStr(c.src),{type:c.kind==='img'?'img':'video',src:c.src});
-  for(const n of voices)if(n.missing)need.set(keyStr(n.src),{type:'voice',src:n.src});
-  for(const b of bgms)if(b.missing)need.set(keyStr(b.src),{type:'bgm',src:b.src});
-  let ok=0,diff=0;toast('素材をつないでいます…');
-  for(const [k,nd] of need){
-    const f=files.find(x=>x.name===nd.src.name&&x.size===nd.src.size)||files.find(x=>x.name===nd.src.name);
-    if(!f)continue;
-    const pt=await loadMedia(nd.type,f);if(!pt){toast(f.name+' は読み込めませんでした');continue}
-    if(f.size!==nd.src.size)diff++;
-    const fix=o=>{if(!o||!o.missing||keyStr(o.src)!==k)return;Object.assign(o,pt,{missing:false});
-      if(nd.type==='video'){o.end=Math.min(o.end,o.dur);o.start=Math.min(o.start,o.end-0.2);if(o.start<0)o.start=0}
-      if(nd.type==='voice'||nd.type==='bgm'){o.out=Math.min(o.out,o.dur);o.off=Math.min(o.off,Math.max(0,o.out-0.2))}};
-    for(const c of clips)fix(c);for(const n of voices)fix(n);for(const b of bgms)fix(b);
-    for(const h of hist){h.clips.forEach(fix);h.voices.forEach(fix);h.bgms.forEach(fix)}
-    if(nd.type==='video'){const c=clips.find(x=>keyStr(x.src)===k);if(c)queueThumbs(c)}
-    ok++;
-  }
+function showRelink(){openRelink()}
+function relinkPick(){if(running)return;if(!missingNames().length){toast('つながっていない素材はありません');return}openRelink()}
+function openRelink(){if(running)return;rlAll=needList();if(!rlAll.length){toast('つながっていない素材はありません');return}closeDl();$('addMenu').classList.remove('open');renderRelink();$('relDlg').classList.add('open')}
+function closeRelink(){$('relDlg').classList.remove('open');rlPick=-1}
+function renderRelink(){
+  const left=rlAll.filter(e=>!e.done).length;
+  $('relTitle').textContent=left?`素材をつなぎ直す（あと ${left} 個）`:'すべての素材がつながりました';
+  $('relList').innerHTML=rlAll.map((e,i)=>{const t=RL_TYPE[e.type],uses=Object.entries(e.uses).map(([w,n])=>w+(n>1?` ${n}か所`:'')).join('・');
+    return `<div class="rrow${e.done?' ok':''}"><span class="rchip" style="color:${t[1]}">${t[0]}</span><div class="rinfo"><b>${esc(e.src.name)}</b><small>${e.src.size>=1048576?(e.src.size/1048576).toFixed(1)+'MB':Math.max(1,Math.round(e.src.size/1024))+'KB'}・${uses}${e.renamed?`・${esc(e.renamed)} でつないだ`:''}</small></div>`
+      +(e.done?'<span class="rst">つながった</span>':`<button data-rel="${i}">選ぶ</button>`)+'</div>'}).join('');
+  $('relAll').classList.toggle('hidden',!left);$('relDone').textContent=left?'あとで':'閉じる';
+}
+// 1つの素材に、選んだファイルをつなぐ。種類が違うファイル（動画の所に音声など）は断る
+async function relinkOne(e,f){
+  const pre={video:'video/',img:'image/',voice:'audio/',bgm:'audio/'}[e.type];
+  if(f.type&&!f.type.startsWith(pre)&&!(e.type!=='img'&&e.type!=='video'&&f.type.startsWith('video/'))){toast(f.name+' は'+RL_TYPE[e.type][0]+'のファイルではありません');return false}
+  const pt=await loadMedia(e.type,f);if(!pt){toast(f.name+' は読み込めませんでした');return false}
+  const nk=mkey(f),k=e.k;
+  const fix=o=>{if(!o||!o.missing||keyStr(o.src)!==k)return;Object.assign(o,pt,{missing:false,src:nk});
+    if(e.type==='video'){o.end=Math.min(o.end,o.dur);o.start=Math.min(o.start,o.end-0.2);if(o.start<0)o.start=0}
+    if(e.type==='voice'||e.type==='bgm'){o.out=Math.min(o.out,o.dur);o.off=Math.min(o.off,Math.max(0,o.out-0.2))}};
+  for(const c of clips)fix(c);for(const n of voices)fix(n);for(const b of bgms)fix(b);
+  for(const h of hist){h.clips.forEach(fix);h.voices.forEach(fix);h.bgms.forEach(fix)}
+  if(e.type==='video'){const c=clips.find(x=>keyStr(x.src)===keyStr(nk));if(c)queueThumbs(c)}
+  e.done=true;if(f.name!==e.src.name)e.renamed=f.name;return true;
+}
+async function relinkFinish(n){
   for(const h of hist)h.sig=sigOf(h);
-  gcUrls();dkReset();refresh();seekPreview(ph);
-  const left=missingNames().length;
-  toast(ok?`${ok} 個つなぎました${left?`（残り ${left} 個）`:''}${diff?`。サイズが違うファイルが ${diff} 個（名前で合わせました）`:''}`:'同じ名前のファイルが見つかりませんでした');
+  gcUrls();dkReset();refresh();seekPreview(ph);scheduleSave();renderRelink();
+  const left=rlAll.filter(e=>!e.done).length;
+  if(n)toast(left?`${n} 個つなぎました（あと ${left} 個）`:'すべての素材がつながりました');
+}
+$('relList').addEventListener('click',ev=>{const b=ev.target.closest('[data-rel]');if(!b||running)return;rlPick=+b.dataset.rel;const e=rlAll[rlPick];if(!e)return;$('fRelinkOne').accept=RL_TYPE[e.type][2];$('fRelinkOne').click()});
+$('fRelinkOne').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';const e=rlAll[rlPick];rlPick=-1;if(!f||!e||e.done||running)return;
+  toast('つないでいます…');if(await relinkOne(e,f))await relinkFinish(1)};
+$('relAll').onclick=()=>{if(!running)$('fRelink').click()};
+$('fRelink').onchange=async ev=>{
+  const files=[...ev.target.files];ev.target.value='';if(!files.length||running)return;
+  if(!$('relDlg').classList.contains('open'))openRelink();
+  let n=0;toast('素材をつないでいます…');
+  for(const e of rlAll){if(e.done)continue;
+    const f=files.find(x=>x.name===e.src.name&&x.size===e.src.size)||files.find(x=>x.name===e.src.name);if(!f)continue;
+    if(await relinkOne(e,f))n++}
+  await relinkFinish(n);
+  if(!n)toast('同じ名前のファイルが見つかりませんでした（名前を変えたファイルは「選ぶ」で1つずつ）');
 };
+$('relDone').onclick=closeRelink;
+$('relDlg').addEventListener('click',ev=>{if(ev.target.id==='relDlg')closeRelink()});
+$('hdrMissing').onclick=openRelink;
 async function loadMedia(type,f){
   const url=URL.createObjectURL(f);
   if(type==='img'){const img=new Image();const ok=await new Promise(r=>{img.onload=()=>r(true);img.onerror=()=>r(false);img.src=url});
@@ -1611,8 +1661,9 @@ pOpen().then(async d=>{pdb=d;
 /* 書き出した動画の案内を閉じる（作った動画のURLも手放す。長い動画ほどメモリを使うため） */
 function closeDl(){const d=$('dl'),a=d.querySelector('a[href^="blob:"]');if(a)URL.revokeObjectURL(a.href);d.classList.remove('open');d.innerHTML=''}
 /* SIDE-OPS の戻る操作（apps/sideops-theme-bridge.js）：歯車メニュー → 書き出しの案内 → ツール設定パネル の順に1つずつ閉じる。PC は Esc でも同じ */
-window.SideOpsBackLayers='#projDlg.open, #addMenu.open, #dl.open, #panel.open';
+window.SideOpsBackLayers='#relDlg.open, #projDlg.open, #addMenu.open, #dl.open, #panel.open';
 function closeTopLayer(){
+  if($('relDlg').classList.contains('open')){closeRelink();return true}
   if($('projDlg').classList.contains('open')){closeProj();return true}
   if($('addMenu').classList.contains('open')){$('addMenu').classList.remove('open');return true}
   if($('dl').classList.contains('open')){closeDl();return true}
