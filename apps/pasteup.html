@@ -596,7 +596,7 @@
       <div class="zoom-ctl" id="zoomCtl"><button class="btn small" id="zoomOut" type="button" title="縮小">－</button><span class="zc-pct" id="zoomPct">100%</span><button class="btn small" id="zoomIn" type="button" title="拡大（2本指・ホイールでも）">＋</button><button class="btn small" id="zoomFit" type="button" title="ページ全体を表示">全体</button></div>
       <div class="brush-bar" id="brushBar" hidden>
         <span class="bb-target" id="bbTarget"></span>
-        <span class="seg" id="bbMode"><button class="btn" type="button" data-v="e" title="なぞったところを透明にする">消す</button><button class="btn" type="button" data-v="r" title="消したところを元に戻す">戻す</button><button class="btn" type="button" data-v="p" title="色で塗って隠す">塗る</button></span>
+        <span class="seg" id="bbMode"><button class="btn" type="button" data-v="e" title="なぞったところを透明にする">消す</button><button class="btn" type="button" data-v="r" title="消したところを元に戻す">戻す</button><button class="btn" type="button" data-v="p" title="色で塗って隠す">塗る</button><button class="btn" type="button" data-v="f" title="なぞった所を、まわりの色で埋める（下の画像だけ。結果は「埋めた所」のレイヤーになる）">埋める</button></span>
         <input type="color" id="bbColor" value="#ffffff" title="塗る色">
         <label class="bb-size">太さ <input type="range" id="bbSize" min="2" max="160" step="1"> <span id="bbSizeV"></span></label>
         <button class="btn small" id="bbClear" type="button" title="この相手の消し跡・塗った跡を全部なくす（↶ で戻せる）">跡を全部なくす</button>
@@ -3275,7 +3275,7 @@
       }
       drag = null; zoomDone(); return;
     }
-    if (drag.kind === 'brush') { if (!pointers.size) { drag = null; changed(true); refreshProps(); } return; }
+    if (drag.kind === 'brush') { if (!pointers.size) { const d = drag; drag = null; if (d.fill) fillStroke(d.s); else { changed(true); refreshProps(); } } return; }
     if (drag.kind === 'pinch' && pointers.size === 1) { // 1本残ったら、そこから移動を続ける
       const L = drag.L; bakeLayer(L);
       const p = [...pointers.values()][0];
@@ -3368,7 +3368,7 @@
   const brush = { on: false, target: null, mode: 'e', size: 30, color: '#ffffff', hover: null };
   try {
     const v = JSON.parse(localStorage.getItem(LS_BRUSH) || 'null');
-    if (v) { brush.mode = ['e', 'r', 'p'].includes(v.mode) ? v.mode : 'e'; brush.size = num(v.size, 30, 2, 160); brush.color = isColor(v.color) ? v.color : '#ffffff'; }
+    if (v) { brush.mode = ['e', 'r', 'p', 'f'].includes(v.mode) ? v.mode : 'e'; brush.size = num(v.size, 30, 2, 160); brush.color = isColor(v.color) ? v.color : '#ffffff'; }
   } catch (_) { /* 既定のまま */ }
   function saveBrushPrefs() { try { localStorage.setItem(LS_BRUSH, JSON.stringify({ mode: brush.mode, size: brush.size, color: brush.color })); } catch (_) { /* 何もしない */ } }
   function brushable(id) {
@@ -3478,8 +3478,16 @@
   function brushDown(p) {
     const t = brushTarget();
     if (!t) { exitBrush(); return; }
+    if (brush.mode === 'f' && t.kind !== 'mosaic') { // 埋める：跡には残さず、離したときに埋めたレイヤーを作る
+      if (t.kind !== 'base') { showToast('［埋める］は下の画像だけに使えます。レイヤーの一覧で「下の画像」を選んでから', true); return; }
+      if (fillBusy) return;
+      const q = toTargetLocal(t, p.x, p.y);
+      const s = { m: 'f', w: Math.max(1, r1(brush.size / q.k)), p: [r1(q.x), r1(q.y)] };
+      drag = { kind: 'brush', t, s, marks: [], fill: true, moved: true };
+      requestRender(); return;
+    }
     const marks = targetMarks(t);
-    if (t.kind === 'mosaic' ? (marks.length >= MAX_STROKES) : (marks.length >= MAX_MARKS || markCount(marks) > MAX_MARK_TOTAL - 2000)) {
+    if (t.kind === 'mosaic' ?(marks.length >= MAX_STROKES) : (marks.length >= MAX_MARKS || markCount(marks) > MAX_MARK_TOTAL - 2000)) {
       showToast('跡が多すぎて、これ以上なぞれません。［跡を全部なくす］か、↶ で減らしてください', true); return;
     }
     const q = toTargetLocal(t, p.x, p.y);
@@ -3509,13 +3517,168 @@
       ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.closePath(); ctx.stroke();
     }
     ctx.setLineDash([]);
+    if (drag && drag.kind === 'brush' && drag.fill) { // 埋める所（離すまで薄いピンクで見せる）
+      const sp = drag.s.p;
+      ctx.beginPath();
+      for (let i = 0; i < sp.length; i += 2) { const x = view.ox + sp[i] * view.s, y = view.oy + sp[i + 1] * view.s; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      if (sp.length === 2) ctx.lineTo(view.ox + sp[0] * view.s + 0.01, view.oy + sp[1] * view.s);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = drag.s.w * view.s; ctx.strokeStyle = 'rgba(255,79,216,.45)'; ctx.stroke();
+    }
     if (brush.hover) { // ブラシの大きさの丸
       const r = brush.size / 2;
       ctx.beginPath(); ctx.arc(brush.hover.x, brush.hover.y, r, 0, Math.PI * 2);
       ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.strokeStyle = brush.mode === 'p' ? brush.color : brush.mode === 'r' ? '#00f0d0' : '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.strokeStyle = brush.mode === 'f' ? '#ff4fd8' : brush.mode === 'p' ? brush.color : brush.mode === 'r' ? '#00f0d0' : '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
     }
     ctx.restore();
+  }
+  /* ---------------------------------------------------------------------
+     埋める（2026-12-02）：なぞった所を、まわりの色で埋める（Telea の穴埋め＝Fast Marching。OpenCV の inpaint と同じ考え方）
+     ・材料は「下の画像（消し跡・フィルター込み）＋前に埋めた所」。結果は「埋めた所」という画像のレイヤーにして、下の画像のすぐ上に置く
+       （下の画像は書き換えない。↶ で戻せ、レイヤーを消せば元どおり）
+     ・AI ではないので、無地・単純な背景の上の小さなゴミ・文字を消すのが得意。込み入った絵の作り直しは苦手
+  --------------------------------------------------------------------- */
+  const FILL_NAME = '埋めた所', FILL_R = 5, FILL_MAX_PX = 4e6, FILL_MAX_HOLE = 6e5;
+  let fillBusy = false;
+  const isFillLayer = (L) => L.type === 'image' && L.name === FILL_NAME;
+  // Telea：rgba（Uint8ClampedArray）の hole（1＝埋める）を、外側から順に、まわりの色の重み付き平均で埋める
+  function inpaintTelea(px, w, h, hole, R) {
+    const N = w * h, KNOWN = 0, BAND = 1, INSIDE = 2, INF = 1e6;
+    const flag = new Uint8Array(N), T = new Float32Array(N);
+    for (let i = 0; i < N; i++) if (hole[i]) { flag[i] = INSIDE; T[i] = INF; }
+    // 小さい順に取り出す箱（二分ヒープ）
+    let hi = new Int32Array(1024), hv = new Float32Array(1024), hn = 0;
+    const push = (i, v) => {
+      if (hn === hi.length) { const a = new Int32Array(hn * 2), b = new Float32Array(hn * 2); a.set(hi); b.set(hv); hi = a; hv = b; }
+      let k = hn++;
+      while (k > 0) { const p = (k - 1) >> 1; if (hv[p] <= v) break; hi[k] = hi[p]; hv[k] = hv[p]; k = p; }
+      hi[k] = i; hv[k] = v;
+    };
+    const pop = () => {
+      const top = hi[0], li = hi[--hn], lv = hv[hn];
+      let k = 0;
+      for (;;) { let c = 2 * k + 1; if (c >= hn) break; if (c + 1 < hn && hv[c + 1] < hv[c]) c++; if (hv[c] >= lv) break; hi[k] = hi[c]; hv[k] = hv[c]; k = c; }
+      hi[k] = li; hv[k] = lv; return top;
+    };
+    // 穴のまわり（穴に接する外側の点）を出発点に
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; if (flag[i] !== KNOWN) continue;
+      if ((x > 0 && hole[i - 1]) || (x < w - 1 && hole[i + 1]) || (y > 0 && hole[i - w]) || (y < h - 1 && hole[i + w])) { flag[i] = BAND; push(i, 0); }
+    }
+    const solve = (i1, i2) => {
+      if (i1 < 0 || i2 < 0) return INF;
+      const k1 = flag[i1] === KNOWN, k2 = flag[i2] === KNOWN;
+      if (k1 && k2) {
+        const a = T[i1], b = T[i2], d = 2 - (a - b) * (a - b);
+        if (d > 0) { const r = Math.sqrt(d); let s = (a + b - r) / 2; if (s >= a && s >= b) return s; s += r; if (s >= a && s >= b) return s; }
+        return INF;
+      }
+      if (k1) return 1 + T[i1];
+      if (k2) return 1 + T[i2];
+      return INF;
+    };
+    const R2 = R * R;
+    const fillPx = (x, y) => {
+      const i = y * w + x;
+      // T の傾き（埋めていく向き）
+      const tl = x > 0 && flag[i - 1] !== INSIDE ? T[i - 1] : null, tr = x < w - 1 && flag[i + 1] !== INSIDE ? T[i + 1] : null;
+      const tu = y > 0 && flag[i - w] !== INSIDE ? T[i - w] : null, td = y < h - 1 && flag[i + w] !== INSIDE ? T[i + w] : null;
+      const gx = tl !== null && tr !== null ? (tr - tl) / 2 : tr !== null ? tr - T[i] : tl !== null ? T[i] - tl : 0;
+      const gy = tu !== null && td !== null ? (td - tu) / 2 : td !== null ? td - T[i] : tu !== null ? T[i] - tu : 0;
+      let sw = 0, r = 0, g = 0, b = 0, a = 0;
+      for (let dy = -R; dy <= R; dy++) {
+        const yy = y + dy; if (yy < 0 || yy >= h) continue;
+        for (let dx = -R; dx <= R; dx++) {
+          const xx = x + dx; if (xx < 0 || xx >= w) continue;
+          const d2 = dx * dx + dy * dy; if (!d2 || d2 > R2) continue;
+          const j = yy * w + xx; if (flag[j] === INSIDE) continue;
+          const len = Math.sqrt(d2);
+          let dir = Math.abs(-dx * gx - dy * gy) / len; if (dir < 1e-6) dir = 1e-6;
+          const wt = dir / d2 / (1 + Math.abs(T[j] - T[i]));
+          const o = j * 4; sw += wt; r += px[o] * wt; g += px[o + 1] * wt; b += px[o + 2] * wt; a += px[o + 3] * wt;
+        }
+      }
+      if (sw > 0) { const o = i * 4; px[o] = r / sw; px[o + 1] = g / sw; px[o + 2] = b / sw; px[o + 3] = a / sw; }
+    };
+    while (hn) {
+      const i = pop(); if (flag[i] === KNOWN) continue;
+      flag[i] = KNOWN;
+      const x = i % w, y = (i - x) / w;
+      const nb = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1];
+      for (const n of nb) {
+        if (n < 0 || flag[n] === KNOWN) continue;
+        const nx = n % w, ny = (n - nx) / w;
+        const up = ny > 0 ? n - w : -1, dn = ny < h - 1 ? n + w : -1, lf = nx > 0 ? n - 1 : -1, rt = nx < w - 1 ? n + 1 : -1;
+        const t = Math.min(solve(up, lf), solve(dn, lf), solve(up, rt), solve(dn, rt));
+        if (flag[n] === INSIDE) { flag[n] = BAND; T[n] = t; fillPx(nx, ny); push(n, t); }
+        else if (t < T[n]) { T[n] = t; push(n, t); }
+      }
+    }
+  }
+  async function fillStroke(s) {
+    if (!cur || fillBusy) return;
+    const r = s.w / 2, m = FILL_R + 3;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < s.p.length; i += 2) { x0 = Math.min(x0, s.p[i]); x1 = Math.max(x1, s.p[i]); y0 = Math.min(y0, s.p[i + 1]); y1 = Math.max(y1, s.p[i + 1]); }
+    const sx = Math.max(0, Math.floor(x0 - r - m)), sy = Math.max(0, Math.floor(y0 - r - m));
+    const ex = Math.min(cur.W, Math.ceil(x1 + r + m)), ey = Math.min(cur.H, Math.ceil(y1 + r + m));
+    const cw = ex - sx, ch = ey - sy;
+    if (cw < 2 || ch < 2) { requestRender(); return; }
+    if (cw * ch > FILL_MAX_PX) { showToast('一度に埋める範囲が広すぎます。小さく分けてなぞってください', true); requestRender(); return; }
+    if (cur.layers.length >= MAX_LAYERS) { showToast(`重ねられるのは ${MAX_LAYERS} 個までです`, true); requestRender(); return; }
+    fillBusy = true; busy(true, '埋めています…');
+    try {
+      await new Promise((res) => setTimeout(res, 30)); // 「埋めています」を先に出す
+      // 埋める所
+      const mc = document.createElement('canvas'); mc.width = cw; mc.height = ch;
+      const mg = mc.getContext('2d');
+      mg.translate(-sx, -sy); mg.lineCap = 'round'; mg.lineJoin = 'round'; mg.lineWidth = s.w; mg.strokeStyle = '#000';
+      mg.beginPath(); mg.moveTo(s.p[0], s.p[1]);
+      for (let i = 2; i < s.p.length; i += 2) mg.lineTo(s.p[i], s.p[i + 1]);
+      if (s.p.length === 2) mg.lineTo(s.p[0] + 0.01, s.p[1]);
+      mg.stroke();
+      const md = mg.getImageData(0, 0, cw, ch).data, hole = new Uint8Array(cw * ch);
+      // なぞった所より1px 広く埋める（消したいもののふちの、にじんだ色を残さない）
+      const raw = new Uint8Array(cw * ch);
+      for (let i = 0; i < raw.length; i++) raw[i] = md[i * 4 + 3] > 8 ? 1 : 0;
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        const i = y * cw + x;
+        if (raw[i] || (x > 0 && raw[i - 1]) || (x < cw - 1 && raw[i + 1]) || (y > 0 && raw[i - cw]) || (y < ch - 1 && raw[i + cw])) md[i * 4 + 3] = 255;
+      }
+      let holeN = 0, hx0 = cw, hy0 = ch, hx1 = -1, hy1 = -1;
+      for (let i = 0; i < hole.length; i++) if (md[i * 4 + 3] > 8) {
+        hole[i] = 1; holeN++;
+        const x = i % cw, y = (i - x) / cw; if (x < hx0) hx0 = x; if (x > hx1) hx1 = x; if (y < hy0) hy0 = y; if (y > hy1) hy1 = y;
+      }
+      if (!holeN) return;
+      if (holeN > FILL_MAX_HOLE) { showToast('一度に埋める範囲が広すぎます。小さく分けてなぞってください', true); return; }
+      // 材料：下の画像（消し跡・フィルター込み）＋前に埋めた所
+      const sc = document.createElement('canvas'); sc.width = cw; sc.height = ch;
+      const sg = sc.getContext('2d');
+      sg.translate(-sx, -sy);
+      drawSceneRaw(sg, Object.assign({}, cur, { layers: cur.layers.filter((L) => isFillLayer(L) && !L.hidden) }), {});
+      const id = sg.getImageData(0, 0, cw, ch);
+      inpaintTelea(id.data, cw, ch, hole, FILL_R);
+      // 埋めた所だけを残した画像（穴のまわりの四角だけに詰める）
+      const ow = hx1 - hx0 + 1, oh = hy1 - hy0 + 1;
+      const oc = document.createElement('canvas'); oc.width = ow; oc.height = oh;
+      const og = oc.getContext('2d'), od = og.createImageData(ow, oh);
+      for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) {
+        const i = (y + hy0) * cw + (x + hx0); if (!hole[i]) continue;
+        const a = i * 4, b = (y * ow + x) * 4;
+        od.data[b] = id.data[a]; od.data[b + 1] = id.data[a + 1]; od.data[b + 2] = id.data[a + 2]; od.data[b + 3] = id.data[a + 3];
+      }
+      og.putImageData(od, 0, 0);
+      const blob = await new Promise((res) => oc.toBlob(res, 'image/png'));
+      if (!blob) throw new Error('画像を作れませんでした');
+      const rec = await storeBlob(blob, FILL_NAME + '.png', ow, oh, false);
+      await ensureImg(rec.id);
+      const L = normLayer({ type: 'image', blobId: rec.id, name: FILL_NAME, w0: ow, h0: oh, x: sx + hx0 + ow / 2, y: sy + hy0 + oh / 2, scale: 1 });
+      let at = 0; while (at < cur.layers.length && isFillLayer(cur.layers[at])) at++;
+      cur.layers.splice(at, 0, L); // 下の画像のすぐ上（前に埋めた所の上）
+      changed(true); renderLayerList(); refreshProps();
+    } catch (err) { showToast('埋められませんでした：' + (err.message || err), true); }
+    finally { fillBusy = false; busy(false); requestRender(); }
   }
   cv.addEventListener('pointermove', (e) => { if (brush.on && e.pointerType === 'mouse') { brush.hover = evPos(e); requestRender(); } });
   cv.addEventListener('pointerleave', () => { if (brush.hover) { brush.hover = null; requestRender(); } });
