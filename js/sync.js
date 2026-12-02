@@ -1627,6 +1627,25 @@
     await metaPut(scannedRec);
     await metaPut(clock.save());
     await metaPut(dbsMeta);
+    // ---- クラウドの使用量（SIDE-OPS の置き場の分。2026-12-02）：一覧に付いてくる大きさを足すだけ（通信は増やさない） ----
+    // 画像＝x_、データ＝b_（DBのファイル。端末ごとに1つずつ持つ）、ほか＝目次・ログ・manifest。
+    // アプリごと＝そのアプリのDBのファイル（全端末分）＋そのアプリが参照している画像（2つのアプリが同じ画像を使っていれば両方に数える）
+    if (typeof backend.size === 'function' && backend.kind !== 'file') {
+      const sz = (n) => Number(backend.size(n)) || 0;
+      const u = { at: Date.now(), kind: backend.kind, total: 0, images: 0, data: 0, other: 0, files: 0, apps: {} };
+      for (const n of listed) {
+        const s = sz(n);
+        u.total += s; u.files++;
+        if (n.startsWith('x_')) u.images += s; else if (n.startsWith('b_')) u.data += s; else u.other += s;
+      }
+      const app = (db) => u.apps[db] || (u.apps[db] = { images: 0, data: 0 });
+      const imgOf = new Map();
+      const noteImgs = (db, arr) => { if (!Array.isArray(arr)) return; const set = imgOf.get(db) || new Set(); arr.forEach((h) => set.add(h)); imgOf.set(db, set); };
+      for (const e of entries) { if (listed.has(e.name)) app(e.db).data += sz(e.name); noteImgs(e.db, e.blobs); }
+      for (const [db, ref] of Object.entries(ownDbs)) { if (ref && listed.has(ref.file)) app(db).data += sz(ref.file); noteImgs(db, ownBlobs[db]); }
+      for (const [db, set] of imgOf) for (const h of set) { const n = names.blob(h); if (listed.has(n)) app(db).images += sz(n); }
+      report.cloudUsage = u;
+    }
     const prevStatus = (await metaGet('status')) || {};
     const nowTs = Date.now();
     await metaPut({
@@ -1636,6 +1655,7 @@
       lastFullScanAt: scanAll ? nowTs : (prevStatus.lastFullScanAt || 0),
       devices: pushOnly ? (prevStatus.devices || []) : report.devices,
       lastSummary: pushOnly ? (prevStatus.lastSummary || '') : summaryCounts(report),
+      cloudUsage: report.cloudUsage || prevStatus.cloudUsage || null,
     });
     if (journalItems.length) await addJournal(journalItems, backend.kind);
     await purgeConflicts();
@@ -2297,6 +2317,19 @@
       } catch (err) { /* 覚えられなくても同期には影響しない */ }
     }
     let allowImagesOnce = false; // 結果の「画像も今すぐ同期」：次の手動の同期だけ、モバイル回線でも画像を送る・受け取る
+    // ---- クラウドの使用量（SIDE-OPS の分。2026-12-02）：最後の同期の時点で数えたもの（status.cloudUsage）を☁の画面に出す ----
+    const fmtBytes = (n) => (n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(2) + 'GB' : n >= 1024 ** 2 ? (n / 1024 ** 2).toFixed(1) + 'MB' : (n ? Math.max(0.1, n / 1024) : 0).toFixed(1) + 'KB');
+    function usageLines(u) {
+      if (!u || typeof u.total !== 'number') return [];
+      const pv = (window.SideOpsSyncProviders || {})[u.kind];
+      const where = (pv && pv.label) || 'クラウド';
+      const out = [`${where}の使用量（SIDE-OPS の分・${fmt(u.at)} の同期の時点）：${fmtBytes(u.total)}（画像 ${fmtBytes(u.images)}・データ ${fmtBytes(u.data)}・ほか ${fmtBytes(u.other)}／${u.files}ファイル）`];
+      const apps = Object.entries(u.apps || {}).map(([db, a]) => ({ label: ruleLabel(db), images: a.images || 0, sum: (a.images || 0) + (a.data || 0) }))
+        .filter((a) => a.sum > 0).sort((x, y) => y.sum - x.sum).slice(0, 5);
+      if (apps.length) out.push('　多い順：' + apps.map((a) => `${a.label} ${fmtBytes(a.sum)}${a.images ? `（画像 ${fmtBytes(a.images)}）` : ''}`).join('・'));
+      out.push('　※データは端末ごとに1つずつ置くので、端末の数だけ増えます。使わなくなった画像は30日たってから片付けます');
+      return out;
+    }
     const imagesWifiEl = $('syncImagesWifi');
     const netNoteEl = $('syncNetNote');
     // いまの回線（☁の画面の設定の下に出す。設定が効くかどうかを、その端末で確かめられるように）
@@ -2432,6 +2465,7 @@
         if (keys) lines.push('この端末の未送信：' + (unsent.length ? `あり（${unsent.map((r) => r.label).join('・')}）` : 'なし'));
         if (heldLabels()) lines.push(`Wi-Fi 待ち：${heldLabels()}（画像があるため、モバイル回線では同期を待っています）`);
         if (conflicts) lines.push(`競合の控え：${conflicts}件（30日で自動的に消えます）`);
+        lines.push(...usageLines(status.cloudUsage));
         statusEl.textContent = lines.join('\n');
         await refreshRunlog(); // 同期のログのまとめ（この後の欄が読めなくても、先に出しておく）
         dbListEl.textContent = '';

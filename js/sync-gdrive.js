@@ -213,7 +213,9 @@
       const e = newest(name);
       return e ? e.modifiedTime + ':' + e.size : '';
     }
-    return { kind: 'gdrive', list, read, write, remove, ageMs, stamp };
+    // ファイルの大きさ（☁の画面の使用量。2026-12-02）。同じ名前が複数あれば、どれも容量を使うので合計する
+    function size(name) { const arr = index && index.get(name); return Array.isArray(arr) ? arr.reduce((a, e) => a + (e.size || 0), 0) : 0; }
+    return { kind: 'gdrive', list, read, write, remove, ageMs, stamp, size };
   }
 
   // 同期の保存先として登録する（sync.js は保存先をこの形でしか扱わない）

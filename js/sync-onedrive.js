@@ -324,7 +324,8 @@
     }
     function ageMs(name) { const e = index && index.get(name); return e ? Date.now() - e.mtime : 0; }
     function stamp(name) { const e = index && index.get(name); return e ? (e.eTag || e.mtime + ':' + e.size) : ''; }
-    return { kind: 'onedrive', list, read, write, remove, ageMs, stamp };
+    function size(name) { const e = index && index.get(name); return e ? e.size : 0; } // ☁の画面の使用量（2026-12-02）。一覧に付いてくる大きさ
+    return { kind: 'onedrive', list, read, write, remove, ageMs, stamp, size };
   }
 
   window.SideOpsSyncProviders = window.SideOpsSyncProviders || {};
