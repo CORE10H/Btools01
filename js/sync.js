@@ -1043,7 +1043,8 @@
   //   scanAll：印に関係なく、すべてのDBを見直す（☁を押したとき・1日1回）
   //   pushOnly：送るだけ（ほかの端末の変更は読まず、この端末のデータ帳も書き換えない。アプリを開いている間に使う）
   //   onProgress(text)：進み具合の表示
-  // 戻り値：{ results: [...], applied, appliedDbs, conflicts, firstTime, pushOnly, stats }
+  //   holdImages：画像のやり取りが要るアプリは今回は飛ばす（モバイル回線のとき。2026-12-02）。飛ばしたアプリの名前は report.heldImages
+  // 戻り値：{ results: [...], applied, appliedDbs, conflicts, firstTime, pushOnly, stats, heldImages? }
   // 保存先の4操作の時間を測る（中身は変えない）
   function timedBackend(backend, timing) {
     // 操作の種類ごとに、回数・時間・バイト数も数える（同期のログ用）。
@@ -1402,6 +1403,23 @@
         const fetched = new Map();
         if (need.size) progress(`${rule.label}の画像を受け取っています`);
         for (const h of need) if (!HASH_RE.test(h)) throw new SyncError('同期ファイルの中身が壊れています（画像の参照）');
+        // ---- モバイル回線では、画像のやり取りが要るアプリは Wi-Fi のときまで待つ（2026-12-02。hooks.holdImages） ----
+        // 受け取る画像（この端末にないもの）か、送る画像（まだクラウドにないもの）が1つでもあれば、このアプリは丸ごと次回に回す。
+        // 文字だけ先に送ると、ほかの端末が「まだない画像」を参照してしまうため。何も保存せず、未送信の印も残す（canApply と同じ扱い）
+        if (hooks.holdImages) {
+          let down = 0, up = 0;
+          for (const h of need) if (!scan.blobs.has(h)) down++;
+          const mine = new Set();
+          for (const c of scan.recs.values()) blobRefs(c.encoded, mine);
+          for (const h of mine) if (!listed.has(names.blob(h))) up++;
+          if (down || up) {
+            res.note = `画像があるため、Wi-Fi のときに同期します。モバイル回線のため、受け取る画像${down}・送る画像${up}`;
+            res.heldImages = true;
+            (report.heldImages = report.heldImages || []).push(rule.label);
+            keepPrev(); carrySeen();
+            continue;
+          }
+        }
         await eachLimit(need, async (h) => {
           if (scan.blobs.has(h)) { fetched.set(h, await blobBytes(scan.blobs.get(h))); return; }
           const name = names.blob(h);
@@ -1644,6 +1662,7 @@
     if (outN) segs.push(`送り出し${outN}件（${countParts(r.outAdd, r.outChange, r.outDel)}）`);
     if (r.conflicts) segs.push(`競合${r.conflicts}件`);
     if (!segs.length && !r.note) return '';
+    if (r.heldImages) return `${r.label}：Wi-Fi 待ち（${r.note}）`; // モバイル回線で待たせたアプリ（2026-12-02）。「変更なし」と読めないように
     return `${r.label}：${segs.length ? segs.join('／') : '変更なし'}${r.note ? `（${r.note}）` : ''}`;
   }
   function summarizeReport(report) {
@@ -2263,6 +2282,37 @@
     const MAIN_DBS = ['sideops_launcher', 'sideops_settings']; // 本体が画面に持っているDB（受け取ったら再読み込みが要る）
     const INTENT_KEY = 'sideops_sync_intent'; // ログインに出る前の目的（'check'：確認だけ／'sync'：同期）
     const DISMISS_KEY = 'sideops_sync_unsent_dismissed';
+    // ---- モバイル回線のときは、画像のやり取りが要るアプリを Wi-Fi まで待たせる（2026-12-02。この端末だけの設定 prefs.imagesWifiOnly） ----
+    // 回線の種類は Network Information API（navigator.connection.type）で見る。Android の Chrome などは教えてくれるが、
+    // PC や、教えないブラウザでは分からない（null）。分からないときは待たせない（いつもどおり同期する）
+    const HELD_KEY = 'sideops_sync_images_held'; // 待たせたアプリの名前（Wi-Fi につながったら同期する）
+    const netType = () => { const c = navigator.connection; return c && typeof c.type === 'string' && c.type !== 'unknown' ? c.type : null; };
+    async function holdImagesNow() { return !!(await getPrefs()).imagesWifiOnly && netType() === 'cellular'; }
+    function heldLabels() { try { return localStorage.getItem(HELD_KEY) || ''; } catch (err) { return ''; } }
+    // 待たせたアプリを覚える。送るだけの同期では受け取りを見ていないので、待たせた印を消さない
+    function noteHeld(report) {
+      try {
+        if (report && report.heldImages && report.heldImages.length) localStorage.setItem(HELD_KEY, report.heldImages.join('・'));
+        else if (report && !report.pushOnly) localStorage.removeItem(HELD_KEY);
+      } catch (err) { /* 覚えられなくても同期には影響しない */ }
+    }
+    let allowImagesOnce = false; // 結果の「画像も今すぐ同期」：次の手動の同期だけ、モバイル回線でも画像を送る・受け取る
+    const imagesWifiEl = $('syncImagesWifi');
+    const netNoteEl = $('syncNetNote');
+    // いまの回線（☁の画面の設定の下に出す。設定が効くかどうかを、その端末で確かめられるように）
+    function refreshNet() {
+      const t = netType();
+      const name = { cellular: 'モバイル回線', wifi: 'Wi-Fi', ethernet: '有線', none: 'つながっていない', bluetooth: 'Bluetooth', wimax: 'WiMAX', other: 'その他' }[t];
+      netNoteEl.textContent = t
+        ? `いまの回線：${name || t}${t === 'cellular' && imagesWifiEl.checked ? '（画像のあるアプリは Wi-Fi まで待ちます）' : ''}`
+        : 'いまの回線：分かりません（このブラウザは回線の種類を教えてくれないため、この端末ではこの設定は効きません。いつもどおり画像も同期します）';
+    }
+    imagesWifiEl.addEventListener('change', async () => {
+      const p = await getPrefs();
+      p.imagesWifiOnly = imagesWifiEl.checked;
+      await metaPut(p);
+      refreshNet();
+    });
     const hook = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') && window.__SIDEOPS_SYNC_TEST__ ? window.__SIDEOPS_SYNC_TEST__ : {};
     const LAST_HIDDEN_KEY = 'sideops_sync_last_hidden'; // 画面を最後に離れた時刻（ページを開き直したときに、離れていた時間をログに残す）
     const AWAY_MS = hook.awayMs || 10 * 60 * 1000;        // これ以上離れてから戻ったら、開いたときと同じ扱い
@@ -2380,6 +2430,7 @@
         lines.push('最後の同期：' + fmt(status.lastSyncAt) + (status.lastSummary ? `（${status.lastSummary}）` : ''));
         (status.devices || []).forEach((d) => lines.push(`ほかの端末：${d.name}（最終送信 ${fmt(d.at)}）`));
         if (keys) lines.push('この端末の未送信：' + (unsent.length ? `あり（${unsent.map((r) => r.label).join('・')}）` : 'なし'));
+        if (heldLabels()) lines.push(`Wi-Fi 待ち：${heldLabels()}（画像があるため、モバイル回線では同期を待っています）`);
         if (conflicts) lines.push(`競合の控え：${conflicts}件（30日で自動的に消えます）`);
         statusEl.textContent = lines.join('\n');
         await refreshRunlog(); // 同期のログのまとめ（この後の欄が読めなくても、先に出しておく）
@@ -2402,6 +2453,8 @@
           label.append(cb, span);
           dbListEl.appendChild(label);
         }
+        imagesWifiEl.checked = !!prefs.imagesWifiOnly;
+        refreshNet();
         await refreshJournal();
         await refreshConflicts();
         await refreshCloud();
@@ -2714,7 +2767,8 @@
         if (state === 'busy') { cls = 'sync-busy'; title = '同期しています…'; }
         else if (indicatorError) { cls = 'sync-error'; title = '前回の同期に失敗しました（押して確認）'; }
         else if (p && login === 'login') { cls = 'sync-warn'; title = `${p.label}のログインが必要です（押すと同期します）`; }
-        else if (p && unsentNow.length) { cls = 'sync-warn'; title = `未送信の変更があります（${unsentNow.map((r) => r.label).join('・')}）`; }
+        else if (p && unsentNow.length) { cls = 'sync-warn'; title = `未送信の変更があります（${unsentNow.map((r) => r.label).join('・')}）` + (heldLabels() ? `
+画像のある${heldLabels()}は、Wi-Fi につながったときに同期します` : ''); }
         else if (stale) { cls = 'sync-warn'; title = `しばらく同期していません（最後の同期：${last}）`; }
         else if (p) { cls = 'sync-ok'; title = `${p.label}と同期しています（最後の同期：${last}）`; }
         if (cls) openBtn.classList.add(cls);
@@ -2830,7 +2884,10 @@
         }
         if (!(await firstBackupIfNeeded())) { showResult(['やめました'], ''); return; }
         L.lap('prepare'); // 確認・（初めてなら）パスフレーズなどのやり取り
-        const report = await syncWith(backend, { confirmSensitive, scanAll: true, onProgress: progStep, canApply: () => !stageBusy() });
+        const allowImages = allowImagesOnce; // 結果の「画像も今すぐ同期」から来たときだけ、モバイル回線でも画像を送る・受け取る
+        allowImagesOnce = false;
+        const report = await syncWith(backend, { confirmSensitive, scanAll: true, onProgress: progStep, canApply: () => !stageBusy(), holdImages: !allowImages && await holdImagesNow() });
+        noteHeld(report);
         L.lap('sync');
         L.report(report);
         await metaPut({ ...(await cloudMeta()), provider: p.id, connected: true });
@@ -2838,6 +2895,10 @@
         L.lap('persist');
         if (touchesMain(report.appliedDbs)) needReload = true;
         showResult(resultLinesFor(report, `${p.label}と同期しました。`), 'ok');
+        if (report.heldImages && report.heldImages.length) {
+          // モバイル回線で待たせたアプリ：そのまま Wi-Fi を待つか、今すぐ画像ごと同期するかを選べる
+          appendButton('画像も今すぐ同期（モバイル回線を使います）', () => { allowImagesOnce = true; progClose(); run(cloudSyncFlow, { fromOpen: !!(runCtx && runCtx.fromOpen), title: '画像も同期しています' }); });
+        }
         if (needReload) appendButton(RELOAD_BUTTON, () => location.reload(), 'primary');
         updateIndicator('ok');
         await refresh();
@@ -2918,7 +2979,9 @@
             ...hooks,
             onProgress: (t) => say(`☁ ${t}…`),
             canApply: () => !stageBusy(),
+            holdImages: await holdImagesNow(), // モバイル回線なら、画像のやり取りが要るアプリは Wi-Fi まで待つ（2026-12-02）
           });
+          noteHeld(r);
           L.lap('sync');
           return r;
         });
@@ -2928,7 +2991,8 @@
         updateIndicator('ok');
         const inN = report.results.reduce((a, r) => a + r.inAdd + r.inChange + r.inDel, 0);
         const outN = report.results.reduce((a, r) => a + r.outAdd + r.outChange + r.outDel, 0);
-        const msg = hooks.pushOnly ? `☁ 送りました（${outN}件）` : (inN || outN ? `☁ 同期しました（受け取り${inN}件・送り出し${outN}件）` : '☁ 最新です');
+        const heldNote = report.heldImages && report.heldImages.length ? `（画像のある${report.heldImages.join('・')}は Wi-Fi のときに）` : '';
+        const msg = (hooks.pushOnly ? `☁ 送りました（${outN}件）` : (inN || outN ? `☁ 同期しました（受け取り${inN}件・送り出し${outN}件）` : '☁ 最新です')) + heldNote;
         say(msg, 'ok', { hideMs: 4000 });
         // 両方の端末で変えていたデータがあれば、帯で知らせて「違いを見る」を出す（帯を出さないきっかけでも出す。2026-10-10）
         if (report.conflicts && !hooks.pushOnly) {
@@ -3096,6 +3160,16 @@
     window.addEventListener('storage', (e) => { if (e.key && e.key.startsWith(DIRTY_PREFIX)) scheduleUnsent(); });
 
     // ---- 自動の同期のきっかけ ----
+    // Wi-Fi（モバイル回線でない回線）につながったとき：モバイル回線で待たせたアプリがあれば同期する（2026-12-02）
+    if (navigator.connection && typeof navigator.connection.addEventListener === 'function') {
+      navigator.connection.addEventListener('change', async () => {
+        if (overlay.classList.contains('is-open')) refreshNet();
+        if (!heldLabels() || netType() === 'cellular' || netType() === 'none' || stageBusy()) return; // アプリを開いている間は、閉じたときの送信・次に開いたときに任せる
+        const cp = await connectedProvider();
+        if (!cp || !cp.c.auto || (await cp.p.status()) !== 'ready') return;
+        autoRun(cp, { showBanner: true, trigger: 'wifi' });
+      });
+    }
     document.addEventListener('visibilitychange', async () => {
       if (document.visibilityState === 'hidden') {
         hiddenAt = Date.now();
@@ -3143,7 +3217,7 @@
 
     // ===================== 同期のログ（かかった時間）（2026-10-08） =====================
     const runlogEl = $('syncRunlog');
-    const TRIGGER_LABEL = { open: '開いたとき', return: '戻ったとき', hidden: '離れるとき', stageClose: 'アプリを閉じたとき', push30: '定期の送信', afterLogin: 'ログインの後', manual: '☁を押した' };
+    const TRIGGER_LABEL = { wifi: 'Wi-Fi につながったとき', open: '開いたとき', return: '戻ったとき', hidden: '離れるとき', stageClose: 'アプリを閉じたとき', push30: '定期の送信', afterLogin: 'ログインの後', manual: '☁を押した' };
     const sec = (ms) => (Math.max(0, ms || 0) / 1000).toFixed(1);
     // この端末の、ここ24時間のまとめ
     let runlogSeq = 0;

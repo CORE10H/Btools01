@@ -565,6 +565,13 @@
     </div>
 
     <div class="settings-row settings-row-col">
+      <div class="settings-row-label">モバイル回線のとき</div>
+      <label class="sync-db-item"><input type="checkbox" id="syncImagesWifi" data-sync-action> <span>画像のやり取りがあるアプリは、Wi-Fi につながるまで同期を待つ（この端末だけの設定）</span></label>
+      <div class="settings-row-hint">画像を足した・受け取る画像があるアプリだけが待ちます（文字と画像は一緒に同期するため、そのアプリの文字も待ちます）。ほかのアプリはいつもどおり同期します。Wi-Fi につながると自動で同期し、結果の「画像も今すぐ同期」でモバイル回線のまま同期することもできます。</div>
+      <div class="settings-row-hint" id="syncNetNote"></div>
+    </div>
+
+    <div class="settings-row settings-row-col">
       <div class="settings-row-label">同期の記録（受け取った変更を戻す）</div>
       <div class="settings-row-hint">ほかの端末の変更を受け取るたびに、受け取る前の中身を30日間残しています。競合の控えに戻したときも、戻す前の中身を残します。間違って上書きされたときは、ここから戻せます。</div>
       <div class="sync-journal" id="syncJournal"></div>
