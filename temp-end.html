@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>SIDE-OPS // 一時利用の終了</title>
+<link rel="stylesheet" href="css/mini-page.css">
+</head>
+<body>
+<main>
+  <h1>SIDE-OPS<span>一時利用の終了</span></h1>
+  <div class="card">
+    <p id="endMsg">このブラウザの SIDE-OPS のデータを消しています…</p>
+    <div class="err" id="endErr"></div>
+    <div class="row">
+      <button class="primary big" id="endLogout" hidden>Microsoft からもログアウトする</button>
+      <button class="big" id="endRetry" hidden>もう一度消す</button>
+    </div>
+    <p class="dim" id="endAfter" hidden>ログアウトしたら、このタブを閉じてください。</p>
+  </div>
+</main>
+<script src="js/sync-onedrive.js"></script>
+<script src="js/temp-end.js"></script>
+</body>
+</html>

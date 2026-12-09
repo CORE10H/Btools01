@@ -2,6 +2,8 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<!-- 一時利用（2026-12-10）：期限の切れた一時端末は、何かを読み込む前に「消す」画面へ移す -->
+<script src="js/temp-guard.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SIDE-OPS // 副業統合管理端末</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -529,6 +531,12 @@
       <div class="sync-status" id="syncCloudStatus"></div>
     </div>
 
+    <div class="settings-row settings-row-col" id="syncHandoffRow">
+      <div class="settings-row-label">スマホで承認・一時利用</div>
+      <div class="settings-row-hint" id="syncHandoffNote"></div>
+      <div class="sync-actions" id="syncHandoffActions"></div>
+    </div>
+
     <div class="settings-row settings-row-col" id="syncDevicesRow" hidden>
       <div class="settings-row-label">ほかの端末（同期の仲間）</div>
       <div class="settings-row-hint">機種変更などで使わなくなった端末は「外す」で同期の仲間から外せます。外す前に同期して、その端末のデータをこの端末に取り込むので、データは消えません。外した端末で同期すると、また仲間に戻ります。</div>
@@ -627,6 +635,22 @@
   <span class="sync-banner-actions" id="syncBannerActions"></span>
 </div>
 
+<!-- 一時利用（2026-12-10。js/sync-handoff.js）：QR・使うアプリの選択・承認を ON にするときのパスフレーズ -->
+<div class="launcher-confirm-overlay temp-box" id="tempOverlay">
+  <div class="launcher-confirm-box">
+    <div class="sync-progress-title" id="tempTitle"></div>
+    <div class="temp-body" id="tempBody"></div>
+    <div class="sync-dialog-err" id="tempErr"></div>
+    <div class="launcher-confirm-actions" id="tempActions"></div>
+  </div>
+</div>
+
+<!-- 一時利用中の帯（画面の上に出し続ける） -->
+<div class="temp-banner" id="tempBanner" role="status" hidden>
+  <span class="temp-banner-text" id="tempBannerText"></span>
+  <button class="btn danger" id="tempEndBtn">終了して消す</button>
+</div>
+
 <!-- 同期：確認・パスフレーズ入力 -->
 <div class="launcher-confirm-overlay sync-dialog" id="syncDialog">
   <div class="launcher-confirm-box">
@@ -649,6 +673,7 @@
 <script src="js/sync-onedrive.js"></script>
 <script src="js/sync-gdrive.js"></script>
 <script src="js/sync.js"></script>
+<script src="js/sync-handoff.js"></script>
 <script src="js/mail-notify.js"></script>
 </body>
 </html>

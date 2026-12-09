@@ -1438,3 +1438,24 @@
     .temp-memo-btn { min-height: 30px; padding: 2px 9px; font-size: 11px; }
     .temp-memo-grip { width: 24px; height: 24px; }
   }
+
+  /* ---- 一時利用（スマホで承認して入る。2026-12-10。js/sync-handoff.js） ---- */
+  .temp-box { z-index: 268; }
+  .temp-box .launcher-confirm-box { max-width: 380px; border-color: var(--cyan-dim); }
+  .temp-box .launcher-confirm-actions { flex-wrap: wrap; }
+  .temp-body { font-size: 12px; color: var(--text-dim); line-height: 1.7; margin-bottom: 10px; white-space: pre-line; }
+  .temp-qr { display: block; margin: 10px auto; background: #fff; padding: 10px; width: 236px; height: 236px; box-sizing: content-box; image-rendering: pixelated; }
+  .temp-check { text-align: center; font-size: 26px; letter-spacing: 6px; margin: 4px 0 2px; }
+  .temp-count { text-align: center; font-size: 11px; color: var(--text-dim); }
+  .temp-apps { display: flex; flex-direction: column; gap: 4px; max-height: 46vh; overflow: auto; margin: 6px 0; white-space: normal; }
+  .temp-apps label { display: flex; gap: 8px; align-items: center; color: var(--text); }
+  .temp-pass { width: 100%; box-sizing: border-box; margin-top: 8px; }
+  /* 一時利用中の帯：アプリを開いていても見えるように、いちばん上の重なりで左下に出し続ける */
+  .temp-banner {
+    position: fixed; left: 8px; bottom: 8px; z-index: 400; display: flex; align-items: center; gap: 10px;
+    max-width: calc(100vw - 16px); box-sizing: border-box; padding: 6px 8px 6px 12px; font-size: 11.5px; line-height: 1.5;
+    color: var(--text); background: rgba(var(--panel-rgb), .97); border: 1px solid var(--magenta-dim);
+    box-shadow: 0 6px 24px rgba(var(--scrim-rgb), .35);
+  }
+  .temp-banner[hidden] { display: none; }
+  .temp-banner .btn { padding: 4px 10px; font-size: 11px; }

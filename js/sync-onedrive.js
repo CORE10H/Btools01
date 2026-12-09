@@ -50,7 +50,8 @@
 
   function configured() { return !!clientId; }
   // 登録したリダイレクトURIと完全に一致させる（index.html を付けて開いても同じにする）
-  function redirectUri() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
+  // 承認の画面（handoff.html。2026-12-10）からログインに出たときも、戻り先は本体（登録した1か所）にする
+  function redirectUri() { return location.origin + location.pathname.replace(/(index|handoff)\.html$/, ''); }
 
   function b64url(bytes) {
     let s = '';
@@ -333,5 +334,7 @@
     id: 'onedrive', label: 'OneDrive', order: 1, loginLeavesPage: true,
     note: 'OneDriveの「アプリ」→「SIDE-OPS」フォルダに、暗号化して保存します（中身もファイル名も読めない形です。このフォルダは手で消さないでください）。ログインは24時間有効で、その間はページを開き直してもログインし直さずに同期できます。',
     configured, ensureToken, status, signOut, createBackend, persist, redirectResult, resumeKey: RESUME_KEY,
+    // 一時利用を終えるとき（temp-end.html）に、このブラウザの Microsoft のログインも消す（2026-12-10）
+    logoutUrl: () => AUTH + '/logout',
   };
 })();

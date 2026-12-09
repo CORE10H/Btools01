@@ -125,6 +125,7 @@ PASTEUP の「背景を透過する」は、STAMPWORKS の `detectKey`・`keyAlp
 - Stageでアプリを開いているかどうかを、`#stageEl`の`is-open`と、`#stageBody`内のiframe（閉じた直後の保存の猶予中）で判定している。Stageの作りを変えるときは、この判定も合わせる
 - （2026-10-06〜）`main.js`の`openStage`は、同期の`window.SideOpsSyncGate`を呼ぶ（開いた直後の同期の間は、アプリを開くのを預ける）
 - （2026-10-06〜）テーマブリッジ（`apps/sideops-theme-bridge.js`）は、アプリのIndexedDBへの書き込みに「変えたよ」の印（`localStorage`の`sideops_sync_dirty:<DB名>|<ストア名>`）を付ける。同期はこの印で、見直すDBを決める。テーマブリッジを読み込まないアプリは、☁を押したとき（または1日1回の見直し）まで同期されない
+- （2026-12-10〜）スマホで承認・一時利用（`js/sync-handoff.js`・`handoff.html`・`temp-end.html`・`js/temp-guard.js`）は `window.SideOpsSync` の関数と、`initUi` が出す `window.SideOpsSyncUi`（`syncNow`・`stageBusy`）を使う。ログインの戻り（`redirectResult`）の分岐（`sideops_sync_intent` が `temp`、`sideops_handoff_return`）は `js/sync.js` の起動時の処理にある。OneDrive の `redirectUri` は `handoff.html` も本体の場所にする（登録した戻り先は1か所）。一時端末の印は localStorage の `sideops_temp`（`temp-guard.js`・`temp-end.js`・`sync.js` が同じ名前を使う）
 
 ## 改修時の確認ルート（例）
 

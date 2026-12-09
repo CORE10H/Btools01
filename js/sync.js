@@ -943,7 +943,7 @@
     const d = await syncDb();
     const secretKeys = (await reqP(d.transaction('meta').objectStore('meta').getAllKeys())).filter((k) => typeof k === 'string' && k.startsWith('secret:'));
     const tx = d.transaction(['meta', 'records', 'conflicts', 'journal'], 'readwrite');
-    ['keys', 'manifest', 'clock', 'dbs', 'status', 'device', 'cloud', 'written', 'seen', 'own', 'scanned', ...secretKeys].forEach((k) => tx.objectStore('meta').delete(k));
+    ['keys', 'manifest', 'clock', 'dbs', 'status', 'device', 'cloud', 'written', 'seen', 'own', 'scanned', 'handoff', 'temp', ...secretKeys].forEach((k) => tx.objectStore('meta').delete(k));
     tx.objectStore('journal').clear();
     tx.objectStore('records').clear();
     tx.objectStore('conflicts').clear();
@@ -1013,6 +1013,187 @@
     await addLog('info', `端末「${plan.name || '別の端末'}」を同期の仲間から外しました（ファイル${plan.files.length + 1}件を削除）`);
   }
 
+  // ===================== スマホで承認して入る（一時利用。2026-12-10） =====================
+  // 借りた端末（一時端末）で、パスフレーズを打たずに同期のデータを使う仕組み。
+  //   1) 一時端末：OneDrive にログインし、使い捨ての鍵の組（ECDH P-256）を作って、公開鍵を QR に出す
+  //   2) スマホ：QR を読む → 承認の画面（handoff.html）で「入れる」→ 主鍵を、その公開鍵でしか開けない形に包んで
+  //      クラウドに置く（h_<依頼ID>.bin）。包み方：ECDH → HKDF-SHA256 → AES-256-GCM（付加データに依頼ID）
+  //   3) 一時端末：そのファイルを読んで主鍵を取り出し、ファイルを消す。終わるときは「終了して消す」で全部消す
+  // スマホは主鍵を「取り出せない形」でしか持っていないので、承認を ON にするときに1回だけパスフレーズで主鍵を
+  // 取り出し、この端末だけの鍵（取り出せない形）で包んで覚えておく（ユーザーの決定：2026-12-10 A案）。
+  // 歯止め：
+  //   - 依頼は5分で切れる（受け取り側も、作ってから5分を過ぎたものは受け取らない）
+  //   - 受け渡しのファイルはクラウドの SIDE-OPS のフォルダにだけ置く。読めるのは同じ Microsoft アカウントでログインした人だけ。
+  //     さらに一時端末の使い捨ての秘密鍵（メモリだけ・取り出せない形）がないと開けない
+  //   - 受け取ったら、主鍵の確認用の値（keyId）と同期の設定（manifest）を照合する
+  //   - 置きっぱなしの受け渡しファイルは、ふだんの同期で片付ける
+  const HANDOFF_PREFIX = 'h_';
+  const HANDOFF_TTL_MS = 5 * 60 * 1000;
+  const HANDOFF_RE = /^[0-9a-f]{32}$/;
+  const HANDOFF_HOURS = [1, 3, 8];
+  const HANDOFF_RETURN_KEY = 'sideops_handoff_return'; // sessionStorage：承認の画面からログインに出たときの戻り先（# 以降）
+  const TEMP_LS_KEY = 'sideops_temp'; // localStorage：一時利用の印（{ expiresAt, mode }）。js/temp-guard.js が開いたときに見る
+  // 照合用の絵文字（公開鍵の要約から3つ選ぶ。QR を読んだスマホと一時端末の画面で同じものが出る）
+  const CHECK_EMOJI = ['🍎', '🍋', '🍇', '🍑', '🥕', '🌽', '🍄', '🌵', '🌻', '🌙', '⭐', '☀️', '⚡', '❄️', '🔥', '🌊',
+    '🐶', '🐱', '🐭', '🐰', '🦊', '🐻', '🐼', '🐸', '🐧', '🐦', '🐢', '🐙', '🦋', '🐝', '🐳', '🦒',
+    '🚗', '🚲', '✈️', '🚀', '⛵', '🚂', '🏠', '⛺', '🎈', '🎁', '🎸', '🎲', '⚽', '🏀', '🎯', '🔑',
+    '📚', '✏️', '📷', '💡', '⏰', '☂️', '👓', '🎩', '👟', '🧲', '🔔', '🧩', '🪁', '🥁', '🍩', '🧁'];
+  function b64url(bytes) { return bytesToB64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function fromB64url(s) {
+    if (typeof s !== 'string' || !/^[A-Za-z0-9_-]+$/.test(s)) throw new SyncError('依頼の形が正しくありません');
+    const t = s.replace(/-/g, '+').replace(/_/g, '/');
+    return b64ToBytes(t + '='.repeat((4 - (t.length % 4)) % 4));
+  }
+  function handoffFileName(reqId) { return HANDOFF_PREFIX + reqId + '.bin'; }
+  async function handoffCheckCode(pubB64url) {
+    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', fromB64url(pubB64url)));
+    return [d[0], d[1], d[2]].map((b) => CHECK_EMOJI[b % CHECK_EMOJI.length]).join(' ');
+  }
+  async function handoffAesKey(myPrivate, peerPubRaw, reqId) {
+    const peer = await crypto.subtle.importKey('raw', peerPubRaw, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: peer }, myPrivate, 256);
+    const base = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: te.encode('sideops-handoff/v1|' + reqId), info: te.encode('wrap') }, base,
+      { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  function validPubRaw(b) { return b instanceof Uint8Array && b.length === 65 && b[0] === 4; }
+
+  // ---- スマホ（承認する側） ----
+  async function handoffState() {
+    const keys = await getKeys();
+    const h = await metaGet('handoff');
+    return { hasKeys: !!keys, enabled: !!(keys && h && h.spaceId === keys.spaceId && h.keyId === keys.keyId && h.wrapKey && h.sealed) };
+  }
+  // 承認を ON にする：パスフレーズで主鍵を取り出し、この端末だけの鍵で包んで覚える
+  async function enableHandoff(passphrase) {
+    const keys = await getKeys();
+    if (!keys) throw new SyncError('この端末はまだ同期の鍵を持っていません');
+    const m = await metaGet('manifest');
+    const manifest = validateManifest(m && m.value);
+    if (manifest.spaceId !== keys.spaceId || manifest.keyId !== keys.keyId) throw new SyncError('同期の設定が合いません。一度同期してからやり直してください');
+    const wrapKey = await deriveWrapKey(String(passphrase || ''), b64ToBytes(manifest.kdf.salt), manifest.kdf.iterations);
+    let master;
+    try { master = await unseal(wrapKey, b64ToBytes(manifest.wrappedKey), 'sideops-sync|wrap|' + manifest.spaceId); } catch (err) { throw new SyncError('パスフレーズが違います'); }
+    try {
+      if ((await keysFromMaster(master)).keyId !== keys.keyId) throw new SyncError('鍵の確認に失敗しました');
+      const local = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      const sealed = await seal(local, master, 'sideops-handoff|master|' + keys.spaceId);
+      await metaPut({ key: 'handoff', spaceId: keys.spaceId, keyId: keys.keyId, wrapKey: local, sealed, enabledAt: Date.now() });
+    } finally {
+      master.fill(0);
+    }
+    await addLog('info', 'スマホで承認（一時利用の端末を入れる）を ON にしました');
+  }
+  async function disableHandoff() {
+    const d = await syncDb();
+    const tx = d.transaction('meta', 'readwrite');
+    tx.objectStore('meta').delete('handoff');
+    await txDone(tx);
+    await addLog('info', 'スマホで承認（一時利用の端末を入れる）を OFF にしました');
+  }
+  // 承認：依頼（QR の中身）に主鍵を包んで置く。mode：'view'（見るだけ）/'edit'（編集も）、hours：使える時間
+  async function approveHandoff(backend, { reqId, pub, mode, hours }) {
+    if (!HANDOFF_RE.test(String(reqId))) throw new SyncError('依頼の形が正しくありません（QR をもう一度読んでください）');
+    const pubRaw = fromB64url(pub);
+    if (!validPubRaw(pubRaw)) throw new SyncError('依頼の形が正しくありません（QR をもう一度読んでください）');
+    if (mode !== 'view' && mode !== 'edit') throw new SyncError('使い方（見るだけ／編集も）を選んでください');
+    if (!HANDOFF_HOURS.includes(hours)) throw new SyncError('使える時間を選んでください');
+    const keys = await getKeys();
+    const h = await metaGet('handoff');
+    if (!keys || !h || h.spaceId !== keys.spaceId || h.keyId !== keys.keyId) throw new SyncError('この端末では「スマホで承認」が ON になっていません');
+    const manifest = await readManifest(backend);
+    if (!manifest || manifest.spaceId !== keys.spaceId || manifest.keyId !== keys.keyId) throw new SyncError('クラウドの同期と、この端末の同期が合いません。一度同期してからやり直してください');
+    const master = await unseal(h.wrapKey, h.sealed, 'sideops-handoff|master|' + keys.spaceId);
+    try {
+      const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+      const aes = await handoffAesKey(eph.privateKey, pubRaw, reqId);
+      const dev = await getDevice();
+      const now = Date.now();
+      const payload = { master: bytesToB64(master), spaceId: keys.spaceId, keyId: keys.keyId, mode, expiresAt: now + hours * 3600 * 1000, approvedBy: dev.name, approvedAt: now };
+      const sealed = await seal(aes, te.encode(JSON.stringify(payload)), 'sideops-handoff|' + reqId);
+      const ephPub = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+      const file = { format: 'sideops-handoff', formatVersion: 1, reqId, pub: b64url(ephPub), sealed: bytesToB64(sealed), createdAt: now };
+      await backend.write(handoffFileName(reqId), te.encode(JSON.stringify(file)));
+      payload.master = '';
+    } finally {
+      master.fill(0);
+    }
+    await addLog('info', `一時利用の端末を入れました（${mode === 'edit' ? '編集も' : '見るだけ'}・${hours}時間）`);
+  }
+
+  // ---- 一時端末（入る側） ----
+  async function createHandoffRequest() {
+    const keyPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+    const pub = b64url(new Uint8Array(await crypto.subtle.exportKey('raw', keyPair.publicKey)));
+    return { reqId: randomHex(16), pub, keyPair, createdAt: Date.now() };
+  }
+  // 承認が届いていれば鍵を受け取って覚える（届いていなければ null）。backend は毎回新しく作ったもの（一覧を取り直すため）
+  async function receiveHandoff(backend, req) {
+    if (!req || !HANDOFF_RE.test(req.reqId)) throw new SyncError('依頼がありません');
+    if (Date.now() - req.createdAt > HANDOFF_TTL_MS) throw new SyncError('依頼の期限（5分）が切れました。もう一度 QR を出してください');
+    const name = handoffFileName(req.reqId);
+    const listed = await backend.list();
+    if (!listed.includes(name)) return null;
+    const bytes = await backend.read(name);
+    if (!bytes) return null;
+    let file;
+    try { file = JSON.parse(td.decode(bytes)); } catch (err) { throw new SyncError('承認のファイルが壊れています'); }
+    if (!isPlainObject(file) || file.format !== 'sideops-handoff' || file.reqId !== req.reqId || typeof file.sealed !== 'string') throw new SyncError('承認のファイルが壊れています');
+    const ephPub = fromB64url(file.pub);
+    if (!validPubRaw(ephPub)) throw new SyncError('承認のファイルが壊れています');
+    const aes = await handoffAesKey(req.keyPair.privateKey, ephPub, req.reqId);
+    let payload;
+    try { payload = JSON.parse(td.decode(await unseal(aes, b64ToBytes(file.sealed), 'sideops-handoff|' + req.reqId))); } catch (err) { throw new SyncError('承認を開けませんでした（別の端末あての承認か、書き換えられています）'); }
+    const manifest = await readManifest(backend);
+    if (!manifest) throw new SyncError('クラウドに同期がありません');
+    if (!isPlainObject(payload) || payload.spaceId !== manifest.spaceId || payload.keyId !== manifest.keyId) throw new SyncError('承認の中身がクラウドの同期と合いません');
+    if (payload.mode !== 'view' && payload.mode !== 'edit') throw new SyncError('承認の中身が正しくありません');
+    const master = b64ToBytes(String(payload.master || ''));
+    let keys;
+    try { keys = await keysFromMaster(master); } finally { master.fill(0); }
+    if (keys.keyId !== manifest.keyId) throw new SyncError('鍵の確認に失敗しました');
+    const expiresAt = Math.min(Number(payload.expiresAt) || 0, Date.now() + Math.max(...HANDOFF_HOURS) * 3600 * 1000);
+    await saveKeys(manifest, keys);
+    const temp = { key: 'temp', mode: payload.mode, expiresAt, startedAt: Date.now(), approvedBy: String(payload.approvedBy || '').slice(0, 40), ended: false };
+    await metaPut(temp);
+    try { localStorage.setItem(TEMP_LS_KEY, JSON.stringify({ expiresAt, mode: payload.mode })); } catch (err) { /* 印が置けなくても、☁の画面の帯で分かる */ }
+    // 一時端末の名前・最初のバックアップは要らない（終わったら消すため）
+    const dev = await getDevice();
+    dev.name = '一時端末（' + guessDeviceName() + '）';
+    await metaPut(dev);
+    const prefs = await getPrefs();
+    prefs.firstBackupDone = true;
+    await metaPut(prefs);
+    try { await backend.remove(name); } catch (err) { /* 残っても、ふだんの同期で片付く */ }
+    return { mode: temp.mode, expiresAt, approvedBy: temp.approvedBy };
+  }
+  async function tempState() {
+    const t = await metaGet('temp');
+    return t && (t.mode === 'view' || t.mode === 'edit') ? { mode: t.mode, expiresAt: t.expiresAt, startedAt: t.startedAt, approvedBy: t.approvedBy || '', ended: !!t.ended } : null;
+  }
+  async function markTempEnded() {
+    const t = await metaGet('temp');
+    if (t) { t.ended = true; await metaPut(t); }
+  }
+  // 一時端末で使うアプリを選ぶ：選ばなかったDBは「同期しない設定」にする（本体のランチャーと設定は必ず入れる）
+  async function setTempDbs(names) {
+    const want = new Set([...(names || []), 'sideops_launcher', 'sideops_settings']);
+    const prefs = await getPrefs();
+    prefs.disabled = {};
+    DB_RULES.forEach((r) => { if (!want.has(r.name)) prefs.disabled[r.name] = true; });
+    await metaPut(prefs);
+  }
+  // 一時利用を始めてよいブラウザか（SIDE-OPS のデータがあるブラウザでは始めない。「終了して消す」で消してしまうため）
+  async function tempAllowed() {
+    if (await getKeys()) return { ok: false, reason: 'このブラウザは、すでに同期を使っています（自分の端末では一時利用は使いません）' };
+    let names = [];
+    try { names = (await indexedDB.databases()).map((d) => d.name).filter(Boolean); } catch (err) { return { ok: false, reason: 'このブラウザでは、データの有無を確かめられないため使えません' }; }
+    const harmless = new Set(['sideops_launcher', 'sideops_settings', 'sideops_sync', 'sideops_log']);
+    const other = names.filter((n) => !harmless.has(n));
+    if (other.length) return { ok: false, reason: 'このブラウザには、SIDE-OPS（または同じサイトのアプリ）のデータがあります。一時利用を終えると全部消えるため、ここでは使えません' };
+    return { ok: true };
+  }
+
   // ===================== 同期の本体 =====================
   function fileNames(keys) {
     return {
@@ -1074,6 +1255,10 @@
     const progress = (t) => { try { if (hooks.onProgress) hooks.onProgress(t); } catch (err) { /* 表示に失敗しても続ける */ } };
     // かかった時間の内訳（2026-10-08）：通信（保存先とのやり取り）とDBの見直しを分けて測り、同期の記録に残す
     const timing = { start: performance.now(), net: 0, netCount: 0, scan: {}, scanDetail: {}, apply: {} };
+    // 一時利用（2026-12-10）：「見るだけ」の一時端末は、クラウドに何も書かない（受け取るだけ。同期の仲間にも載らない）
+    const temp = await tempState();
+    const readOnly = !!hooks.readOnly || !!(temp && temp.mode === 'view');
+    if (readOnly) backend = { ...backend, write: async () => {}, remove: async () => {} };
     backend = timedBackend(backend, timing);
     const keys = await getKeys();
     if (!keys) throw new SyncError('この端末はまだ同期の鍵を持っていません');
@@ -1167,7 +1352,10 @@
     const prevOwnDbs = (ownMeta && ownMeta.dbs) || (ownPrev && ownPrev.dbs) || {};
     const prevOwnBlobs = (ownMeta && isPlainObject(ownMeta.blobs) && ownMeta.blobs) || {};
     // id・build は「使っていない端末を外す」（2026-11-27）で使う
-    report.devices = remoteDevices.map((i) => ({ id: i.device, name: String(i.deviceName || '別の端末').slice(0, 40), at: i.lastWriteAt || i.writtenAt || '', build: typeof i.appBuild === 'number' ? i.appBuild : 0 }));
+    report.devices = remoteDevices.map((i) => ({
+      id: i.device, name: String(i.deviceName || '別の端末').slice(0, 40), at: i.lastWriteAt || i.writtenAt || '', build: typeof i.appBuild === 'number' ? i.appBuild : 0,
+      temp: isPlainObject(i.temp) ? { expiresAt: Number(i.temp.expiresAt) || 0, ended: i.temp.ended === true } : null,
+    }));
     // 版の末尾の端末IDから、その変更をした端末の名前を引く（競合の控えに残す。2026-10-10）
     const devNames = new Map(remoteDevices.map((i) => [i.device, String(i.deviceName || '別の端末').slice(0, 40)]));
     const verBy = (v) => (typeof v !== 'string' ? '' : v.slice(19) === dev.id ? 'この端末' : devNames.get(v.slice(19)) || '別の端末');
@@ -1599,6 +1787,8 @@
       format: 'sideops-sync-device', formatVersion: FORMAT_VERSION, device: dev.id, deviceName: dev.name,
       appBuild: SYNC_APP_BUILD, writtenAt: new Date().toISOString(), lastWriteAt, dbs: ownDbs,
     };
+    // 一時端末の印（2026-12-10）：ほかの端末は、終わった（または期限が切れた）一時端末の分を取り込んだら、仲間から外す
+    if (temp) devInfo.temp = { expiresAt: temp.expiresAt, ended: temp.ended };
     if (await writeIfChanged(devName, devInfo) && cacheable) {
       // 自分で書いた目次は、書いた中身と新しい版の印を覚えておく（2026-11-27）。覚えていないと、次の同期で
       // 「版の印が変わった」と見て、自分の目次をダウンロードし直していた（ログで毎回1件・約2.5秒）
@@ -1617,6 +1807,12 @@
       for (const nm of Array.from(listed)) {
         if (!nm.startsWith('x_') || referenced.has(nm.slice(2, -4))) continue;
         if (backend.kind === 'file' || (typeof backend.ageMs === 'function' && backend.ageMs(nm) > BLOB_GRACE_MS)) { await backend.remove(nm); listed.delete(nm); }
+      }
+    }
+    // 置きっぱなしの「スマホで承認」の受け渡しファイル（h_）を片付ける（期限の2倍たったもの。2026-12-10）
+    if (!pushOnly && cacheable && typeof backend.ageMs === 'function') {
+      for (const nm of Array.from(listed)) {
+        if (nm.startsWith(HANDOFF_PREFIX) && backend.ageMs(nm) > HANDOFF_TTL_MS * 2) { try { await backend.remove(nm); listed.delete(nm); } catch (err) { /* 次の同期で */ } }
       }
     }
     if (written) await metaPut(written);
@@ -1657,6 +1853,20 @@
       lastSummary: pushOnly ? (prevStatus.lastSummary || '') : summaryCounts(report),
       cloudUsage: report.cloudUsage || prevStatus.cloudUsage || null,
     });
+    // 終わった（または期限が切れた）一時端末を仲間から外す（2026-12-10）。その端末のデータを全部取り込み済みのときだけ。
+    // 取り込めていない分があれば（DBの版が違う等）残して、次の同期でまた確かめる
+    report.removedTemp = [];
+    if (!pushOnly && !readOnly && !temp && cacheable) {
+      for (const dv of report.devices.filter((x) => x.temp && (x.temp.ended || nowTs > x.temp.expiresAt))) {
+        try {
+          const plan = await planRemoveDevice(backend, dv.id);
+          if (plan.notMerged.length) continue;
+          await executeRemoveDevice(backend, plan);
+          report.removedTemp.push(dv.name);
+        } catch (err) { /* 外せなくても同期の結果には影響しない。次の同期でまた試す */ }
+      }
+      if (report.removedTemp.length) report.devices = report.devices.filter((x) => !(x.temp && report.removedTemp.includes(x.name)));
+    }
     if (journalItems.length) await addJournal(journalItems, backend.kind);
     await purgeConflicts();
     await addLog(pushOnly ? 'push' : 'sync', summarizeReport(report).join(' / ') || '変更なし');
@@ -2939,6 +3149,8 @@
       });
     }
     if (cloudBtn) cloudBtn.addEventListener('click', () => run(cloudSyncFlow, { title: '同期しています' }));
+    // 一時利用（js/sync-handoff.js）から、☁の「同期する」と同じ流れを呼ぶ（2026-12-10）
+    window.SideOpsSyncUi = { syncNow: () => { open({ autoSync: false }); return run(cloudSyncFlow, { title: '同期しています' }); }, stageBusy: () => stageBusy() };
     if (cloudOffBtn) cloudOffBtn.addEventListener('click', () => run(async () => {
       const c = await cloudMeta();
       const p = providers[c.provider];
@@ -3819,6 +4031,21 @@
           continue;
         }
         if (intent === 'check' && (await cloudMeta()).connected) { await afterLoginCheck(p); continue; }
+        // スマホで承認（2026-12-10）：承認の画面（handoff.html）からログインに出たときは、承認の画面へ戻す
+        // （ログインの戻り先は登録した1か所＝このページだけなので、ここを経由する）
+        const handoffBack = sessionStorage.getItem(HANDOFF_RETURN_KEY);
+        if (handoffBack !== null) {
+          sessionStorage.removeItem(HANDOFF_RETURN_KEY);
+          sessionStorage.removeItem(INTENT_KEY);
+          location.replace('handoff.html' + (/^#[A-Za-z0-9_=&-]{0,400}$/.test(handoffBack) ? handoffBack : ''));
+          return;
+        }
+        // 一時利用：ログインできたら、QR を出してスマホの承認を待つ（js/sync-handoff.js）
+        if (intent === 'temp') {
+          sessionStorage.removeItem(INTENT_KEY);
+          if (window.SideOpsHandoff) window.SideOpsHandoff.afterTempLogin(p);
+          continue;
+        }
         sessionStorage.removeItem(INTENT_KEY);
         if (resume) {
           await open({ autoSync: false });
@@ -3952,6 +4179,13 @@
     createMemoryBackend, backendFromPackage, packageBlob, inspect, unlock, createSpace, syncWith,
     forgetDevice, planRemoveDevice, executeRemoveDevice, buildBackup, restoreBackup, countConflicts, getDevice, localDbVersions,
     unsentDbs, readDirtyMarks, listJournal, undoJournal, checkRemote, listConflicts, diffSeq,
+    // スマホで承認して入る（一時利用。2026-12-10）：js/sync-handoff.js・js/handoff-page.js が使う
+    HANDOFF_HOURS, HANDOFF_TTL_MS, TEMP_LS_KEY, handoffState, enableHandoff, disableHandoff, approveHandoff, handoffCheckCode,
+    createHandoffRequest, receiveHandoff, tempState, markTempEnded, setTempDbs, tempAllowed, getKeys: async () => !!(await getKeys()),
+    HANDOFF_RETURN_KEY, TEMP_INTENT: () => sessionStorage.setItem('sideops_sync_intent', 'temp'),
+    // 一時端末：受け取ったら、そのクラウドにつないだ状態にする（自動の同期も ON）
+    connectCloud: async (providerId) => { const m = (await metaGet('cloud')) || {}; await metaPut({ auto: true, ...m, key: 'cloud', provider: providerId, connected: true }); },
+    ruleLabel, userFacing: (err) => err instanceof SyncError || !!(err && err.userFacing),
     get lastReport() { return lastReport; },
   };
 

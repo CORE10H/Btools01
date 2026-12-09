@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>SIDE-OPS // 一時端末を入れる</title>
+<link rel="stylesheet" href="css/mini-page.css">
+</head>
+<body>
+<main>
+  <h1>SIDE-OPS<span>一時端末を入れる</span></h1>
+
+  <div class="card" id="hoMsgCard"><p id="hoMsg">確認しています…</p></div>
+
+  <!-- 承認を ON にする（この端末で1回だけ） -->
+  <div class="card" id="hoEnable" hidden>
+    <p>この端末は、まだ「スマホで承認」が OFF です。ON にするときに、同期のパスフレーズを1回だけ入れます。</p>
+    <p class="dim">ON にすると、この端末は一時端末へ渡すために、データの鍵を「渡せる形」でも覚えます。OFF は SIDE-OPS の ☁ の画面でいつでもできます。</p>
+    <input type="password" id="hoPass" placeholder="パスフレーズ" autocomplete="off">
+    <div class="err" id="hoEnableErr"></div>
+    <div class="row"><button class="primary big" id="hoEnableBtn">ON にする</button></div>
+  </div>
+
+  <!-- 承認 -->
+  <div class="card" id="hoApprove" hidden>
+    <p>一時端末の画面に出ている絵文字と、同じですか？</p>
+    <div class="check" id="hoCheck"></div>
+    <p class="dim">違うときは「入れない」を押してください（ほかの人の画面の QR を読んだおそれがあります）。</p>
+    <div class="choice"><label><input type="radio" name="hoMode" value="view" checked> 見るだけ（変えた内容は送られません）</label></div>
+    <div class="choice"><label><input type="radio" name="hoMode" value="edit"> 編集も（変えた内容をほかの端末へ送ります）</label></div>
+    <div class="choice"><label>使える時間 <select id="hoHours"><option value="1">1時間</option><option value="3" selected>3時間</option><option value="8">8時間</option></select></label></div>
+    <div class="err" id="hoErr"></div>
+    <div class="row">
+      <button class="primary big" id="hoOk">この端末を入れる</button>
+      <button class="big" id="hoNo">入れない</button>
+    </div>
+  </div>
+
+  <div class="card" id="hoLogin" hidden>
+    <p>この端末の Microsoft のログインが切れています（ログインは24時間で切れます）。ログインすると、この画面に戻ってきます。</p>
+    <div class="row"><button class="primary big" id="hoLoginBtn">ログインして続ける</button></div>
+  </div>
+</main>
+<script src="js/sync-onedrive.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/handoff-page.js"></script>
+</body>
+</html>

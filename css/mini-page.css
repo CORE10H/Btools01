@@ -1,0 +1,23 @@
+/* 小さな単独ページ（handoff.html・temp-end.html。2026-12-10）の見た目。本体の style.css の色に合わせる */
+:root { --bg: #05070a; --panel: #0e1620; --line: #1e3038; --cyan: #00f0d0; --cyan-dim: #0a4a44; --magenta: #ff2f6e; --magenta-dim: #4a0f24; --text: #f5f9fa; --text-dim: #b8c4cc; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: 'IBM Plex Sans JP', system-ui, sans-serif; }
+main { max-width: 420px; margin: 0 auto; padding: 20px 16px 40px; }
+h1 { font-size: 15px; letter-spacing: .08em; color: var(--cyan); margin: 0 0 14px; }
+h1 span { color: var(--text-dim); font-weight: 500; margin-left: 6px; }
+.card { background: var(--panel); border: 1px solid var(--line); padding: 14px; margin-bottom: 12px; font-size: 13px; line-height: 1.7; }
+.card p { margin: 0 0 8px; white-space: pre-line; }
+.dim { color: var(--text-dim); font-size: 12px; }
+.check { font-size: 30px; letter-spacing: 8px; text-align: center; margin: 6px 0; }
+.err { color: var(--magenta); font-size: 12px; min-height: 16px; white-space: pre-line; }
+.ok { color: var(--cyan); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.choice { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
+input[type=password] { width: 100%; padding: 10px; background: #000; color: var(--text); border: 1px solid var(--line); font-size: 15px; }
+select { padding: 8px; background: #000; color: var(--text); border: 1px solid var(--line); font-size: 14px; }
+button { padding: 11px 16px; font-size: 14px; background: transparent; color: var(--text); border: 1px solid var(--line); cursor: pointer; }
+button.primary { border-color: var(--cyan); color: var(--cyan); }
+button.danger { border-color: var(--magenta); color: var(--magenta); }
+button:disabled { opacity: .45; cursor: default; }
+.big { width: 100%; padding: 14px; font-size: 16px; }
+[hidden] { display: none !important; }

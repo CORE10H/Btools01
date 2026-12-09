@@ -23,9 +23,16 @@ sideops/
 │   │                     # sync.jsより前に読み込む
 │   ├── sync-gdrive.js # 同期の保存先：Googleドライブ（ログイン・appDataFolderの読み書き）。
 │   │                   # sync.jsより前に読み込む
-│   └── sync.js  # 同期（複数端末）：暗号化・同期ファイル・3方向比較・同期モーダル・
-│                 # 自動の同期・☁の印・全データのバックアップと復元。main.jsの後に読み込む
-│                 # （planning/claude_クラウド同期_仕様書.md）
+│   ├── sync.js  # 同期（複数端末）：暗号化・同期ファイル・3方向比較・同期モーダル・
+│   │             # 自動の同期・☁の印・全データのバックアップと復元。main.jsの後に読み込む
+│   │             # （planning/claude_クラウド同期_仕様書.md）
+│   ├── sync-handoff.js # スマホで承認・一時利用の本体ページの画面（2026-12-10〜）。sync.jsの後に読み込む
+│   ├── temp-guard.js   # 期限の切れた一時端末を消す画面へ移す。index.htmlの<head>のいちばん最初
+│   ├── handoff-page.js # handoff.html（スマホ側の承認の画面）の動き
+│   └── temp-end.js     # temp-end.html（一時利用を終えて消す画面）の動き
+├── handoff.html  # スマホ側の承認の画面（一時端末の QR を読むと開く。ランチャー・同期を読み込まない）
+├── temp-end.html # 一時端末のデータ・鍵・ログインを消す画面（一時利用の印があるときだけ消す）
+├── css/mini-page.css # handoff.html・temp-end.html の見た目
 └── apps/
     ├── img/                    # 各アプリのカバー画像（BUILTIN_APP_CHOICESのcoverImgとして
     │                            # 「＋新規作成」プルダウン選択時に自動読込される。coverImg未設定の
