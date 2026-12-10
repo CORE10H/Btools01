@@ -436,6 +436,39 @@
       renderStatus();
     }
   }
+  // 確認用（2026-12-10）：ログイン中のアカウントの受信箱の最新5通と、いつより後を知らせるかを見せる。
+  // 「新着はありません」なのに届いているとき、①有効にする前のメールか ②別のアカウントか ③受信箱以外か を見分けるため。通知はしない・何も覚えない
+  function fmtAt(iso) { const t = Date.parse(iso); return Number.isFinite(t) ? new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '?'; }
+  async function peekInbox() {
+    const out = $('mailPeek');
+    if (!out) return;
+    out.textContent = '受信箱を見ています…';
+    try {
+      if (!(await ensureToken())) { out.textContent = 'Outlookにログインしていません（「ログインし直す」を押してください）'; return; }
+      const j = await graphGet(`${GRAPH}/v1.0/me/mailFolders/inbox/messages?$select=subject,from,receivedDateTime&$orderby=receivedDateTime desc&$top=5`);
+      const list = Array.isArray(j && j.value) ? j.value : [];
+      const since = state.lastAt ? Date.parse(state.lastAt) : 0;
+      const lines = [state.lastAt ? `知らせるのは ${fmtAt(state.lastAt)} より後に届いたメールです` : 'まだ「新着を確かめる」を入れていません（入れた時刻より後のメールから知らせます）', 'ログイン中のアカウントの受信箱（新しい順・5通）：'];
+      if (!list.length) lines.push('　（受信箱にメールがありません。noteのメールが届くアカウントでログインしているか確かめてください）');
+      list.forEach((m) => {
+        const who = m.from && m.from.emailAddress ? String(m.from.emailAddress.name || m.from.emailAddress.address || '').slice(0, 24) : '';
+        const subj = typeof m.subject === 'string' ? m.subject.slice(0, 30) : '';
+        const shown = host() && host().isMasked() ? '（伏せています）' : `${who}：${subj}`;
+        const mark = since && Date.parse(m.receivedDateTime) <= since ? '　［有効にする前・知らせない］' : '';
+        lines.push(`・${fmtAt(m.receivedDateTime)}　${shown}${mark}`);
+      });
+      out.textContent = lines.join('\n');
+    } catch (e) {
+      out.textContent = e.message || '受信箱を見られませんでした';
+    }
+  }
+  // さかのぼって知らせる（24時間）：知らせ始める時刻を24時間前に戻して、すぐ確かめる。もう知らせたメールは二度出さない（知らせた id を覚えている）
+  async function backfill24h() {
+    const back = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    if (!state.lastAt || Date.parse(state.lastAt) > Date.parse(back)) state.lastAt = back;
+    saveState();
+    await checkNow(true);
+  }
   function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
   function startTimer() {
     stopTimer();
@@ -589,6 +622,14 @@
     lb.addEventListener('click', () => { say('Microsoftのログイン画面へ移ります…'); startLogin(); });
     $('mailLogoutBtn').addEventListener('click', async () => { await signOut(); say('ログアウトしました（メールの通知は止まります）', 'is-ok'); renderStatus(); });
     $('mailCheckBtn').addEventListener('click', () => checkNow(true));
+    $('mailPeekBtn').addEventListener('click', peekInbox);
+    let backArmed = 0;
+    $('mailBackBtn').addEventListener('click', () => {
+      const b = $('mailBackBtn');
+      if (Date.now() - backArmed > 3000) { backArmed = Date.now(); b.textContent = 'もう一度押すと、24時間分を通知します'; return; }
+      b.textContent = 'さかのぼって知らせる（24時間）';
+      backfill24h();
+    });
     $('mailEnabled').addEventListener('change', () => {
       state.enabled = $('mailEnabled').checked;
       saveState();

@@ -941,6 +941,8 @@
   /* 設定の「メールの通知」と「定型文変換」の画面（2026-11-29） */
   .mail-status { font-size: 11px; color: var(--text-dim); margin: 6px 0; }
   .mail-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+  .mail-peek { font-size: 11px; white-space: pre-wrap; color: var(--text-dim); margin-top: 4px; }
+  .mail-peek:empty { display: none; }
   .mail-msg, .mail-rules-msg { font-size: 11px; min-height: 1em; margin-top: 6px; color: var(--text-dim); }
   .mail-msg.is-ok, .mail-rules-msg.is-ok { color: var(--cyan); }
   .mail-msg.is-error, .mail-rules-msg.is-error { color: var(--magenta); }
