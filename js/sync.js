@@ -323,32 +323,42 @@
       throw new SyncError('同期ファイルの設定が壊れています（鍵の作り方）');
     }
     if (typeof m.wrappedKey !== 'string') throw new SyncError('同期ファイルの設定が壊れています（鍵）');
+    if (m.keyGen !== undefined && (!Number.isInteger(m.keyGen) || m.keyGen < 1)) throw new SyncError('同期ファイルの設定が壊れています（鍵の版）');
+    // 鍵を作り直したときの、古い鍵のファイルの名前（2026-12-10）。どの端末も読まずに、見つけたら消す
+    if (m.retired !== undefined && (!Array.isArray(m.retired) || m.retired.some((n) => typeof n !== 'string' || !RETIRED_RE.test(n)))) {
+      throw new SyncError('同期ファイルの設定が壊れています（古い鍵のファイル）');
+    }
     return m;
   }
-  async function createManifest(passphrase) {
+  const RETIRED_RE = /^[dbxlh]_[0-9a-f]{16,64}\.bin$/;
+  const ROLLED_BACK_MSG = 'クラウドの鍵が、この端末の鍵より古い版に戻されています（古い鍵を持った人が書き換えたおそれがあります）。同期を止めました。この端末の☁から「データの鍵を作り直す」を行ってください';
+  // spaceId・keyGen を渡すと、その同期の「鍵の作り直し」（同じ同期のまま、主鍵だけ新しくする。2026-12-10）
+  async function createManifest(passphrase, { spaceId = randomHex(16), keyGen = 1, keepMaster = false } = {}) {
     const master = crypto.getRandomValues(new Uint8Array(32));
     const salt = crypto.getRandomValues(new Uint8Array(16));
-    const spaceId = randomHex(16);
     const wrapKey = await deriveWrapKey(passphrase, salt, KDF_ITERATIONS);
     const wrapped = await seal(wrapKey, master, 'sideops-sync|wrap|' + spaceId);
     const keys = await keysFromMaster(master);
-    master.fill(0);
+    if (!keepMaster) master.fill(0);
     const manifest = {
-      format: 'sideops-sync-manifest', formatVersion: FORMAT_VERSION, spaceId, keyGen: 1, keyId: keys.keyId,
+      format: 'sideops-sync-manifest', formatVersion: FORMAT_VERSION, spaceId, keyGen, keyId: keys.keyId,
       kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: KDF_ITERATIONS, salt: bytesToB64(salt) },
       wrappedKey: bytesToB64(wrapped), createdAt: new Date().toISOString(),
     };
-    return { manifest, keys };
+    return keepMaster ? { manifest, keys, master } : { manifest, keys };
   }
-  async function unlockManifest(manifest, passphrase) {
+  // パスフレーズで主鍵を取り出す（呼んだ側が使い終わったら fill(0) で消す）
+  async function masterFromManifest(manifest, passphrase) {
     validateManifest(manifest);
-    const wrapKey = await deriveWrapKey(passphrase, b64ToBytes(manifest.kdf.salt), manifest.kdf.iterations);
-    let master;
+    const wrapKey = await deriveWrapKey(String(passphrase || ''), b64ToBytes(manifest.kdf.salt), manifest.kdf.iterations);
     try {
-      master = await unseal(wrapKey, b64ToBytes(manifest.wrappedKey), 'sideops-sync|wrap|' + manifest.spaceId);
+      return await unseal(wrapKey, b64ToBytes(manifest.wrappedKey), 'sideops-sync|wrap|' + manifest.spaceId);
     } catch (err) {
       throw new SyncError('パスフレーズが違います');
     }
+  }
+  async function unlockManifest(manifest, passphrase) {
+    const master = await masterFromManifest(manifest, passphrase);
     const keys = await keysFromMaster(master);
     master.fill(0);
     if (keys.keyId !== manifest.keyId) throw new SyncError('鍵の確認に失敗しました（同期ファイルが壊れています）');
@@ -899,8 +909,87 @@
     if (!manifest) return { state: 'empty', manifest: null };
     const keys = await getKeys();
     if (!keys) return { state: 'needsPassphrase', manifest };
+    // 同じ同期で鍵だけが違う（2026-12-10）：ほかの端末が鍵を作り直した（rekeyed）か、クラウドの鍵が古い版に戻されている（rolledBack）
+    if (keys.spaceId === manifest.spaceId && keys.keyId !== manifest.keyId) {
+      return { state: (manifest.keyGen || 1) > (keys.keyGen || 1) ? 'rekeyed' : 'rolledBack', manifest };
+    }
     if (keys.spaceId !== manifest.spaceId || keys.keyId !== manifest.keyId) return { state: 'otherSpace', manifest };
     return { state: 'ready', manifest };
+  }
+
+  // ===================== データの鍵を作り直す（2026-12-10） =====================
+  // なくした端末・ネットカフェなどの一時端末が古い鍵を持ち出していても、クラウドのデータを読めなくする。
+  // 同じ同期（spaceId）のまま主鍵だけを新しくし（keyGen を1つ上げる）、この端末のデータでクラウドの中身を作り直して、
+  // 古い鍵のファイルは消す（manifest の retired に名前を書き、どの端末も読まずに消す）。
+  // ほかの端末は、次の同期で「鍵が作り直されました」と出て、パスフレーズを1回入れると続けられる。
+  // 同期の状態（3方向比較の元・版）は残すので、その端末の未送信の変更もそのまま送られる。
+  // 歯止め：
+  //   - 作り直す前に、ふつうの同期でほかの端末の変更を取り込む（呼ぶ側）
+  //   - 今のパスフレーズを確かめてから作り直す（新しい鍵も同じパスフレーズで包む）
+  //   - 鍵の版が今より古い manifest は受け付けない（rolledBack。古い鍵を持った人が古い manifest に戻しても、締め出したまま）
+  //   - 一時端末では作り直せない
+
+  // 鍵を入れ替える（作り直した端末・追従する端末の両方で使う）。master は新しい主鍵。
+  // 覚えているログイン（暗号化した更新用トークン）は新しい鍵で包み直し、スマホで承認が ON なら新しい主鍵で包み直す
+  async function switchKeys(manifest, master) {
+    const old = await getKeys();
+    const keys = await keysFromMaster(master);
+    if (keys.keyId !== manifest.keyId) throw new SyncError('鍵の確認に失敗しました（同期ファイルが壊れています）');
+    const d = await syncDb();
+    const secretNames = (await reqP(d.transaction('meta').objectStore('meta').getAllKeys())).filter((k) => typeof k === 'string' && k.startsWith('secret:')).map((k) => k.slice(7));
+    const secrets = [];
+    for (const n of secretNames) { const v = await loadSecret(n); if (v !== null) secrets.push([n, v]); }
+    const h = await metaGet('handoff');
+    const handoffOn = !!(old && h && h.spaceId === old.spaceId && h.keyId === old.keyId);
+    await saveKeys(manifest, keys);
+    for (const [n, v] of secrets) await saveSecret(n, v);
+    // ファイルの名前・画像の名前は鍵から作るので、前回の書き込み・読み込みの控えは使えない
+    const tx = d.transaction('meta', 'readwrite');
+    ['written', 'seen', 'own', 'scanned', 'manifestCache', 'blobcache', 'handoff'].forEach((k) => tx.objectStore('meta').delete(k));
+    await txDone(tx);
+    if (handoffOn) {
+      const local = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      await metaPut({ key: 'handoff', spaceId: manifest.spaceId, keyId: keys.keyId, wrapKey: local, sealed: await seal(local, master, 'sideops-handoff|master|' + manifest.spaceId), enabledAt: Date.now() });
+    }
+  }
+  // ほかの端末が作り直した鍵に、この端末を合わせる（パスフレーズで新しい主鍵を取り出す）
+  async function adoptNewKey(manifest, passphrase) {
+    validateManifest(manifest);
+    const old = await getKeys();
+    if (!old || old.spaceId !== manifest.spaceId) throw new SyncError('この端末は別の同期を使っています');
+    if ((manifest.keyGen || 1) <= (old.keyGen || 1)) throw new SyncError('クラウドの鍵が、この端末の鍵より古い版です（書き換えられたおそれがあります）。同期を止めました');
+    if (await tempState()) throw new SyncError('データの鍵が作り直されたため、この一時端末では続けられません。「終了して消す」を押してください');
+    const master = await masterFromManifest(manifest, passphrase);
+    try { await switchKeys(manifest, master); } finally { master.fill(0); }
+    await addLog('info', `ほかの端末で作り直したデータの鍵（版${manifest.keyGen}）に合わせました`);
+  }
+  // 作り直す（呼ぶ側が直前に同期しておく）。新しい manifest を置いて鍵を入れ替えるところまで。
+  // このあと呼ぶ側が syncWith を呼ぶと、新しい鍵でこの端末の分を全部書き、古い鍵のファイル（retired）を消す
+  async function rotateDataKey(backend, passphrase) {
+    if (await tempState()) throw new SyncError('一時端末では、データの鍵を作り直せません');
+    const keys = await getKeys();
+    if (!keys) throw new SyncError('この端末はまだ同期の鍵を持っていません');
+    const cloud = await readManifest(backend);
+    let cur = cloud;
+    // クラウドの鍵が古い版に戻されていたら（rolledBack）、この端末が覚えている今の設定をもとに作り直す（戻した人の鍵を締め出す）
+    if (cloud && cloud.spaceId === keys.spaceId && cloud.keyId !== keys.keyId && (cloud.keyGen || 1) <= (keys.keyGen || 1)) {
+      const m = await metaGet('manifest');
+      cur = m && m.value && m.value.spaceId === keys.spaceId && m.value.keyId === keys.keyId ? validateManifest(m.value) : null;
+    }
+    if (!cur || cur.spaceId !== keys.spaceId || cur.keyId !== keys.keyId) throw new SyncError('クラウドの同期と、この端末の同期が合いません。先に同期してください');
+    (await masterFromManifest(cur, passphrase)).fill(0); // 今のパスフレーズを確かめる
+    const retired = new Set([...(cur.retired || []), ...((cloud && cloud.retired) || [])]);
+    (await backend.list()).filter((n) => n !== MANIFEST_NAME && RETIRED_RE.test(n)).forEach((n) => retired.add(n));
+    const { manifest, master } = await createManifest(passphrase, { spaceId: cur.spaceId, keyGen: Math.max(cur.keyGen || 1, (cloud && cloud.keyGen) || 1) + 1, keepMaster: true });
+    if (retired.size) manifest.retired = Array.from(retired);
+    try {
+      await backend.write(MANIFEST_NAME, te.encode(JSON.stringify(manifest)));
+      await switchKeys(manifest, master);
+    } finally {
+      master.fill(0);
+    }
+    await addLog('info', `データの鍵を作り直しました（版${manifest.keyGen}）。古い鍵のファイル${retired.size}件を消します`);
+    return { keyGen: manifest.keyGen, retired: retired.size };
   }
   async function unlock(manifest, passphrase) {
     const keys = await unlockManifest(manifest, passphrase);
@@ -1324,7 +1413,10 @@
     const dirtyAt = readDirtyMarks();
 
     // ---- ほかの端末の目次を読む（検査を通るまで、何も書き換えない） ----
-    const listed = new Set(await backend.list());
+    // 鍵を作り直したときの古い鍵のファイル（manifest の retired）は、読まずに最後に消す（2026-12-10）
+    const retired = new Set(manifest.retired || []);
+    const listedAll = await backend.list();
+    const listed = new Set(listedAll.filter((n) => !retired.has(n)));
     const remoteDevices = [];
     let ownPrev = null;
     const devName = await names.device(dev.id);
@@ -1807,6 +1899,19 @@
       for (const nm of Array.from(listed)) {
         if (!nm.startsWith('x_') || referenced.has(nm.slice(2, -4))) continue;
         if (backend.kind === 'file' || (typeof backend.ageMs === 'function' && backend.ageMs(nm) > BLOB_GRACE_MS)) { await backend.remove(nm); listed.delete(nm); }
+      }
+    }
+    // 鍵を作り直したときの古い鍵のファイルを消す。全部消えたら manifest から名前の一覧を外す（2026-12-10）
+    if (retired.size && !pushOnly && !readOnly) {
+      let left = 0;
+      for (const nm of listedAll) {
+        if (!retired.has(nm)) continue;
+        try { await backend.remove(nm); } catch (err) { left++; }
+      }
+      if (!left) {
+        const m2 = { ...manifest };
+        delete m2.retired;
+        try { await backend.write(MANIFEST_NAME, te.encode(JSON.stringify(m2))); report.retiredCleared = retired.size; } catch (err) { /* 次の同期で */ }
       }
     }
     // 置きっぱなしの「スマホで承認」の受け渡しファイル（h_）を片付ける（期限の2倍たったもの。2026-12-10）
@@ -2392,8 +2497,9 @@
     const seen = await metaGet('seen');
     const sf = seen && seen.spaceId === manifest.spaceId && seen.kind === backend.kind && isPlainObject(seen.files) ? seen.files : {};
     const newer = [];
+    const retired = new Set(manifest.retired || []);
     for (const n of await backend.list()) {
-      if (!n.startsWith('d_') || n === own) continue;
+      if (!n.startsWith('d_') || n === own || retired.has(n)) continue;
       const st = typeof backend.stamp === 'function' ? backend.stamp(n) : '';
       if (st && sf[n] && sf[n].stamp === st) continue;
       const info = await readJsonFile(backend, keys, manifest.spaceId, n);
@@ -3116,6 +3222,20 @@
           await forgetDevice();
           info = await inspect(backend);
         }
+        if (info.state === 'rolledBack') throw new SyncError(ROLLED_BACK_MSG);
+        if (info.state === 'rekeyed') {
+          // ほかの端末がデータの鍵を作り直した（2026-12-10）：パスフレーズで新しい鍵に合わせる（データと同期の状態は残す）
+          if (await tempState()) throw new SyncError('データの鍵が作り直されたため、この一時端末では続けられません。「終了して消す」を押してください');
+          const pass = await dialog({
+            message: `ほかの端末で、データの鍵が作り直されました（鍵の版${info.manifest.keyGen}）。\n同期のパスフレーズを入れると、この端末も新しい鍵で続けられます（この端末のデータと、まだ送っていない変更はそのまま残ります）。`,
+            pass: 1, okLabel: '続ける',
+            validate: async (pp) => {
+              try { dlgErr.textContent = '確認しています…'; await adoptNewKey(info.manifest, pp); return ''; } catch (err) { return userFacing(err) ? err.message : '確認に失敗しました'; }
+            },
+          });
+          if (pass === null) { showResult(['やめました'], ''); return; }
+          info = await inspect(backend);
+        }
         if (info.state === 'needsPassphrase') {
           const pass = await dialog({
             message: '同期のパスフレーズを入力してください（最初の端末で決めたもの）',
@@ -3220,6 +3340,8 @@
           const backend = p.createBackend();
           const info = await inspect(backend);
           L.lap('inspect');
+          if (info.state === 'rekeyed') throw new SyncError('ほかの端末でデータの鍵が作り直されました。☁の「同期する」からパスフレーズを入れて続けてください');
+          if (info.state === 'rolledBack') throw new SyncError(ROLLED_BACK_MSG);
           if (info.state !== 'ready') throw new SyncError(`${p.label}の同期を確認してください（☁から同期してください）`);
           const r = await syncWith(backend, {
             ...hooks,
@@ -4163,6 +4285,64 @@
       downloadBlob(await exportConflicts(), `sideops-conflicts-${stamp()}.json`);
       showResult([`競合の控え${n}件を書き出しました（暗号化されていません）`], 'ok');
     }, { title: '競合の控えを書き出しています' }));
+    // ---- データの鍵を作り直す（2026-12-10）：ほかの端末の変更を取り込み → 新しい鍵 → この端末の分を全部送り直し、古い鍵のファイルを消す ----
+    $('syncRekeyBtn').addEventListener('click', () => run(async () => {
+      if (await tempState()) throw new SyncError('一時端末では、データの鍵を作り直せません');
+      const cp = await connectedProvider();
+      if (!cp) throw new SyncError('クラウドにつないで同期している端末で使います（☁の「同期する」から始めてください）');
+      const p = cp.p;
+      const st = (await metaGet('status')) || {};
+      const size = st.cloudUsage && typeof st.cloudUsage.total === 'number' ? fmtBytes(st.cloudUsage.total) : '不明';
+      const ok = await dialog({
+        message: 'データの鍵を作り直します。\n'
+          + '・なくした端末や、一時端末（ネットカフェなど）が古い鍵を持ち出していても、クラウドのデータを読めなくなります\n'
+          + `・まずほかの端末の変更を取り込み、この端末のデータでクラウドの中身を新しい鍵で作り直します（画像も送り直します。今のクラウドの使用量：${size}）\n`
+          + '・ほかの端末は、次に同期するときにパスフレーズの入力が要ります（その端末のデータと、まだ送っていない変更は残ります）\n'
+          + '・この端末で「同期しない設定」にしているアプリのクラウドの分は、そのアプリを使っている端末が次に同期したときに送り直されます',
+        okLabel: '作り直す', danger: true,
+      });
+      if (!ok) { showResult(['やめました'], ''); return; }
+      if (!(await p.ensureToken({ interactive: false }))) throw new SyncError(`${p.label}のログインが切れています。☁の「同期する」でログインしてから、もう一度押してください`);
+      const pass = await dialog({
+        message: '今の同期のパスフレーズを入力してください（新しい鍵も、同じパスフレーズで開きます）',
+        pass: 1, okLabel: '作り直す',
+        validate: async (pp) => {
+          try {
+            dlgErr.textContent = '確認しています…';
+            const lm = await metaGet('manifest');
+            const m = (lm && lm.value) || await readManifest(p.createBackend());
+            if (!m) return 'クラウドに同期がありません';
+            (await masterFromManifest(m, pp)).fill(0);
+            return '';
+          } catch (err) { return userFacing(err) ? err.message : '確認に失敗しました'; }
+        },
+      });
+      if (pass === null) { showResult(['やめました'], ''); return; }
+      await withLock(async () => {
+        await precheck();
+        let backend = p.createBackend();
+        const info = await inspect(backend);
+        // 古い版に戻されていたときは、取り込まずに（古い鍵のファイルは信用しない）この端末のデータで作り直す
+        if (info.state !== 'ready' && info.state !== 'rolledBack') throw new SyncError('先に☁の「同期する」で同期してから、もう一度押してください');
+        if (info.state === 'ready') {
+          progStep('ほかの端末の変更を取り込んでいます');
+          await syncWith(backend, { confirmSensitive, scanAll: true, onProgress: progStep, canApply: () => !stageBusy() });
+        }
+        progStep('新しい鍵を作っています');
+        const r = await rotateDataKey(backend, pass);
+        backend = p.createBackend();
+        const report = await syncWith(backend, { confirmSensitive, scanAll: true, freshBlobs: true, onProgress: (t) => progStep('新しい鍵で送り直しています：' + t), canApply: () => !stageBusy() });
+        await p.persist();
+        showResult([
+          `データの鍵を作り直しました（鍵の版${r.keyGen}）。古い鍵のファイル${r.retired}件を${report.retiredCleared ? '消しました' : 'このあとの同期で消します'}。`,
+          'ほかの端末では、次に同期するときにパスフレーズを入れてください。',
+          '一時端末（ネットカフェなど）を使ったあとなら、念のため Microsoft アカウントのセキュリティの画面で「すべての場所からサインアウト」もしてください。',
+        ], 'ok');
+        updateIndicator('ok');
+        await refresh();
+      });
+    }, { title: 'データの鍵を作り直しています' }));
+
     $('syncForgetBtn').addEventListener('click', () => run(() => withLock(async () => {
       const ok = await dialog({ message: 'この端末の同期を解除します。覚えている鍵と同期の状態、クラウドへの接続とログイン、同期の記録を消します（アプリのデータは消えません）。\nもう一度同期するときは、パスフレーズの入力が必要です。', okLabel: '解除する', danger: true });
       if (!ok) { showResult(['やめました'], ''); return; }
@@ -4181,6 +4361,7 @@
     unsentDbs, readDirtyMarks, listJournal, undoJournal, checkRemote, listConflicts, diffSeq,
     // スマホで承認して入る（一時利用。2026-12-10）：js/sync-handoff.js・js/handoff-page.js が使う
     HANDOFF_HOURS, HANDOFF_TTL_MS, TEMP_LS_KEY, handoffState, enableHandoff, disableHandoff, approveHandoff, handoffCheckCode,
+    rotateDataKey, adoptNewKey,
     createHandoffRequest, receiveHandoff, tempState, markTempEnded, setTempDbs, tempAllowed, getKeys: async () => !!(await getKeys()),
     HANDOFF_RETURN_KEY, TEMP_INTENT: () => sessionStorage.setItem('sideops_sync_intent', 'temp'),
     // 一時端末：受け取ったら、そのクラウドにつないだ状態にする（自動の同期も ON）
