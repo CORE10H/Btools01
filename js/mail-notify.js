@@ -26,7 +26,8 @@
   'use strict';
 
   const CLIENT_ID = '2614141e-d905-4b0d-8a43-748e14b1fd27'; // OneDrive同期と同じアプリ登録（秘密ではない）
-  const SCOPE = 'https://graph.microsoft.com/Mail.Read offline_access';
+  // openid・email・profile：どのアカウントでログインしたか（メールアドレス）を画面に出すためだけに求める（2026-12-10）
+  const SCOPE = 'openid email profile https://graph.microsoft.com/Mail.Read offline_access';
   const PENDING_KEY = 'sideops_mail_pending';   // sessionStorage：ログインに出た要求（js/sync-onedrive.js もこの名前を見て、触らない）
   const STATE_KEY = 'sideops_mail_state';       // localStorage：有効・間隔・どこまで知らせたか（端末ごと）
   const INBOX_KEY = 'sideops_like_inbox';       // localStorage：RECONへ渡すスキの記録の受け渡し箱（端末ごと）
@@ -65,6 +66,7 @@
       seen: Array.isArray(s.seen) ? s.seen.filter((x) => typeof x === 'string').slice(-SEEN_MAX) : [],
       lastCheckAt: Number(s.lastCheckAt) || 0,
       lastError: typeof s.lastError === 'string' ? s.lastError.slice(0, 200) : '',
+      account: typeof s.account === 'string' ? s.account.slice(0, 200) : '', // ログイン中のアカウントのメールアドレス（表示用・端末ごと）
     };
   }
   let state = loadState();
@@ -109,7 +111,20 @@
     }
     return j;
   }
+  // id_token（JWT）の中身から、アカウントのメールアドレスだけを取り出す（署名は確かめない：表示に使うだけで、権限の判断には使わない）
+  function accountFromIdToken(t) {
+    try {
+      const part = String(t || '').split('.')[1];
+      if (!part) return '';
+      const json = decodeURIComponent(escape(atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='))));
+      const p = JSON.parse(json);
+      const v = p.preferred_username || p.email || '';
+      return typeof v === 'string' ? v.slice(0, 200) : '';
+    } catch (e) { return ''; }
+  }
   function takeTokens(j, keepExpiry) {
+    const acc = accountFromIdToken(j.id_token);
+    if (acc && acc !== state.account) { state.account = acc; saveState(); }
     const now = Date.now();
     access = { value: j.access_token, expiresAt: now + (Number(j.expires_in) || 3600) * 1000 };
     if (j.refresh_token) {
@@ -132,6 +147,8 @@
     u.searchParams.set('state', st);
     u.searchParams.set('code_challenge', challenge);
     u.searchParams.set('code_challenge_method', 'S256');
+    // 毎回アカウントを選ぶ画面を出す（ブラウザでサインイン済みの別のアカウント＝OneDrive同期のものなど が黙って使われないように。2026-12-10）
+    u.searchParams.set('prompt', 'select_account');
     location.assign(u.toString());
   }
   // ログインから戻ったとき（自分の要求の state と一致したときだけ受け取る。違えば OneDrive 側に任せる）
@@ -176,7 +193,7 @@
     await restoreRefresh();
     return refresh && Date.now() < refresh.expiresAt ? 'ready' : 'login';
   }
-  async function signOut() { access = null; refresh = null; await forgetRefresh(); }
+  async function signOut() { access = null; refresh = null; state.account = ''; saveState(); await forgetRefresh(); }
 
   /* ===================== 定型文変換のルール ===================== */
   // rule：{ id, on, name（通知の頭に付ける名前）, from（差出人に含まれる文字）, subject（件名の型）, body（本文の冒頭の型）,
@@ -448,7 +465,7 @@
       const j = await graphGet(`${GRAPH}/v1.0/me/mailFolders/inbox/messages?$select=subject,from,receivedDateTime&$orderby=receivedDateTime desc&$top=5`);
       const list = Array.isArray(j && j.value) ? j.value : [];
       const since = state.lastAt ? Date.parse(state.lastAt) : 0;
-      const lines = [state.lastAt ? `知らせるのは ${fmtAt(state.lastAt)} より後に届いたメールです` : 'まだ「新着を確かめる」を入れていません（入れた時刻より後のメールから知らせます）', 'ログイン中のアカウントの受信箱（新しい順・5通）：'];
+      const lines = [state.lastAt ? `知らせるのは ${fmtAt(state.lastAt)} より後に届いたメールです` : 'まだ「新着を確かめる」を入れていません（入れた時刻より後のメールから知らせます）', `${state.account || 'ログイン中のアカウント'} の受信箱（新しい順・5通）：`];
       if (!list.length) lines.push('　（受信箱にメールがありません。noteのメールが届くアカウントでログインしているか確かめてください）');
       list.forEach((m) => {
         const who = m.from && m.from.emailAddress ? String(m.from.emailAddress.name || m.from.emailAddress.address || '').slice(0, 24) : '';
@@ -494,7 +511,7 @@
     const el = $('mailStatus');
     if (!el) return;
     const st = await loginStatus();
-    const parts = [st === 'ready' ? 'Outlook：ログイン中' : 'Outlook：ログインしていません'];
+    const parts = [st === 'ready' ? `Outlook：ログイン中（${state.account || 'アドレス不明。ログインし直すと出ます'}）` : 'Outlook：ログインしていません'];
     if (state.enabled) parts.push(`${state.intervalMin}分ごとに確かめる`);
     if (state.lastCheckAt) parts.push('最後に確かめた：' + new Date(state.lastCheckAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
     if (state.lastError === 'login') parts.push('ログインが切れています');

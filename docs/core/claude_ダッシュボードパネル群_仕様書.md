@@ -115,7 +115,7 @@ SIDE-OPSの中で起きたことをLOGに流す。**外部の取得元を登録�
 
 - **しくみ**：Microsoft Graph で受信箱の新着を数分おき（3・5・10・15分から選ぶ）に確かめ、LOGパネルに流す（点はマゼンタ、`source: 'mail'`）。SIDE-OPSを開いている間だけ。裏に回っている間は止め、戻ったら間隔が過ぎていれば1回確かめる
 - **取ってくるもの**：`id・subject・from・receivedDateTime・bodyPreview`（本文の冒頭255文字まで）だけ。メール本体は取らない・保存しない。手元に持つのは「どこまで知らせたか」（受信日時と、知らせた id 最大300件。localStorage の `sideops_mail_state`、端末ごと）とLOGの通知だけ
-- **ログイン**：OneDrive同期と同じMicrosoftのアプリ登録を使うが、**同期とは別のログイン・別のトークン**（同期の鍵で暗号化して `sideops_sync` に `outlook-mail-refresh` として保存）。求める権限は `Mail.Read` と `offline_access` だけ（消す・送るはできない）。Microsoftの決まりでブラウザのアプリの更新用トークンは24時間で切れるので、約1日ごとに設定の「ログインし直す」を押す。切れたらLOGで1日1回知らせる
+- **ログイン**：OneDrive同期と同じMicrosoftのアプリ登録を使うが、**同期とは別のログイン・別のトークン**（同期の鍵で暗号化して `sideops_sync` に `outlook-mail-refresh` として保存）。求める権限は `Mail.Read` と `offline_access`（消す・送るはできない）、それに `openid email profile`（どのアカウントでログインしたかを画面に出すためだけ。id_token の `preferred_username` を状態の欄に「ログイン中（○○@outlook.jp）」と出す。署名は確かめず、表示にだけ使う）。**毎回アカウントを選ぶ画面を出す**（`prompt=select_account`。2026-12-10：ブラウザでサインイン済みの別のアカウント＝OneDrive同期のものなどが黙って使われ、noteのメールが届かない受信箱を見ていた疑いがあったため）。Microsoftの決まりでブラウザのアプリの更新用トークンは24時間で切れるので、約1日ごとに設定の「ログインし直す」を押す。切れたらLOGで1日1回知らせる
 - 同じ戻り先URLを使うため、`js/sync-onedrive.js` は、メールのログインの state（sessionStorage `sideops_mail_pending`）と一致する戻りには触らない
 - **初めて有効にしたとき**は、それより前のメールを知らせない（「メールの通知を始めました」と1行だけ出す）
 - **設定の画面**：「メールの通知（Outlook.com）」の欄に、状態・新着を確かめる（オン／オフ）・間隔・ログイン／ログインし直す・今すぐ確かめる・定型文変換を編集・ログアウト
