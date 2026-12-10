@@ -166,27 +166,38 @@
       <span class="settings-modal-title" id="mailRulesTitle">// 定型文変換</span>
       <button class="settings-close-btn" id="mailRulesClose" type="button" aria-label="閉じる">✕</button>
     </div>
-    <div class="settings-row-hint">メールの件名を「型」に当てて、決まった文に置き換えて通知します。{名前} のように { } で囲んだところは、何が入ってもよい部分です。通知の文に同じ { } を書いたときだけ、その中身を差し込みます（書かなければ捨てます）。上から順に当て、最初に当たったルールを使います。</div>
+    <div class="mail-rules-lead">届いたメールの件名を見て、決まった短い文で知らせます。一覧の行を押すと、そのルールを直せます。上から順に調べ、最初に合ったルールを使います。</div>
     <div class="mail-test">
-      <div class="settings-row-label">試してみる</div>
-      <input class="mail-input" id="mailTestFrom" type="text" placeholder="差出人（例：noreply@note.com）" maxlength="200">
-      <input class="mail-input" id="mailTestSubject" type="text" placeholder="件名を貼り付け" maxlength="300">
-      <input class="mail-input" id="mailTestBody" type="text" placeholder="本文の冒頭（任意）" maxlength="600">
+      <div class="mail-test-label">試してみる</div>
+      <input class="mail-input" id="mailTestSubject" type="text" placeholder="届いたメールの件名を貼り付け" maxlength="300">
+      <details class="mail-more">
+        <summary>差出人・本文も入れる</summary>
+        <div class="mail-rule-grid">
+          <input class="mail-input" id="mailTestFrom" type="text" placeholder="差出人（例：noreply@note.com）" maxlength="200">
+          <input class="mail-input" id="mailTestBody" type="text" placeholder="本文の冒頭" maxlength="600">
+        </div>
+      </details>
       <div class="mail-test-result" id="mailTestResult"></div>
     </div>
+    <div class="mail-list-head"><span>件名</span><span>→ 知らせる文</span></div>
     <div id="mailRuleList"></div>
     <div class="mail-buttons">
       <button class="btn" id="mailRuleAdd" type="button">＋ ルールを足す</button>
-      <label class="float-setting-check">どれにも当たらないメール
-        <select id="mailUnmatched"><option value="notify">差出人と件名で通知する</option><option value="hide">通知しない</option></select>
-      </label>
     </div>
-    <div class="mail-buttons">
-      <button class="btn" id="mailRulesExport" type="button">書き出す</button>
-      <button class="btn" id="mailRulesImport" type="button">読み込む</button>
-      <button class="btn" id="mailRulesReset" type="button">最初のルールに戻す</button>
-      <input type="file" id="mailRulesFile" accept=".json,application/json" hidden>
-    </div>
+    <details class="mail-more mail-other">
+      <summary>そのほかの設定</summary>
+      <div class="mail-buttons">
+        <label class="float-setting-check">どのルールにも合わないメール
+          <select id="mailUnmatched"><option value="notify">差出人と件名のまま知らせる</option><option value="hide">知らせない</option></select>
+        </label>
+      </div>
+      <div class="mail-buttons">
+        <button class="btn" id="mailRulesExport" type="button">ルールを書き出す</button>
+        <button class="btn" id="mailRulesImport" type="button">ルールを読み込む</button>
+        <button class="btn" id="mailRulesReset" type="button">最初のルールに戻す</button>
+        <input type="file" id="mailRulesFile" accept=".json,application/json" hidden>
+      </div>
+    </details>
     <div class="mail-rules-msg" id="mailRulesMsg"></div>
   </div>
 </div>

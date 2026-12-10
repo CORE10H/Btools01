@@ -542,74 +542,126 @@
     inp.type = 'text';
     inp.value = value;
     inp.maxLength = opts.max || 200;
+    if (opts.key) inp.dataset.k = opts.key;
     if (opts.placeholder) inp.placeholder = opts.placeholder;
     inp.addEventListener('input', () => onChange(inp.value, inp));
     wrap.append(inp);
+    if (opts.hint) wrap.append(el('span', 'mail-field-hint', opts.hint));
     return wrap;
   }
   function ruleError(rule) {
-    for (const [k, label] of [['subject', '件名の型'], ['body', '本文の型']]) {
+    for (const [k, label] of [['subject', '件名'], ['body', '本文の冒頭']]) {
       if (!rule[k]) continue;
       const c = checkPattern(rule[k]);
       if (!c.ok) return `${label}：${c.msg}`;
     }
-    if (!rule.subject) return '件名の型を入れてください';
+    if (!rule.subject) return '件名を入れてください';
     const known = new Set([...(checkPattern(rule.subject).names || []), ...(checkPattern(rule.body).names || [])]);
     let m;
     PLACE_RE.lastIndex = 0;
-    while ((m = PLACE_RE.exec(rule.text))) if (!known.has(m[1].trim())) return `通知の文の {${m[1]}} は、件名・本文の型にありません`;
+    while ((m = PLACE_RE.exec(rule.text))) if (!known.has(m[1].trim())) return `知らせる文の {${m[1]}} が、件名（または本文の冒頭）にありません`;
     if (rule.record === 'like') {
       const b = checkPattern(rule.body).names || [];
-      if (!b.includes('名前') || !b.includes('記事')) return 'スキとして記録するには、本文の型に {名前} と {記事} を入れてください';
+      if (!b.includes('名前') || !b.includes('記事')) return 'スキとして記録するには、「本文の冒頭」に {名前} と {記事} を入れてください';
     }
     return '';
   }
+  // 一覧の1行に出す「件名 → 知らせる文」（2026-12-11：一覧で見て、直したい1件だけを開く形に作り直した）
+  function ruleSummary(rule) {
+    const head = rule.name ? `${rule.name}：` : '✉ ';
+    const to = rule.action === 'hide' ? '（知らせない）' : head + (rule.text || '（件名そのまま）');
+    return { from: rule.subject || '（件名が空です）', to };
+  }
+  let openRuleId = null; // 開いて直しているルール（1件だけ）
   function renderRules() {
     const list = $('mailRuleList');
     if (!list) return;
     list.textContent = '';
+    if (!rulesCfg.rules.some((r) => r.id === openRuleId)) openRuleId = null;
     rulesCfg.rules.forEach((rule, i) => {
-      const card = el('div', 'mail-rule' + (rule.on ? '' : ' is-off'));
-      const head = el('div', 'mail-rule-head');
-      const on = el('input'); on.type = 'checkbox'; on.checked = rule.on; on.title = '使う／休む';
-      on.addEventListener('change', () => { rule.on = on.checked; card.classList.toggle('is-off', !rule.on); scheduleRulesSave(); });
-      head.append(on, el('span', 'mail-rule-no', String(i + 1)));
-      const up = el('button', 'mail-mini', '↑'); up.type = 'button'; up.title = '上へ（上から順に当てます）'; up.disabled = i === 0;
-      up.addEventListener('click', () => { rulesCfg.rules.splice(i - 1, 0, rulesCfg.rules.splice(i, 1)[0]); renderRules(); scheduleRulesSave(); });
-      const down = el('button', 'mail-mini', '↓'); down.type = 'button'; down.title = '下へ'; down.disabled = i === rulesCfg.rules.length - 1;
-      down.addEventListener('click', () => { rulesCfg.rules.splice(i + 1, 0, rulesCfg.rules.splice(i, 1)[0]); renderRules(); scheduleRulesSave(); });
-      const del = el('button', 'mail-mini is-danger', '削除'); del.type = 'button';
-      let armed = 0;
-      del.addEventListener('click', () => {
-        if (Date.now() - armed > 3000) { armed = Date.now(); del.textContent = 'もう一度押すと削除'; return; }
-        rulesCfg.rules.splice(i, 1); renderRules(); scheduleRulesSave();
-      });
-      head.append(el('span', 'mail-rule-sp'), up, down, del);
-      card.append(head);
-      const err = el('div', 'mail-rule-err');
-      const refresh = () => { compiled.clear(); err.textContent = ruleError(rule); runTest(); };
-      const grid = el('div', 'mail-rule-grid');
-      grid.append(
-        field('頭に付ける名前', rule.name, (v) => { rule.name = v; refresh(); scheduleRulesSave(); }, { max: 20, placeholder: '例：note' }),
-        field('差出人に含む文字', rule.from, (v) => { rule.from = v.trim(); refresh(); scheduleRulesSave(); }, { max: 100, placeholder: '例：note.com（空欄ならだれでも）' }),
-        field('件名の型', rule.subject, (v) => { rule.subject = v; refresh(); scheduleRulesSave(); }, { wide: true, placeholder: '例：{名前}さんにスキされました！' }),
-        field('本文の冒頭の型（任意）', rule.body, (v) => { rule.body = v; refresh(); scheduleRulesSave(); }, { wide: true, placeholder: '例：{名前}さんが「{記事}」にスキしました！' }),
-        field('通知の文', rule.text, (v) => { rule.text = v; refresh(); scheduleRulesSave(); }, { wide: true, max: 120, placeholder: '例：記事にスキがつきました（{名前} を書けば差し込みます）' }),
-      );
-      const opts = el('div', 'mail-rule-opts');
-      const act = el('select', 'mail-input');
-      [['notify', '通知する'], ['hide', '通知しない']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; act.append(o); });
-      act.value = rule.action;
-      act.addEventListener('change', () => { rule.action = act.value; scheduleRulesSave(); runTest(); });
-      const grp = el('label', 'mail-check'); const gi = el('input'); gi.type = 'checkbox'; gi.checked = rule.group;
-      gi.addEventListener('change', () => { rule.group = gi.checked; scheduleRulesSave(); });
-      grp.append(gi, document.createTextNode(' 続いたら1行にまとめる'));
-      const rec = el('label', 'mail-check'); const ri = el('input'); ri.type = 'checkbox'; ri.checked = rule.record === 'like';
-      ri.addEventListener('change', () => { rule.record = ri.checked ? 'like' : ''; refresh(); scheduleRulesSave(); });
-      rec.append(ri, document.createTextNode(' スキとしてRECONに記録'));
-      opts.append(act, grp, rec);
-      card.append(grid, opts, err);
-      err.textContent = ruleError(rule);
+      const isOpen = rule.id === openRuleId;
+      const card = el('div', 'mail-rule' + (rule.on ? '' : ' is-off') + (isOpen ? ' is-open' : ''));
+      card.dataset.id = rule.id;
+      // ---- 一覧の1行 ----
+      const row = el('div', 'mail-rule-row');
+      const on = el('input'); on.type = 'checkbox'; on.checked = rule.on; on.title = 'このルールを使う（外すと休む）';
+      on.addEventListener('change', () => { rule.on = on.checked; card.classList.toggle('is-off', !rule.on); scheduleRulesSave(); runTest(); });
+      const sum = el('div', 'mail-rule-sum');
+      const sm = ruleSummary(rule);
+      const fromEl = el('span', 'mail-rule-from', sm.from);
+      const toEl = el('span', 'mail-rule-to', sm.to);
+      sum.append(fromEl, el('span', 'mail-rule-arrow', '→'), toEl);
+      const tags = el('span', 'mail-rule-tags');
+      const tagsUpdate = () => {
+        tags.textContent = '';
+        if (rule.group) tags.append(el('span', 'mail-tag', 'まとめる'));
+        if (rule.record === 'like') tags.append(el('span', 'mail-tag', 'スキを記録'));
+        if (ruleError(rule)) tags.append(el('span', 'mail-tag is-err', '要確認'));
+      };
+      tagsUpdate();
+      sum.append(tags);
+      const editBtn = el('button', 'mail-mini mail-edit-btn', isOpen ? '閉じる' : '編集'); editBtn.type = 'button';
+      editBtn.addEventListener('click', () => { openRuleId = isOpen ? null : rule.id; renderRules(); });
+      sum.addEventListener('click', () => { openRuleId = isOpen ? null : rule.id; renderRules(); });
+      row.append(on, el('span', 'mail-rule-no', String(i + 1)), sum, editBtn);
+      card.append(row);
+      // ---- 開いたときだけ：直す欄 ----
+      if (isOpen) {
+        const ed = el('div', 'mail-rule-edit');
+        const err = el('div', 'mail-rule-err');
+        const refresh = () => {
+          compiled.clear();
+          err.textContent = ruleError(rule);
+          const s2 = ruleSummary(rule); fromEl.textContent = s2.from; toEl.textContent = s2.to;
+          tagsUpdate();
+          runTest();
+        };
+        ed.append(
+          field('このメールが届いたら（件名）', rule.subject, (v) => { rule.subject = v; refresh(); scheduleRulesSave(); }, { wide: true, key: 'subject', placeholder: '例：{名前}さんにスキされました！', hint: '件名をそのまま貼り、人の名前など毎回変わる所を {名前} のように { } で囲みます' }),
+          field('こう知らせる', rule.text, (v) => { rule.text = v; refresh(); scheduleRulesSave(); }, { wide: true, key: 'text', max: 120, placeholder: '例：記事にスキがつきました', hint: '{名前} と書くと、その部分を差し込みます。書かなければ出しません（名前を出したくないときは書かない）' }),
+        );
+        const act = el('label', 'mail-check');
+        const ai = el('input'); ai.type = 'checkbox'; ai.checked = rule.action === 'hide';
+        ai.addEventListener('change', () => { rule.action = ai.checked ? 'hide' : 'notify'; refresh(); scheduleRulesSave(); });
+        act.append(ai, document.createTextNode(' このメールは知らせない（宣伝など）'));
+        const grp = el('label', 'mail-check'); const gi = el('input'); gi.type = 'checkbox'; gi.checked = rule.group;
+        gi.addEventListener('change', () => { rule.group = gi.checked; refresh(); scheduleRulesSave(); });
+        grp.append(gi, document.createTextNode(' 続けて届いたら1行にまとめる（例：スキが5件つきました）'));
+        const opts = el('div', 'mail-rule-opts');
+        opts.append(act, grp);
+        ed.append(opts);
+        // 詳しい設定（ふだんは閉じておく）
+        const more = el('details', 'mail-more');
+        more.append(el('summary', '', '詳しい設定（送り主・先頭の名前・本文の冒頭・スキの記録）'));
+        const grid = el('div', 'mail-rule-grid');
+        grid.append(
+          field('送り主に含む文字', rule.from, (v) => { rule.from = v.trim(); refresh(); scheduleRulesSave(); }, { key: 'from', max: 100, placeholder: '例：note.com', hint: '空欄ならだれからのメールでも当てます' }),
+          field('通知の先頭に付ける名前', rule.name, (v) => { rule.name = v; refresh(); scheduleRulesSave(); }, { key: 'name', max: 20, placeholder: '例：note', hint: '「note：〜」のように出ます' }),
+          field('本文の冒頭（任意）', rule.body, (v) => { rule.body = v; refresh(); scheduleRulesSave(); }, { wide: true, key: 'body', placeholder: '例：{名前}さんが「{記事}」にスキしました！', hint: 'スキの記録に使います。件名と同じ書き方です' }),
+        );
+        const rec = el('label', 'mail-check'); const ri = el('input'); ri.type = 'checkbox'; ri.checked = rule.record === 'like';
+        ri.addEventListener('change', () => { rule.record = ri.checked ? 'like' : ''; refresh(); scheduleRulesSave(); });
+        rec.append(ri, document.createTextNode(' スキとしてRECONに記録する（本文の冒頭に {名前} と {記事} が要ります）'));
+        more.append(grid, rec);
+        if (rule.from || rule.body || rule.record) more.open = false;
+        ed.append(more);
+        // 並べ替え・削除
+        const acts = el('div', 'mail-rule-acts');
+        const up = el('button', 'mail-mini', '↑ 上へ'); up.type = 'button'; up.title = '上から順に当てます'; up.disabled = i === 0;
+        up.addEventListener('click', () => { rulesCfg.rules.splice(i - 1, 0, rulesCfg.rules.splice(i, 1)[0]); renderRules(); scheduleRulesSave(); });
+        const down = el('button', 'mail-mini', '↓ 下へ'); down.type = 'button'; down.disabled = i === rulesCfg.rules.length - 1;
+        down.addEventListener('click', () => { rulesCfg.rules.splice(i + 1, 0, rulesCfg.rules.splice(i, 1)[0]); renderRules(); scheduleRulesSave(); });
+        const del = el('button', 'mail-mini is-danger', 'このルールを削除'); del.type = 'button';
+        let armed = 0;
+        del.addEventListener('click', () => {
+          if (Date.now() - armed > 3000) { armed = Date.now(); del.textContent = 'もう一度押すと削除'; return; }
+          rulesCfg.rules.splice(i, 1); openRuleId = null; renderRules(); scheduleRulesSave();
+        });
+        acts.append(up, down, el('span', 'mail-rule-sp'), del);
+        err.textContent = ruleError(rule);
+        ed.append(err, acts);
+        card.append(ed);
+      }
       list.append(card);
     });
     const um = $('mailUnmatched');
@@ -619,16 +671,25 @@
   function runTest() {
     const out = $('mailTestResult');
     if (!out) return;
+    document.querySelectorAll('#mailRuleList .mail-rule.is-hit').forEach((e) => e.classList.remove('is-hit'));
     const mail = { id: 'test', subject: ($('mailTestSubject') || {}).value || '', preview: ($('mailTestBody') || {}).value || '', fromName: '', fromAddr: ($('mailTestFrom') || {}).value || '' };
-    if (!mail.subject) { out.textContent = '件名を入れると、どのルールに当たり、どんな通知になるかが分かります'; return; }
-    const hit = applyRules(rulesCfg, mail);
-    const res = toLogEntry(rulesCfg, mail);
+    out.classList.remove('is-hit', 'is-miss');
+    if (!mail.subject) { out.textContent = '届いたメールの件名を貼ると、どう知らせるかがここに出ます'; return; }
+    // 差出人を入れていないときは、送り主の条件を見ないで試す（件名だけ貼って試せるように。ルールの中身は変えない）
+    const noFrom = !mail.fromAddr.trim();
+    const cfg = noFrom ? { unmatched: rulesCfg.unmatched, rules: rulesCfg.rules.map((r) => ({ ...r, from: '', _orig: r })) } : rulesCfg;
+    const hitRaw = applyRules(cfg, mail);
+    const hit = hitRaw && noFrom ? { ...hitRaw, rule: hitRaw.rule._orig } : hitRaw;
+    const res = toLogEntry(cfg, mail);
     const entry = res && (res.entry || res);
-    const which = hit ? `ルール ${rulesCfg.rules.indexOf(hit.rule) + 1} に当たりました` : 'どのルールにも当たりません';
-    const lines = [which, entry ? `通知：${entry.title}` : '通知：しない'];
+    const lines = [entry ? `→ ${entry.title}` : '→ 知らせません'];
+    lines.push(hit ? `（ルール ${rulesCfg.rules.indexOf(hit.rule) + 1} に当たりました）` : '（どのルールにも当たりません。差出人と件名のまま知らせます。直すには、下の一覧の「＋ ルールを足す」から）');
+    if (noFrom && hit && hit.rule.from) lines.push(`※ 差出人を入れていないので、「送り主に含む文字（${hit.rule.from}）」は見ずに試しています`);
     if (entry && entry.maskTitle && entry.maskTitle !== entry.title) lines.push(`伏せたとき：${entry.maskTitle}`);
-    if (hit && hit.rule.record === 'like') lines.push(hit.bodyHit && hit.caps['名前'] && hit.caps['記事'] ? `記録：${hit.caps['名前']} が「${hit.caps['記事']}」にスキ` : '記録：本文の冒頭が型に当たらないため、記録しません');
+    if (hit && hit.rule.record === 'like') lines.push(hit.bodyHit && hit.caps['名前'] && hit.caps['記事'] ? `記録：${hit.caps['名前']} が「${hit.caps['記事']}」にスキ` : '記録：本文の冒頭が合わないため、記録しません（「差出人・本文も入れる」に本文の冒頭を貼ると確かめられます）');
     out.textContent = lines.join('\n');
+    out.classList.add(hit ? 'is-hit' : 'is-miss');
+    if (hit) { const card = document.querySelector(`#mailRuleList .mail-rule[data-id="${CSS.escape(hit.rule.id)}"]`); if (card) card.classList.add('is-hit'); }
   }
   function openRules() { renderRules(); $('mailRulesOverlay').classList.add('is-open'); }
   function closeRules() { $('mailRulesOverlay').classList.remove('is-open'); }
@@ -661,8 +722,12 @@
     if (window.SideOpsBackNav && window.SideOpsBackNav.watchOverlay) window.SideOpsBackNav.watchOverlay($('mailRulesOverlay'));
     $('mailRuleAdd').addEventListener('click', () => {
       if (rulesCfg.rules.length >= RULES_MAX) return;
-      rulesCfg.rules.push(sanitizeRule({ name: '', from: '', subject: '', text: '' }, rulesCfg.rules.length));
+      const nr = sanitizeRule({ name: '', from: '', subject: ($('mailTestSubject') || {}).value || '', text: '' }, rulesCfg.rules.length);
+      rulesCfg.rules.push(nr);
+      openRuleId = nr.id; // 足したルールは開いておく（試した件名があれば、それを入れておく）
       renderRules(); scheduleRulesSave();
+      const c = document.querySelector(`#mailRuleList .mail-rule[data-id="${CSS.escape(nr.id)}"]`);
+      if (c) c.scrollIntoView({ block: 'nearest' });
     });
     $('mailUnmatched').addEventListener('change', () => { rulesCfg.unmatched = $('mailUnmatched').value === 'hide' ? 'hide' : 'notify'; scheduleRulesSave(); runTest(); });
     ['mailTestFrom', 'mailTestSubject', 'mailTestBody'].forEach((id) => $(id).addEventListener('input', runTest));
