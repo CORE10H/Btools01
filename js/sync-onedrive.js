@@ -10,6 +10,10 @@
    - アクセストークン（約1時間）はメモリだけ。更新用トークン（単一ページアプリでは最長24時間）は、
      同期の鍵で暗号化して sideops_sync に保存する（ページを開き直してもログインし直さずに済む）
    - 保存先の操作は sync.js と同じ list / read / write / remove の4つ
+   - どのアカウントでログインしたか（2026-12-13）：openid・email・profile も求め、id_token からアカウント（id とメールアドレス）を
+     取り出して覚える。ログインに出るときは、この端末が同期に使っているアカウントを login_hint で伝える（まだ決まっていなければ
+     アカウントを選ぶ画面を出す）。同じブラウザで別のアカウント（メールの通知など）にログインしていても、黙ってそちらが使われないため。
+     違うアカウントだったときに同期を止めるのは sync.js（inspect）
 
    フールプルーフ：
      1) クライアントIDが未設定なら、ボタンを押してもログインに進まない
@@ -24,7 +28,9 @@
 
   // Microsoft Entra で登録したアプリの「アプリケーション（クライアント）ID」（秘密ではないので、ここに書いてよい）
   const CLIENT_ID = '2614141e-d905-4b0d-8a43-748e14b1fd27';
-  const SCOPE = 'https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access';
+  // openid・email・profile：どのアカウントでログインしたかを知るため（取り違えの歯止め。メールの通知と同じアプリ登録で、同じ権限）
+  const SCOPE = 'openid email profile https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access';
+  const OLD_SCOPE = 'https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access'; // 2026-12-13 より前に受け取った更新用トークン
   const MAX_UPLOAD = 250 * 1024 * 1024;   // 1回の送信で送れる上限（Graph の仕様）
   const RETRY_MAX = 4;
   const PENDING_KEY = 'sideops_onedrive_pending'; // sessionStorage：ログインに出た要求（state・PKCEの検証用の値）
@@ -46,7 +52,8 @@
   }
 
   let access = null;  // { value, expiresAt }
-  let refresh = null; // { value, expiresAt }
+  let refresh = null; // { value, expiresAt, scope, account }
+  let account = null; // { id, name }：今のトークンのアカウント（分からなければ null）
 
   function configured() { return !!clientId; }
   // 登録したリダイレクトURIと完全に一致させる（index.html を付けて開いても同じにする）
@@ -72,7 +79,10 @@
     try {
       const raw = await S.loadSecret(SECRET_NAME);
       const r = raw ? JSON.parse(raw) : null;
-      if (r && typeof r.value === 'string' && Number.isFinite(r.expiresAt) && Date.now() < r.expiresAt) refresh = r;
+      if (r && typeof r.value === 'string' && Number.isFinite(r.expiresAt) && Date.now() < r.expiresAt) {
+        refresh = r;
+        if (!account && r.account && (r.account.id || r.account.name)) account = r.account;
+      }
     } catch (err) { /* 読めなければログインし直す */ }
   }
   async function forgetStored() {
@@ -99,14 +109,29 @@
     }
     return j;
   }
-  function takeTokens(j, keepRefreshExpiry) {
+  // id_token（JWT）の中身から、アカウントの id とメールアドレスを取り出す。署名は確かめない：
+  // 取り違えに気づくための目印で、権限の判断には使わない（中身はMicrosoftから直接受け取ったもの）
+  function accountFromIdToken(t) {
+    try {
+      const part = String(t || '').split('.')[1];
+      if (!part) return null;
+      const json = decodeURIComponent(escape(atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '='))));
+      const p = JSON.parse(json);
+      const id = String(p.oid || p.sub || '').slice(0, 200);
+      const name = String(p.preferred_username || p.email || '').slice(0, 200);
+      return id || name ? { id, name } : null;
+    } catch (err) { return null; }
+  }
+  function takeTokens(j, keepRefreshExpiry, scope) {
+    const acc = accountFromIdToken(j.id_token);
+    if (acc) account = acc;
     const now = Date.now();
     access = { value: j.access_token, expiresAt: now + (Number(j.expires_in) || 3600) * 1000 };
     if (j.refresh_token) {
       // 単一ページアプリの更新用トークンは、最初のログインから24時間で切れる（取り直しても延びない）
       const life = Number(j.refresh_token_expires_in) > 0 ? Number(j.refresh_token_expires_in) * 1000 : 24 * 3600 * 1000;
       const expiresAt = keepRefreshExpiry && refresh ? Math.min(refresh.expiresAt, now + life) : now + life;
-      refresh = { value: j.refresh_token, expiresAt: expiresAt - 5 * 60 * 1000 };
+      refresh = { value: j.refresh_token, expiresAt: expiresAt - 5 * 60 * 1000, scope: scope || SCOPE, account };
     }
   }
   // 取り直しは同時に1回だけ（同期は通信を同時に行うので、期限切れが重なっても1回にまとめる。2026-10-17）
@@ -118,8 +143,10 @@
   async function refreshGrantOnce() {
     if (!refresh || Date.now() >= refresh.expiresAt) throw new OneDriveError('OneDriveのログインが必要です', 'login');
     try {
-      const j = await tokenRequest({ client_id: clientId, grant_type: 'refresh_token', refresh_token: refresh.value, scope: SCOPE });
-      takeTokens(j, true);
+      // 受け取ったときと同じ範囲で取り直す（前の版のトークンに openid を足すと、同意し直しになることがあるため）
+      const scope = refresh.scope || OLD_SCOPE;
+      const j = await tokenRequest({ client_id: clientId, grant_type: 'refresh_token', refresh_token: refresh.value, scope });
+      takeTokens(j, true, scope);
       await persist();
     } catch (err) {
       if (err.code === 'login') { refresh = null; await forgetStored(); }
@@ -128,7 +155,8 @@
   }
 
   // ログインに出る（ページを離れる）。戻ったら handleRedirect がコードを受け取る
-  async function startLogin() {
+  // pickAccount：アカウントを選ぶ画面を必ず出す（「アカウントを選び直す」）
+  async function startLogin({ pickAccount } = {}) {
     const verifier = randomUrlSafe(32);
     const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
     const state = randomUrlSafe(16);
@@ -143,6 +171,13 @@
     u.searchParams.set('state', state);
     u.searchParams.set('code_challenge', challenge);
     u.searchParams.set('code_challenge_method', 'S256');
+    // この端末が同期に使っているアカウントを伝える。まだ決まっていない・選び直すときは、アカウントを選ぶ画面を出す
+    let hint = '';
+    if (!pickAccount) {
+      try { const S = window.SideOpsSync; const exp = S && S.expectedAccount ? await S.expectedAccount('onedrive') : null; hint = (exp && exp.name) || ''; } catch (err) { hint = ''; }
+    }
+    if (hint) u.searchParams.set('login_hint', hint);
+    else u.searchParams.set('prompt', 'select_account');
     location.assign(u.toString());
   }
 
@@ -170,7 +205,7 @@
     }
     try {
       const j = await tokenRequest({ client_id: clientId, grant_type: 'authorization_code', code: p.get('code'), redirect_uri: pending.redirectUri, code_verifier: pending.verifier, scope: SCOPE });
-      takeTokens(j, false);
+      takeTokens(j, false, SCOPE);
       await persist();
       return { ok: true };
     } catch (err) {
@@ -180,7 +215,7 @@
   })();
 
   // 使えるトークンを用意する。interactive のときは、必要ならログインに出る（ページを離れるので戻らない）
-  async function ensureToken({ interactive } = {}) {
+  async function ensureToken({ interactive, pickAccount } = {}) {
     if (!configured()) throw new OneDriveError('OneDriveの設定（クライアントID）がまだありません', 'config');
     await redirectResult;
     if (access && Date.now() < access.expiresAt - 60 * 1000) return true;
@@ -189,7 +224,7 @@
       try { await refreshGrant(); return true; } catch (err) { if (err.code !== 'login') throw err; }
     }
     if (!interactive) return false;
-    await startLogin();
+    await startLogin({ pickAccount });
     return new Promise(() => {}); // ページを離れる
   }
   // ログインし直さずに同期できるか（☁の印用）
@@ -203,6 +238,7 @@
   async function signOut() {
     access = null;
     refresh = null;
+    account = null;
     await forgetStored();
   }
 
@@ -326,14 +362,17 @@
     function ageMs(name) { const e = index && index.get(name); return e ? Date.now() - e.mtime : 0; }
     function stamp(name) { const e = index && index.get(name); return e ? (e.eTag || e.mtime + ':' + e.size) : ''; }
     function size(name) { const e = index && index.get(name); return e ? e.size : 0; } // ☁の画面の使用量（2026-12-02）。一覧に付いてくる大きさ
-    return { kind: 'onedrive', list, read, write, remove, ageMs, stamp, size };
+    return { kind: 'onedrive', list, read, write, remove, ageMs, stamp, size, account: currentAccount };
   }
+
+  // 今のトークンのアカウント（ログインしていない・前の版のトークンで分からなければ null）
+  function currentAccount() { return account ? { id: account.id || '', name: account.name || '' } : null; }
 
   window.SideOpsSyncProviders = window.SideOpsSyncProviders || {};
   window.SideOpsSyncProviders.onedrive = {
     id: 'onedrive', label: 'OneDrive', order: 1, loginLeavesPage: true,
     note: 'OneDriveの「アプリ」→「SIDE-OPS」フォルダに、暗号化して保存します（中身もファイル名も読めない形です。このフォルダは手で消さないでください）。ログインは24時間有効で、その間はページを開き直してもログインし直さずに同期できます。',
-    configured, ensureToken, status, signOut, createBackend, persist, redirectResult, resumeKey: RESUME_KEY,
+    configured, ensureToken, status, signOut, createBackend, persist, redirectResult, resumeKey: RESUME_KEY, account: currentAccount,
     // 一時利用を終えるとき（temp-end.html）に、このブラウザの Microsoft のログインも消す（2026-12-10）
     logoutUrl: () => AUTH + '/logout',
   };

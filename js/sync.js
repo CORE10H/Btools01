@@ -903,8 +903,50 @@
     await metaPut({ key: 'keys', spaceId: manifest.spaceId, keyId: keys.keyId, keyGen: manifest.keyGen || 1, encKey: keys.encKey, nameKey: keys.nameKey, savedAt: Date.now() });
     await metaPut({ key: 'manifest', value: manifest });
   }
+  // ===================== 同期に使うアカウントの取り違えの歯止め（2026-12-13） =====================
+  // 同じブラウザで別の Microsoft アカウント（メールの通知など）にログインすると、OneDrive のログインが黙ってそちらで通ることがある。
+  // そのまま同期すると「まだ同期がありません → 置く」で別のアカウントに同期の場所を作ってしまう。そこで：
+  //   - 同期できた（ready）アカウントを、この端末の「いつものアカウント」として覚える（meta の cloud.account）
+  //   - 保存先を確かめる前に、ログイン中のアカウントがいつものアカウントと違えば、何も読み書きせずに止め、ログインを消す
+  //     （次に「同期する」を押すと、いつものアカウントを指定してログイン画面へ移る：sync-onedrive.js の login_hint）
+  //   - 覚えたアカウントは「接続を解除」「この端末を忘れる」で消える（わざとアカウントを変えるときの出口）
+  function sameAccount(a, b) {
+    if (!a || !b) return false;
+    if (a.id && b.id) return a.id === b.id;
+    return !!a.name && !!b.name && a.name.toLowerCase() === b.name.toLowerCase();
+  }
+  function backendAccount(backend) {
+    try { const a = backend && typeof backend.account === 'function' ? backend.account() : null; return a && (a.id || a.name) ? a : null; } catch (err) { return null; }
+  }
+  async function expectedAccount(provider) {
+    const c = await metaGet('cloud');
+    const a = c && c.account;
+    return a && (!provider || a.provider === provider) ? a : null;
+  }
+  async function guardAccount(backend) {
+    const cur = backendAccount(backend);
+    if (!cur) return; // 前の版のログイン・ファイルの保存先：分からないので確かめない
+    const exp = await expectedAccount(backend.kind);
+    if (!exp || sameAccount(exp, cur)) return;
+    const p = window.SideOpsSyncProviders && window.SideOpsSyncProviders[backend.kind];
+    if (p && p.signOut) { try { await p.signOut(); } catch (err) { /* 次の読み込みで消える */ } }
+    const label = (p && p.label) || 'クラウド';
+    const err = new SyncError(`いつも同期しているアカウント（${exp.name || '前のアカウント'}）ではなく、別のアカウント（${cur.name || '不明'}）で${label}にログインしていました。取り違えを防ぐため、同期は止めました（どちらのデータも変えていません）。\nもう一度「同期する」を押すと、${exp.name || 'いつものアカウント'}のログイン画面に移ります。\nわざとアカウントを変えるときは、☁の「接続を解除」をしてから同期してください。`);
+    err.accountMismatch = true;
+    throw err;
+  }
+  async function rememberAccount(backend) {
+    const cur = backendAccount(backend);
+    if (!cur) return;
+    const c = (await metaGet('cloud')) || { key: 'cloud' };
+    if (c.account && c.account.provider === backend.kind && sameAccount(c.account, cur) && c.account.name === cur.name) return;
+    await metaPut({ ...c, key: 'cloud', account: { provider: backend.kind, id: cur.id || '', name: cur.name || '', at: Date.now() } });
+  }
+
   // 保存先の状態を確かめる：empty（同期がまだない）/ needsPassphrase / ready / otherSpace（この端末は別の同期を使っている）
+  // ログイン中のアカウントが、この端末のいつものアカウントと違えば、読む前に止める（guardAccount）
   async function inspect(backend) {
+    await guardAccount(backend);
     const manifest = await readManifest(backend);
     if (!manifest) return { state: 'empty', manifest: null };
     const keys = await getKeys();
@@ -914,6 +956,7 @@
       return { state: (manifest.keyGen || 1) > (keys.keyGen || 1) ? 'rekeyed' : 'rolledBack', manifest };
     }
     if (keys.spaceId !== manifest.spaceId || keys.keyId !== manifest.keyId) return { state: 'otherSpace', manifest };
+    await rememberAccount(backend);
     return { state: 'ready', manifest };
   }
 
@@ -2488,6 +2531,7 @@
   }
   // ほかの端末が、前回この端末が取り込んだ後に新しいデータを送ったか（端末の目次の版の印だけを見る。軽い）
   async function checkRemote(backend) {
+    await guardAccount(backend); // 別のアカウントでログインしていたら、確かめる前に止める（2026-12-13）
     const keys = await getKeys();
     const manifest = await readManifest(backend);
     if (!keys || !manifest || manifest.spaceId !== keys.spaceId || manifest.keyId !== keys.keyId) return { state: 'needSync', newer: [] };
@@ -3149,8 +3193,14 @@
       cloudSel.disabled = c.connected || overlay.classList.contains('is-busy'); // つないでいる間は選び直せない（2つのクラウドへ同時に同期しないため）
       cloudOffBtn.disabled = !c.connected || overlay.classList.contains('is-busy');
       if (!c.connected || !providers[c.provider]) { cloudStatus.textContent = 'まだ接続していません'; return; }
-      const login = await providers[c.provider].status();
-      cloudStatus.textContent = `${providers[c.provider].label}に接続中` + (login === 'ready' ? '（ログイン済み）' : '（ログインが切れています。「同期する」を押すとログインし直します）');
+      const pr = providers[c.provider];
+      const login = await pr.status();
+      const cur = login === 'ready' && pr.account ? pr.account() : null;
+      const exp = c.account && c.account.provider === c.provider ? c.account : null;
+      let who = '';
+      if (cur && cur.name) who = `\nログイン中：${cur.name}` + (exp && !sameAccount(exp, cur) ? `（いつもの ${exp.name} と違います）` : '');
+      else if (exp && exp.name) who = `\nいつものアカウント：${exp.name}`;
+      cloudStatus.textContent = `${pr.label}に接続中` + (login === 'ready' ? '（ログイン済み）' : '（ログインが切れています。「同期する」を押すとログインし直します）') + who;
     }
     if (cloudSel) cloudSel.addEventListener('change', () => { refreshCloud(); });
 
@@ -3186,6 +3236,7 @@
         progStep(`${p.label}にログインしています`);
         await p.ensureToken({ interactive: true });
       }
+      let relogin = false; // 「アカウントを選び直す」：鍵を手放してから、ログイン画面へ移る
       await withLock(async () => {
         // ログインでページを離れる方式は、上で確かめたばかりなので省く（ほかのタブの確認は0.4秒待つ。2026-10-08）
         if (!p.loginLeavesPage) await precheck();
@@ -3200,6 +3251,18 @@
             const m = await metaGet('manifest');
             manifest = m && m.value;
             if (!manifest) throw new SyncError('同期の設定が見つかりません。「この端末を忘れる」を実行してからやり直してください');
+            // この端末はもうこのクラウドで同期していた：クラウドが空なのは、別のアカウントでログインしている見込みが高い（2026-12-13）
+            const c0 = await cloudMeta();
+            if (c0.connected && c0.provider === p.id) {
+              const cur = backendAccount(backend);
+              const pick = await dialog({
+                message: `ログイン中のアカウント${cur && cur.name ? `（${cur.name}）` : ''}の${p.label}には、SIDE-OPSの同期がありません。\nこの端末はこれまで${p.label}で同期していたので、別のアカウントでログインしている可能性が高いです。いつものアカウントを選び直してください。\n（このアカウントに新しく同期を置くときは、☁の「接続を解除」をしてから同期してください）`,
+                okLabel: 'アカウントを選び直す',
+              });
+              if (!pick) { showResult(['やめました（どちらのアカウントのデータも変えていません）'], ''); return; }
+              relogin = true;
+              return;
+            }
             const ok = await dialog({ message: `${p.label}にはまだ同期がありません。この端末で使っている同期（今のパスフレーズ）を、${p.label}に置きます。\nほかの端末は、同じパスフレーズのまま${p.label}で同期できます。`, okLabel: '置く' });
             if (!ok) { showResult(['やめました'], ''); return; }
             if (!(await firstBackupIfNeeded())) { showResult(['やめました'], ''); return; }
@@ -3255,6 +3318,7 @@
         L.lap('sync');
         L.report(report);
         await metaPut({ ...(await cloudMeta()), provider: p.id, connected: true });
+        await rememberAccount(backend); // 初めてつないだ端末も、ここで「いつものアカウント」を覚える
         await p.persist(); // 鍵ができた後に、更新用トークンを暗号化して保存する（OneDrive）
         L.lap('persist');
         if (touchesMain(report.appliedDbs)) needReload = true;
@@ -3267,6 +3331,12 @@
         updateIndicator('ok');
         await refresh();
       });
+      if (relogin) {
+        progStep(`${p.label}のログイン画面へ移ります（アカウントを選べます）。ログインすると、戻ってきて同期の続きをします`);
+        await p.signOut();
+        sessionStorage.setItem(INTENT_KEY, 'sync');
+        await p.ensureToken({ interactive: true, pickAccount: true }); // ページを離れる
+      }
     }
     if (cloudBtn) cloudBtn.addEventListener('click', () => run(cloudSyncFlow, { title: '同期しています' }));
     // 一時利用（js/sync-handoff.js）から、☁の「同期する」と同じ流れを呼ぶ（2026-12-10）
@@ -3278,7 +3348,8 @@
       const ok = await dialog({ message: `${label}との接続を解除します。この端末では自動の同期もしなくなり、覚えているログインも消します。\n${label}上のデータと、この端末のデータは消えません。`, okLabel: '解除する', danger: true });
       if (!ok) { showResult(['やめました'], ''); return; }
       if (p) await p.signOut();
-      await metaPut({ ...c, connected: false });
+      const { account: _forget, ...rest } = c; // いつものアカウントも忘れる（次は選んでログインする。2026-12-13）
+      await metaPut({ ...rest, connected: false });
       showResult([`${label}との接続を解除しました`], 'ok');
       await refresh();
     }, { title: '接続を解除' }));
@@ -4358,7 +4429,7 @@
     SYNC_APP_BUILD, FORMAT_VERSION, DB_RULES, MANIFEST_NAME, SyncError, saveSecret, loadSecret, deleteSecret,
     createMemoryBackend, backendFromPackage, packageBlob, inspect, unlock, createSpace, syncWith,
     forgetDevice, planRemoveDevice, executeRemoveDevice, buildBackup, restoreBackup, countConflicts, getDevice, localDbVersions,
-    unsentDbs, readDirtyMarks, listJournal, undoJournal, checkRemote, listConflicts, diffSeq,
+    expectedAccount, unsentDbs, readDirtyMarks, listJournal, undoJournal, checkRemote, listConflicts, diffSeq,
     // スマホで承認して入る（一時利用。2026-12-10）：js/sync-handoff.js・js/handoff-page.js が使う
     HANDOFF_HOURS, HANDOFF_TTL_MS, TEMP_LS_KEY, handoffState, enableHandoff, disableHandoff, approveHandoff, handoffCheckCode,
     rotateDataKey, adoptNewKey,
