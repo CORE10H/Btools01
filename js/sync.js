@@ -2856,11 +2856,14 @@
       } catch (err) {
         statusEl.textContent = '同期の状態を読めませんでした：' + (err && err.message);
       }
+      renderHome();
+      if (pageNow === 'accounts') renderAccounts();
     }
 
     // ☁を押したとき：クラウドにつないでいれば、そのまま同期する（ログインが切れていればログインから）
     async function open(opts) {
       overlay.classList.add('is-open');
+      showPage((opts && opts.page) || 'home');
       refresh();
       if ((opts && opts.autoSync === false) || overlay.classList.contains('is-busy')) return;
       const c = await cloudMeta();
@@ -2868,6 +2871,7 @@
     }
     function close() {
       if (overlay.classList.contains('is-busy')) return;
+      dropPageLayer(true);
       overlay.classList.remove('is-open');
       progClose();
       closeDiff();
@@ -2875,10 +2879,193 @@
     }
     // ☁の画面を一番上から見せる（結果の「☁の画面を開く」）
     function showScreenTop() {
+      showPage('home');
+    }
+    function scrollTopRaw() {
       overlay.scrollTop = 0;
       const m = overlay.querySelector('.sync-modal');
       if (m) m.scrollTop = 0;
     }
+
+    // ===================== 一覧→詳細（2026-12-13。E案） =====================
+    // 最初は一覧（home）。行を押すとその項目のページだけを見せ、‹ や戻る操作（スマホの戻るボタン）で一覧へ戻る。
+    // 戻る操作との連携：ページを開いたとき（ユーザー操作の中）に層を1つ積む（js/back-nav.js）。
+    // ☁の画面を閉じるときは、ページの層と☁の画面の層をまとめて消費する（1つずつだと、戻る操作が1回空振りになる）
+    const pageEls = Array.from(overlay.querySelectorAll('.sync-page'));
+    const pageBackBtn = $('syncBackBtn');
+    const pageTitleEl = $('syncPageTitle');
+    let pageNow = 'home';
+    let pageLayer = null;
+    function dropPageLayer(withModal) {
+      if (!pageLayer) return;
+      const l = pageLayer;
+      pageLayer = null;
+      const BN = window.SideOpsBackNav;
+      if (BN) BN.release(withModal && overlay.__backLayer ? [l, overlay.__backLayer] : l);
+    }
+    function showPage(name, { fromBack = false } = {}) {
+      const pg = pageEls.find((p) => p.dataset.page === name) || pageEls.find((p) => p.dataset.page === 'home');
+      if (!pg) return;
+      pageNow = pg.dataset.page;
+      pageEls.forEach((p) => { const on = p === pg; p.hidden = !on; p.classList.toggle('is-active', on); });
+      if (pageTitleEl) pageTitleEl.textContent = pageNow === 'home' ? '// SYNC & MAIL' : '// ' + (pg.dataset.title || '');
+      if (pageBackBtn) pageBackBtn.hidden = pageNow === 'home';
+      scrollTopRaw();
+      const BN = window.SideOpsBackNav;
+      if (pageNow !== 'home') {
+        if (!pageLayer && BN && overlay.classList.contains('is-open')) pageLayer = BN.push('sync-page', () => { pageLayer = null; showPage('home', { fromBack: true }); });
+        if (pageNow === 'accounts') renderAccounts();
+      } else {
+        if (pageLayer) { if (fromBack) pageLayer = null; else dropPageLayer(false); }
+        renderHome();
+      }
+    }
+    overlay.querySelectorAll('.sync-nav-row[data-go]').forEach((b) => b.addEventListener('click', () => showPage(b.dataset.go)));
+    if (pageBackBtn) pageBackBtn.addEventListener('click', () => showPage('home'));
+
+    // ---- 一覧の各行の状態 ----
+    const rel = (t) => {
+      if (!t) return 'なし';
+      const m = Math.floor((Date.now() - t) / 60000);
+      if (m < 1) return 'たった今';
+      if (m < 60) return `${m}分前`;
+      if (m < 24 * 60) return `${Math.floor(m / 60)}時間前`;
+      return fmt(t);
+    };
+    const leftH = (at) => (at > Date.now() ? Math.max(0, Math.floor((at - Date.now()) / 3600000)) : -1);
+    async function mailInfo() {
+      try { return window.SideOpsMail && window.SideOpsMail.info ? await window.SideOpsMail.info() : null; } catch (err) { return null; }
+    }
+    function setRow(page, sub, chip, chipKind) {
+      const subEl = overlay.querySelector(`[data-sub="${page}"]`);
+      const chipEl = overlay.querySelector(`[data-chip="${page}"]`);
+      if (subEl) subEl.textContent = sub || '';
+      if (chipEl) { chipEl.textContent = chip || ''; chipEl.className = 'sync-nav-chip' + (chipKind ? ' is-' + chipKind : ''); }
+    }
+    let homeSeq = 0;
+    async function renderHome() {
+      const my = ++homeSeq;
+      try {
+        const c = await cloudMeta();
+        const p = c.connected ? providers[c.provider] : null;
+        const login = p && p.configured() ? await p.status() : 'off';
+        const keys = await getKeys();
+        const status = (await metaGet('status')) || {};
+        const conflicts = await countConflicts();
+        const unsent = keys ? await unsentDbs() : [];
+        const prefs = await getPrefs();
+        const dev = await getDevice();
+        const mail = await mailInfo();
+        if (my !== homeSeq) return;
+        // いまの状態（いちばん上）
+        const hero = $('syncHero');
+        let kind = '', main = '', sub = '', btn = '同期する', note = [];
+        if (!p && !keys) { main = 'まだ同期していません'; sub = '「同期」から、OneDrive で同期を始められます'; btn = '始める'; }
+        else if (indicatorError) { kind = 'error'; main = '前回の同期に失敗しました'; sub = '最後の同期：' + fmt(status.lastSyncAt); }
+        else if (p && login === 'login') { kind = 'warn'; main = `${p.label}のログインが切れています`; sub = '「同期する」でログインし直します'; }
+        else if (unsent.length) { kind = 'warn'; main = '未送信の変更があります'; sub = unsent.map((r) => r.label).join('・'); }
+        else if (!p) { main = 'クラウドにつないでいません'; sub = '最後の同期：' + fmt(status.lastSyncAt) + '（同期ファイル）'; btn = '同期の方法'; }
+        else { kind = 'ok'; main = `同期済み ・ ${rel(status.lastSyncAt)}`; sub = `${p.label}${c.account && c.account.name ? ' ・ ' + c.account.name : ''}`; }
+        if (conflicts) note.push(`競合の控えが${conflicts}件あります。「記録と競合」で見比べられます`);
+        if (heldLabels()) note.push(`Wi-Fi 待ち：${heldLabels()}`);
+        hero.className = 'sync-hero' + (kind ? ' is-' + kind : '');
+        $('syncHeroMain').textContent = main;
+        $('syncHeroSub').textContent = sub;
+        $('syncHeroBtn').textContent = btn;
+        $('syncHeroBtn').dataset.mode = p ? 'sync' : 'cloud';
+        const heroNote = $('syncHeroNote');
+        heroNote.textContent = note.join('\n');
+        heroNote.hidden = !note.length;
+        // 各行
+        const acc = p && p.account ? p.account() : null;
+        const cloudName = (acc && acc.name) || (c.account && c.account.name) || '';
+        setRow('cloud', p ? `${p.label}${cloudName ? ' ・ ' + cloudName : ''}` : 'つないでいません', p ? (login === 'ready' ? 'ON' : 'ログイン切れ') : '', p ? (login === 'ready' ? 'ok' : 'warn') : '');
+        if (mail) {
+          const h = mail.login === 'ready' ? leftH(mail.expiresAt) : -1;
+          const subM = mail.enabled ? `Outlook${mail.account ? ' ・ ' + mail.account : ''} ・ ${mail.intervalMin}分ごと` : (mail.login === 'ready' ? `Outlook${mail.account ? ' ・ ' + mail.account : ''} ・ 確かめていません` : 'つないでいません');
+          let chip = '', ck = '';
+          if (mail.enabled && mail.login !== 'ready') { chip = 'ログイン切れ'; ck = 'warn'; }
+          else if (mail.enabled && h >= 0 && h < 3) { chip = `残り${h}h`; ck = 'warn'; }
+          else if (mail.enabled) { chip = 'ON'; ck = 'ok'; }
+          setRow('mail', subM, chip, ck);
+        } else setRow('mail', '', '', '');
+        const names = [cloudName, mail && mail.login === 'ready' ? mail.account : ''].filter(Boolean);
+        const uniq = [...new Set(names.map((n) => n.toLowerCase()))];
+        setRow('accounts', uniq.length ? `Microsoft ${uniq.length}つ` : 'ログインしていません', '', '');
+        setRow('devices', `この端末：${dev.name}${(status.devices || []).length ? ` ・ ほか${status.devices.length}台` : ''}`, '', '');
+        setRow('records', '受け取った変更を戻す・競合を見比べる', conflicts ? String(conflicts) : '', conflicts ? 'warn' : '');
+        const on = DB_RULES.filter((r) => !prefs.disabled[r.name]).length;
+        setRow('howto', `自動 ${c.auto ? 'ON' : 'OFF'} ・ 画像は${prefs.imagesWifiOnly ? ' Wi-Fi を待つ' : 'いつでも'} ・ ${on}アプリ`, '', '');
+        setRow('backup', '全データの書き出し・同期ファイル・同期のログ', '', '');
+        setRow('danger', 'データの鍵を作り直す・この端末を忘れる', '', '');
+      } catch (err) { /* 一覧の表示ができなくても、各ページは使える */ }
+    }
+    $('syncHeroBtn').addEventListener('click', () => {
+      if ($('syncHeroBtn').dataset.mode === 'sync') run(cloudSyncFlow, { title: '同期しています' });
+      else showPage('cloud');
+    });
+
+    // ---- アカウントのページ ----
+    async function renderAccounts() {
+      const list = $('syncAccountList');
+      const noteEl = $('syncAccountNote');
+      if (!list) return;
+      try {
+        const c = await cloudMeta();
+        const p = c.connected ? providers[c.provider] : null;
+        const login = p && p.configured() ? await p.status() : 'off';
+        const acc = p && p.account ? p.account() : null;
+        const exp = c.account && p && c.account.provider === p.id ? c.account : null;
+        const mail = await mailInfo();
+        list.textContent = '';
+        const notes = [];
+        const row = (ic, name, sub, chip, ck) => {
+          const r = document.createElement('div'); r.className = 'sync-acct';
+          const i = document.createElement('span'); i.className = 'sync-nav-ic'; i.textContent = ic;
+          const t = document.createElement('span'); t.className = 'sync-acct-tx';
+          const n = document.createElement('span'); n.className = 'sync-acct-name'; n.textContent = name;
+          const s2 = document.createElement('span'); s2.className = 'sync-acct-sub'; s2.textContent = sub;
+          t.append(n, s2);
+          const ch = document.createElement('span'); ch.className = 'sync-nav-chip' + (ck ? ' is-' + ck : ''); ch.textContent = chip;
+          r.append(i, t, ch);
+          list.appendChild(r);
+        };
+        if (p) {
+          const name = (acc && acc.name) || (exp && exp.name) || '（アドレス不明。次のログインで分かります）';
+          const h = login === 'ready' && p.loginExpiresAt ? leftH(p.loginExpiresAt()) : -1;
+          const mismatch = acc && exp && !sameAccount(acc, exp);
+          row('☁', name, `同期（${p.label}） ・ ${login === 'ready' ? (h >= 0 ? `ログインの残り ${h}時間` : 'ログイン中') : 'ログインが切れています（次の同期でログインし直します）'}`, mismatch ? 'いつもと違う' : 'いつもの', mismatch ? 'error' : 'ok');
+          if (mismatch) notes.push(`同期のログインが、いつものアカウント（${exp.name}）と違います。同期すると止まり、いつものアカウントでログインし直せます。`);
+        }
+        if (mail && (mail.login === 'ready' || mail.account)) {
+          const h = mail.login === 'ready' ? leftH(mail.expiresAt) : -1;
+          row('✉', mail.account || '（アドレス不明。ログインし直すと出ます）', `メールの通知 ・ ${mail.login === 'ready' ? (h >= 0 ? `ログインの残り ${h}時間` : 'ログイン中') : 'ログインが切れています'}`, mail.login === 'ready' ? 'ログイン中' : 'ログイン切れ', mail.login === 'ready' ? 'ok' : 'warn');
+          if (mail.enabled && mail.login === 'ready' && h >= 0 && h < 3) notes.push(`${mail.account || 'メール'}のログインは、あと${h}時間ほどで切れます。切れるとメールの通知が止まります（「メールをログインし直す」で24時間に戻ります）。`);
+          if (mail.enabled && mail.login !== 'ready') notes.push('メールのログインが切れているため、メールの通知は止まっています。');
+        }
+        if (!list.children.length) { const e = document.createElement('div'); e.className = 'sync-acct-empty'; e.textContent = 'まだどのアカウントにもログインしていません'; list.appendChild(e); }
+        noteEl.textContent = notes.join('\n');
+        noteEl.hidden = !notes.length;
+        $('syncAcctSwitch').hidden = !p;
+      } catch (err) { list.textContent = 'アカウントの状態を読めませんでした'; }
+    }
+    $('syncAcctMailLogin').addEventListener('click', () => {
+      if (window.SideOpsMail && window.SideOpsMail.login) window.SideOpsMail.login();
+    });
+    $('syncAcctSwitch').addEventListener('click', () => run(async () => {
+      const c = await cloudMeta();
+      const p = c.connected ? providers[c.provider] : null;
+      if (!p) { showResult(['クラウドにつないでいません'], ''); return; }
+      const cur = (c.account && c.account.name) || (p.account && p.account() && p.account().name) || '今のアカウント';
+      const ok = await dialog({ message: `同期に使うアカウントを変えます。${p.label}のログイン画面でアカウントを選んでください。\n${cur} の${p.label}のデータは消えません（あとで戻すこともできます）。この端末のデータもそのままです。\n選んだアカウントにまだ同期がなければ、この端末の同期を置くかを確かめます。`, okLabel: 'アカウントを選ぶ' });
+      if (!ok) { showResult(['やめました'], ''); return; }
+      await p.signOut();
+      const { account: _forget, ...rest } = c;
+      await metaPut({ ...rest, connected: false });
+      progStep(`${p.label}のログイン画面へ移ります（アカウントを選べます）`);
+      sessionStorage.setItem(INTENT_KEY, 'sync');
+      await p.ensureToken({ interactive: true, pickAccount: true }); // ページを離れる
+    }, { title: '同期のアカウントを変える' }));
     // ☁の長押し（約0.5秒）・右クリック：同期を始めずに☁の画面だけ開く（設定を見る・変えるとき。2026-11-26）。
     // 指が動いたら（スクロールなど）長押しにしない。
     // 指を離したときに来る click は捨てる（☁ではなく、開いた☁の画面の背景に届いて画面を閉じてしまう・☁に届けば同期が始まるため）。
@@ -3340,7 +3527,12 @@
     }
     if (cloudBtn) cloudBtn.addEventListener('click', () => run(cloudSyncFlow, { title: '同期しています' }));
     // 一時利用（js/sync-handoff.js）から、☁の「同期する」と同じ流れを呼ぶ（2026-12-10）
-    window.SideOpsSyncUi = { syncNow: () => { open({ autoSync: false }); return run(cloudSyncFlow, { title: '同期しています' }); }, stageBusy: () => stageBusy() };
+    window.SideOpsSyncUi = {
+      syncNow: () => { open({ autoSync: false }); return run(cloudSyncFlow, { title: '同期しています' }); }, stageBusy: () => stageBusy(),
+      // ☁の画面を、同期を始めずに、指定したページで開く（設定の「メールの通知」・メールのログインから戻ったとき。2026-12-13）
+      openPage: (page) => { open({ autoSync: false, page }); },
+      refreshHome: () => { if (overlay.classList.contains('is-open')) { renderHome(); if (pageNow === 'accounts') renderAccounts(); } },
+    };
     if (cloudOffBtn) cloudOffBtn.addEventListener('click', () => run(async () => {
       const c = await cloudMeta();
       const p = providers[c.provider];
@@ -3699,6 +3891,7 @@
     async function showRunlog() {
       if (!runlogEl) return;
       try { await refreshRunlog(); } catch (err) { console.warn('同期のログを読めませんでした', err); } // 読めなくても欄までは送る
+      showPage('backup');
       const row = runlogEl.closest('.settings-row') || runlogEl;
       row.scrollIntoView({ block: 'start' });
     }
@@ -4078,6 +4271,7 @@
     // 結果・帯の「違いを見る」：☁の画面の競合の控えの欄まで送る。1件だけなら、そのまま違いを開く
     async function showConflicts(id) {
       try { await refreshConflicts(); } catch (err) { console.warn('競合の控えを読めませんでした', err); }
+      showPage('records');
       if (conflictListEl) (conflictListEl.closest('.settings-row') || conflictListEl).scrollIntoView({ block: 'start' });
       if (id) await openDiff(id);
     }

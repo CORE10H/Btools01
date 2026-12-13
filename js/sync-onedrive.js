@@ -367,12 +367,14 @@
 
   // 今のトークンのアカウント（ログインしていない・前の版のトークンで分からなければ null）
   function currentAccount() { return account ? { id: account.id || '', name: account.name || '' } : null; }
+  // ログインが切れる時刻（更新用トークンの期限。☁の画面の「ログインの残り」用。status() の後に呼ぶ）
+  function loginExpiresAt() { return refresh && Number.isFinite(refresh.expiresAt) ? refresh.expiresAt : 0; }
 
   window.SideOpsSyncProviders = window.SideOpsSyncProviders || {};
   window.SideOpsSyncProviders.onedrive = {
     id: 'onedrive', label: 'OneDrive', order: 1, loginLeavesPage: true,
     note: 'OneDriveの「アプリ」→「SIDE-OPS」フォルダに、暗号化して保存します（中身もファイル名も読めない形です。このフォルダは手で消さないでください）。ログインは24時間有効で、その間はページを開き直してもログインし直さずに同期できます。',
-    configured, ensureToken, status, signOut, createBackend, persist, redirectResult, resumeKey: RESUME_KEY, account: currentAccount,
+    configured, ensureToken, status, signOut, createBackend, persist, redirectResult, resumeKey: RESUME_KEY, account: currentAccount, loginExpiresAt,
     // 一時利用を終えるとき（temp-end.html）に、このブラウザの Microsoft のログインも消す（2026-12-10）
     logoutUrl: () => AUTH + '/logout',
   };

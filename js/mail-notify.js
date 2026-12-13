@@ -516,6 +516,7 @@
     if (state.lastCheckAt) parts.push('最後に確かめた：' + new Date(state.lastCheckAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
     if (state.lastError === 'login') parts.push('ログインが切れています');
     el.textContent = parts.join('　/　');
+    if (window.SideOpsSyncUi && window.SideOpsSyncUi.refreshHome) window.SideOpsSyncUi.refreshHome(); // ☁の画面の一覧も合わせる
     const lb = $('mailLoginBtn');
     if (lb) lb.textContent = st === 'ready' ? 'ログインし直す' : 'Outlookにログイン';
     const en = $('mailEnabled');
@@ -716,6 +717,12 @@
     });
     $('mailInterval').addEventListener('change', () => { const v = Number($('mailInterval').value); state.intervalMin = INTERVALS.includes(v) ? v : DEFAULT_INTERVAL; saveState(); startTimer(); renderStatus(); });
     $('mailRulesBtn').addEventListener('click', openRules);
+    // 設定の画面の「メールの通知 → ☁ の画面で開く」（2026-12-13。メールの通知は☁の画面に移した）
+    const os = $('mailOpenSyncBtn');
+    // 設定の画面は開いたまま（☁の画面を閉じると設定に戻る。閉じてから開くと、戻る操作の層が積めないため）
+    if (os) os.addEventListener('click', () => {
+      if (window.SideOpsSyncUi && window.SideOpsSyncUi.openPage) window.SideOpsSyncUi.openPage('mail');
+    });
     $('mailRulesClose').addEventListener('click', closeRules);
     $('mailRulesOverlay').addEventListener('click', (e) => { if (e.target === $('mailRulesOverlay')) closeRules(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('mailRulesOverlay').classList.contains('is-open')) closeRules(); });
@@ -770,13 +777,19 @@
     if (rr && rr.error) say(rr.error, 'is-error');
     if (rr && rr.ok) {
       say('Outlookにログインしました。「新着を確かめる」を入れると通知が始まります', 'is-ok');
-      const so = $('settingsOverlay');
-      if (so) so.classList.add('is-open'); // ログインから戻ったら、設定の画面を開いて結果を見せる
+      // ログインから戻ったら、☁の画面の「メールの通知」を開いて結果を見せる（2026-12-13。前は設定の画面）
+      if (window.SideOpsSyncUi && window.SideOpsSyncUi.openPage) window.SideOpsSyncUi.openPage('mail');
+      else { const so = $('settingsOverlay'); if (so) so.classList.add('is-open'); }
     }
     if (state.enabled) { setTimeout(() => checkNow(false), 3000); startTimer(); }
     renderStatus();
   })();
 
   // 動作確認用
-  window.SideOpsMail = { checkPattern, matchPattern, applyRules: (mail) => applyRules(rulesCfg, mail), toLogEntry: (mail) => toLogEntry(rulesCfg, mail), defaultRules, checkNow, get rules() { return rulesCfg; } };
+  // ☁の画面（一覧・アカウントのページ）が使う：今の状態と、ログインし直す（2026-12-13）
+  async function info() {
+    const login = await loginStatus();
+    return { login, account: state.account || '', enabled: !!state.enabled, intervalMin: state.intervalMin, lastCheckAt: state.lastCheckAt || 0, expiresAt: refresh && Number.isFinite(refresh.expiresAt) ? refresh.expiresAt : 0 };
+  }
+  window.SideOpsMail = { info, login: () => { say('Microsoftのログイン画面へ移ります…'); startLogin(); }, checkPattern, matchPattern, applyRules: (mail) => applyRules(rulesCfg, mail), toLogEntry: (mail) => toLogEntry(rulesCfg, mail), defaultRules, checkNow, get rules() { return rulesCfg; } };
 })();

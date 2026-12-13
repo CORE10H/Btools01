@@ -128,10 +128,12 @@
     const sync = () => {
       const open = el.classList.contains('is-open');
       if (open && !layer) {
-        layer = push('modal', () => { layer = null; closeOverlay(el); });
+        layer = push('modal', () => { layer = null; el.__backLayer = null; closeOverlay(el); });
+        el.__backLayer = layer; // その上に自分の層を積む画面（☁の画面のページ）が、閉じるときにまとめて消費できるように（2026-12-13）
       } else if (!open && layer) {
         const l = layer;
         layer = null;
+        el.__backLayer = null;
         release(l);
       }
     };

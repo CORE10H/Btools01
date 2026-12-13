@@ -290,27 +290,12 @@
       </div>
     </div>
 
-    <!-- メールの通知（Outlook.com）と定型文変換（2026-11-29。js/mail-notify.js） -->
-    <div class="settings-row settings-row-col">
-      <div class="settings-row-label">メールの通知（Outlook.com）</div>
-      <div class="settings-row-hint">受信箱の新着を数分おきに確かめて、通知パネルに出します（SIDE-OPSを開いている間だけ）。読むのは差出人・件名・本文の冒頭だけで、メールは保存しません。読む権限だけを求めます（消す・送るはできません）。Microsoftの決まりで、ログインは約1日で切れます。そのときは「ログインし直す」を押してください。</div>
-      <div class="mail-status" id="mailStatus"></div>
-      <div class="float-setting-checks">
-        <label class="float-setting-check"><input type="checkbox" id="mailEnabled"> 新着を確かめる</label>
-        <label class="float-setting-check">間隔
-          <select id="mailInterval"><option value="3">3分</option><option value="5">5分</option><option value="10">10分</option><option value="15">15分</option></select>
-        </label>
+    <!-- メールの通知（2026-12-13 から ☁ の画面の「メールの通知」に移した。js/mail-notify.js） -->
+    <div class="settings-row">
+      <div class="settings-row-label">メールの通知</div>
+      <div class="app-manage-control">
+        <button class="btn" id="mailOpenSyncBtn" type="button">☁ の画面で開く</button>
       </div>
-      <div class="mail-buttons">
-        <button class="btn" id="mailLoginBtn" type="button">Outlookにログイン</button>
-        <button class="btn" id="mailCheckBtn" type="button">今すぐ確かめる</button>
-        <button class="btn" id="mailPeekBtn" type="button">受信箱の最新を見る</button>
-        <button class="btn" id="mailBackBtn" type="button">さかのぼって知らせる（24時間）</button>
-        <button class="btn" id="mailRulesBtn" type="button">定型文変換を編集</button>
-        <button class="btn" id="mailLogoutBtn" type="button">ログアウト</button>
-      </div>
-      <div class="mail-msg" id="mailMsg"></div>
-      <div class="mail-peek" id="mailPeek"></div>
     </div>
 
     <div class="settings-row">
@@ -517,107 +502,206 @@
 
 <div class="launcher-toast" id="launcherToast"></div>
 
-<!-- ===== 同期モーダル（段階1：同期ファイルによる手動同期。js/sync.js） ===== -->
+<!-- ===== ☁ の画面（同期とメールの通知。js/sync.js・js/mail-notify.js） =====
+     2026-12-13 一覧→詳細の作り（E案）：最初は一覧（いまの状態と、各項目の1行）。行を押すとその項目のページへ移り、
+     ‹ または戻る操作（スマホの戻るボタン）で一覧へ戻る。ページの切り替えは js/sync.js の showPage。
+     中の部品（id）は前と同じなので、同期の処理はそのまま動く -->
 <div class="settings-overlay" id="syncOverlay">
   <div class="settings-modal sync-modal">
     <div class="settings-modal-head">
-      <span class="settings-modal-title">// SYNC</span>
+      <button class="sync-back-btn" id="syncBackBtn" type="button" hidden>‹ 一覧</button>
+      <span class="settings-modal-title" id="syncPageTitle">// SYNC &amp; MAIL</span>
       <button class="settings-close-btn" id="syncCloseBtn" title="閉じる">✕</button>
     </div>
 
-    <div class="settings-row settings-row-col">
-      <div class="settings-row-label">この端末</div>
-      <input type="text" id="syncDeviceName" class="log-src-input sync-device-name" maxlength="40" placeholder="端末の名前" autocomplete="off" spellcheck="false" title="ほかの端末に表示される、この端末の名前">
-      <div class="sync-status" id="syncStatus"></div>
-    </div>
-
-    <div class="settings-row settings-row-col">
-      <div class="settings-row-label">クラウドで同期</div>
-      <div class="settings-row-hint" id="syncCloudNote"></div>
-      <label class="sync-cloud-provider">保存先
-        <select id="syncCloudProvider" class="log-src-interval-select" data-sync-action title="この端末が同期に使うクラウド（1つだけ。切り替えるときは接続を解除してから）"></select>
-      </label>
-      <div class="sync-actions">
-        <button class="btn primary" id="syncCloudBtn" data-sync-action>同期する</button>
-        <button class="btn" id="syncCloudOffBtn" data-sync-action>接続を解除</button>
+    <div class="sync-page is-active" data-page="home" data-title="">
+      <div class="sync-hero" id="syncHero">
+        <span class="sync-hero-dot" id="syncHeroDot"></span>
+        <span class="sync-hero-text"><span class="sync-hero-main" id="syncHeroMain">…</span><span class="sync-hero-sub" id="syncHeroSub"></span></span>
+        <button class="btn primary" id="syncHeroBtn" type="button" data-sync-action>同期する</button>
       </div>
-      <label class="sync-db-item sync-auto"><input type="checkbox" id="syncCloudAuto" data-sync-action><span>ログイン中は自動で同期する（開いたとき・しばらく離れて戻ったとき・画面を離れるとき・アプリを閉じたとき・アプリを開いたまま60分ごと）</span></label>
-      <div class="sync-status" id="syncCloudStatus"></div>
-    </div>
-
-    <div class="settings-row settings-row-col" id="syncHandoffRow">
-      <div class="settings-row-label">スマホで承認・一時利用</div>
-      <div class="settings-row-hint" id="syncHandoffNote"></div>
-      <div class="sync-actions" id="syncHandoffActions"></div>
-    </div>
-
-    <div class="settings-row settings-row-col" id="syncDevicesRow" hidden>
-      <div class="settings-row-label">ほかの端末（同期の仲間）</div>
-      <div class="settings-row-hint">機種変更などで使わなくなった端末は「外す」で同期の仲間から外せます。外す前に同期して、その端末のデータをこの端末に取り込むので、データは消えません。外した端末で同期すると、また仲間に戻ります。</div>
-      <div class="sync-journal" id="syncDeviceList"></div>
-    </div>
-
-    <div class="settings-row settings-row-col">
-      <div class="settings-row-label">同期のログ（かかった時間）</div>
-      <div class="settings-row-hint">同期のたびに、きっかけ・かかった時間・通信の回数を、この端末に残しています（データの中身は残しません。30日分）。「ログを書き出す」は、ほかの端末のログもまとめて1つのファイルにします（OneDriveにつないでいる端末は、自分のログを暗号化してOneDriveに置き、ほかの端末が置いたログも読みます）。</div>
-      <div class="sync-runlog" id="syncRunlog"></div>
-      <div class="sync-actions">
-        <button class="btn" id="syncRunlogExportBtn" data-sync-action>ログを書き出す</button>
-        <button class="btn" id="syncRunlogClearBtn" data-sync-action>この端末のログを消す</button>
+      <div class="sync-hero-note" id="syncHeroNote" hidden></div>
+      <div class="sync-nav">
+        <button class="sync-nav-row" type="button" data-go="cloud"><span class="sync-nav-ic">☁</span><span class="sync-nav-tx"><span class="sync-nav-title">同期</span><span class="sync-nav-sub" data-sub="cloud"></span></span><span class="sync-nav-chip" data-chip="cloud"></span><span class="sync-nav-ch" aria-hidden="true">›</span></button>
+        <button class="sync-nav-row" type="button" data-go="mail"><span class="sync-nav-ic">✉</span><span class="sync-nav-tx"><span class="sync-nav-title">メールの通知</span><span class="sync-nav-sub" data-sub="mail"></span></span><span class="sync-nav-chip" data-chip="mail"></span><span class="sync-nav-ch" aria-hidden="true">›</span></button>
+        <button class="sync-nav-row" type="button" data-go="accounts"><span class="sync-nav-ic">⌂</span><span class="sync-nav-tx"><span class="sync-nav-title">アカウント</span><span class="sync-nav-sub" data-sub="accounts"></span></span><span class="sync-nav-chip" data-chip="accounts"></span><span class="sync-nav-ch" aria-hidden="true">›</span></button>
+        <button class="sync-nav-row" type="button" data-go="devices"><span class="sync-nav-ic">▣</span><span class="sync-nav-tx"><span class="sync-nav-title">端末</span><span class="sync-nav-sub" data-sub="devices"></span></span><span class="sync-nav-chip" data-chip="devices"></span><span class="sync-nav-ch" aria-hidden="true">›</span></button>
+        <button class="sync-nav-row" type="button" data-go="records"><span class="sync-nav-ic">⇄</span><span class="sync-nav-tx"><span class="sync-nav-title">記録と競合</span><span class="sync-nav-sub" data-sub="records"></span></span><span class="sync-nav-chip" data-chip="records"></span><span class="sync-nav-ch" aria-hidden="true">›</span></button>
+        <button class="sync-nav-row" type="button" data-go="howto"><span class="sync-nav-ic">⚙</span><span class="sync-nav-tx"><span class="sync-nav-title">同期のしかた</span><span class="sync-nav-sub" data-sub="howto"></span></span><span class="sync-nav-chip" data-chip="howto"></span><span class="sync-nav-ch" aria-hidden="true">›</span></button>
+        <button class="sync-nav-row" type="button" data-go="backup"><span class="sync-nav-ic">⤓</span><span class="sync-nav-tx"><span class="sync-nav-title">バックアップ・手で移す・ログ</span><span class="sync-nav-sub" data-sub="backup"></span></span><span class="sync-nav-chip" data-chip="backup"></span><span class="sync-nav-ch" aria-hidden="true">›</span></button>
+        <button class="sync-nav-row is-danger" type="button" data-go="danger"><span class="sync-nav-ic">⚠</span><span class="sync-nav-tx"><span class="sync-nav-title">危ない操作</span><span class="sync-nav-sub" data-sub="danger"></span></span><span class="sync-nav-chip" data-chip="danger"></span><span class="sync-nav-ch" aria-hidden="true">›</span></button>
       </div>
     </div>
 
-    <div class="settings-row settings-row-col">
-      <div class="settings-row-label">同期ファイルで同期（手動・クラウドを使わないとき）</div>
-      <div class="settings-row-hint">
-        別の端末に移るときは、この端末で同期 → できた同期ファイルを別の端末へ移す → 別の端末で「同期ファイルを読み込む」。中身はパスフレーズで暗号化されています。<br>
-        最初の1回（または手元に同期ファイルがないとき）だけ「新しく作る」を使います。
+    <div class="sync-page" data-page="cloud" data-title="同期" hidden>
+      <div class="settings-row settings-row-col">
+        <div class="settings-row-label">クラウドで同期</div>
+        <div class="settings-row-hint" id="syncCloudNote"></div>
+        <label class="sync-cloud-provider">保存先
+          <select id="syncCloudProvider" class="log-src-interval-select" data-sync-action title="この端末が同期に使うクラウド（1つだけ。切り替えるときは接続を解除してから）"></select>
+        </label>
+        <div class="sync-actions">
+          <button class="btn primary" id="syncCloudBtn" data-sync-action>同期する</button>
+          <button class="btn" id="syncCloudOffBtn" data-sync-action>接続を解除</button>
+        </div>
+        <label class="sync-db-item sync-auto"><input type="checkbox" id="syncCloudAuto" data-sync-action><span>ログイン中は自動で同期する（開いたとき・しばらく離れて戻ったとき・画面を離れるとき・アプリを閉じたとき・アプリを開いたまま60分ごと）</span></label>
+        <div class="sync-status" id="syncCloudStatus"></div>
       </div>
-      <div class="sync-actions">
-        <button class="btn primary" id="syncImportBtn" data-sync-action>同期ファイルを読み込む</button>
-        <button class="btn" id="syncCreateBtn" data-sync-action>新しく作る</button>
+
+    </div>
+
+    <div class="sync-page" data-page="mail" data-title="メールの通知" hidden>
+      <div class="settings-row settings-row-col">
+        <div class="settings-row-label">Outlook.com の受信箱</div>
+        <div class="settings-row-hint">受信箱の新着を数分おきに確かめて、通知パネルに出します（SIDE-OPSを開いている間だけ）。読むのは差出人・件名・本文の冒頭だけで、メールは保存しません。読む権限だけを求めます（消す・送るはできません）。Microsoftの決まりで、ログインは約1日で切れます。そのときは「ログインし直す」を押してください。</div>
+        <div class="mail-status" id="mailStatus"></div>
+        <div class="float-setting-checks">
+          <label class="float-setting-check"><input type="checkbox" id="mailEnabled"> 新着を確かめる</label>
+          <label class="float-setting-check">間隔
+            <select id="mailInterval"><option value="3">3分</option><option value="5">5分</option><option value="10">10分</option><option value="15">15分</option></select>
+          </label>
+        </div>
+        <div class="mail-buttons">
+          <button class="btn primary" id="mailCheckBtn" type="button">今すぐ確かめる</button>
+          <button class="btn" id="mailRulesBtn" type="button">定型文変換を編集</button>
+          <button class="btn" id="mailLoginBtn" type="button">Outlookにログイン</button>
+        </div>
+        <details class="mail-more">
+          <summary>届かないときの確認</summary>
+          <div class="mail-buttons">
+            <button class="btn" id="mailPeekBtn" type="button">受信箱の最新を見る</button>
+            <button class="btn" id="mailBackBtn" type="button">さかのぼって知らせる（24時間）</button>
+            <button class="btn" id="mailLogoutBtn" type="button">ログアウト</button>
+          </div>
+        </details>
+        <div class="mail-msg" id="mailMsg"></div>
+        <div class="mail-peek" id="mailPeek"></div>
       </div>
-      <input type="file" id="syncPackageInput" accept=".json,application/json" hidden>
+
     </div>
 
-    <div class="settings-row settings-row-col">
-      <div class="settings-row-label">同期するデータ</div>
-      <div class="settings-row-hint">壁紙・パネルの透過率・通知（LOG）・MINDFRAMEの表示位置は、端末ごとに持ちます。</div>
-      <div class="sync-db-list" id="syncDbList"></div>
+    <div class="sync-page" data-page="accounts" data-title="アカウント" hidden>
+      <div class="sync-page-lead">この端末で使っている Microsoft のアカウントです。アプリごとに決めたアカウントでログインします（同じブラウザで別のアカウントにログインしていても、取り違えません）。</div>
+  <div class="sync-acct-list" id="syncAccountList"></div>
+  <div class="sync-hero-note" id="syncAccountNote" hidden></div>
+  <div class="sync-actions">
+    <button class="btn" id="syncAcctMailLogin" type="button">メールをログインし直す</button>
+    <button class="btn" id="syncAcctSwitch" type="button" data-sync-action>同期のアカウントを変える</button>
+  </div>
+  <div class="settings-row-hint">ログインは Microsoft の決まりで約1日で切れます（延ばせません）。同期は、切れたら次の同期でいつものアカウントを指定してログインし直します。「同期のアカウントを変える」は、確かめてからアカウントを選ぶ画面へ移ります（今のアカウントの OneDrive のデータはそのまま残ります）。</div>
     </div>
 
-    <div class="settings-row settings-row-col">
-      <div class="settings-row-label">モバイル回線のとき</div>
-      <label class="sync-db-item"><input type="checkbox" id="syncImagesWifi" data-sync-action> <span>画像のやり取りがあるアプリは、Wi-Fi につながるまで同期を待つ（この端末だけの設定）</span></label>
-      <div class="settings-row-hint">画像を足した・受け取る画像があるアプリだけが待ちます（文字と画像は一緒に同期するため、そのアプリの文字も待ちます）。ほかのアプリはいつもどおり同期します。Wi-Fi につながると自動で同期し、結果の「画像も今すぐ同期」でモバイル回線のまま同期することもできます。</div>
-      <div class="settings-row-hint" id="syncNetNote"></div>
+    <div class="sync-page" data-page="devices" data-title="端末" hidden>
+      <div class="settings-row settings-row-col">
+        <div class="settings-row-label">この端末</div>
+        <input type="text" id="syncDeviceName" class="log-src-input sync-device-name" maxlength="40" placeholder="端末の名前" autocomplete="off" spellcheck="false" title="ほかの端末に表示される、この端末の名前">
+        <div class="sync-status" id="syncStatus"></div>
+      </div>
+
+
+      <div class="settings-row settings-row-col" id="syncDevicesRow" hidden>
+        <div class="settings-row-label">ほかの端末（同期の仲間）</div>
+        <div class="settings-row-hint">機種変更などで使わなくなった端末は「外す」で同期の仲間から外せます。外す前に同期して、その端末のデータをこの端末に取り込むので、データは消えません。外した端末で同期すると、また仲間に戻ります。</div>
+        <div class="sync-journal" id="syncDeviceList"></div>
+      </div>
+
+
+      <div class="settings-row settings-row-col" id="syncHandoffRow">
+        <div class="settings-row-label">スマホで承認・一時利用</div>
+        <div class="settings-row-hint" id="syncHandoffNote"></div>
+        <div class="sync-actions" id="syncHandoffActions"></div>
+      </div>
+
     </div>
 
-    <div class="settings-row settings-row-col">
-      <div class="settings-row-label">同期の記録（受け取った変更を戻す）</div>
-      <div class="settings-row-hint">ほかの端末の変更を受け取るたびに、受け取る前の中身を30日間残しています。競合の控えに戻したときも、戻す前の中身を残します。間違って上書きされたときは、ここから戻せます。</div>
-      <div class="sync-journal" id="syncJournal"></div>
+    <div class="sync-page" data-page="records" data-title="記録と競合" hidden>
+      <div class="settings-row settings-row-col">
+        <div class="settings-row-label">同期の記録（受け取った変更を戻す）</div>
+        <div class="settings-row-hint">ほかの端末の変更を受け取るたびに、受け取る前の中身を30日間残しています。競合の控えに戻したときも、戻す前の中身を残します。間違って上書きされたときは、ここから戻せます。</div>
+        <div class="sync-journal" id="syncJournal"></div>
+      </div>
+
+
+      <div class="settings-row settings-row-col">
+        <div class="settings-row-label">競合の控え（両方の端末で変えていたデータ）</div>
+        <div class="settings-row-hint">同じデータを両方の端末で変えていたときは、新しい方（あとから同期した方）を採用し、もう一方をここに30日間残します。「違いを見る」で、どこが違うかを見比べられます。控えの方がよければ、そこから「控えに戻す」で戻せます（戻す前の中身は「同期の記録」に残り、取り消せます）。</div>
+        <div class="sync-journal" id="syncConflictList"></div>
+        <div class="sync-actions">
+          <button class="btn" id="syncConflictsBtn" data-sync-action>競合の控えを書き出す</button>
+        </div>
+      </div>
+
     </div>
 
-    <div class="settings-row settings-row-col">
-      <div class="settings-row-label">競合の控え（両方の端末で変えていたデータ）</div>
-      <div class="settings-row-hint">同じデータを両方の端末で変えていたときは、新しい方（あとから同期した方）を採用し、もう一方をここに30日間残します。「違いを見る」で、どこが違うかを見比べられます。控えの方がよければ、そこから「控えに戻す」で戻せます（戻す前の中身は「同期の記録」に残り、取り消せます）。</div>
-      <div class="sync-journal" id="syncConflictList"></div>
-      <div class="sync-actions">
-        <button class="btn" id="syncConflictsBtn" data-sync-action>競合の控えを書き出す</button>
+    <div class="sync-page" data-page="howto" data-title="同期のしかた" hidden>
+      <div class="settings-row settings-row-col">
+        <div class="settings-row-label">同期するデータ</div>
+        <div class="settings-row-hint">壁紙・パネルの透過率・通知（LOG）・MINDFRAMEの表示位置は、端末ごとに持ちます。</div>
+        <div class="sync-db-list" id="syncDbList"></div>
+      </div>
+
+
+      <div class="settings-row settings-row-col">
+        <div class="settings-row-label">モバイル回線のとき</div>
+        <label class="sync-db-item"><input type="checkbox" id="syncImagesWifi" data-sync-action> <span>画像のやり取りがあるアプリは、Wi-Fi につながるまで同期を待つ（この端末だけの設定）</span></label>
+        <div class="settings-row-hint">画像を足した・受け取る画像があるアプリだけが待ちます（文字と画像は一緒に同期するため、そのアプリの文字も待ちます）。ほかのアプリはいつもどおり同期します。Wi-Fi につながると自動で同期し、結果の「画像も今すぐ同期」でモバイル回線のまま同期することもできます。</div>
+        <div class="settings-row-hint" id="syncNetNote"></div>
+      </div>
+
+    </div>
+
+    <div class="sync-page" data-page="backup" data-title="バックアップ・手で移す・ログ" hidden>
+      <div class="settings-row settings-row-col">
+        <div class="settings-row-label">バックアップ</div>
+        <div class="sync-actions">
+          <button class="btn" id="syncBackupBtn" data-sync-action>全データを書き出す</button>
+          <button class="btn" id="syncRestoreBtn" data-sync-action>バックアップから復元</button>
+        </div>
+        <input type="file" id="syncBackupInput" accept=".json,application/json" hidden>
+      </div>
+
+      <div class="settings-row settings-row-col">
+        <div class="settings-row-label">同期のログ（かかった時間）</div>
+        <div class="settings-row-hint">同期のたびに、きっかけ・かかった時間・通信の回数を、この端末に残しています（データの中身は残しません。30日分）。「ログを書き出す」は、ほかの端末のログもまとめて1つのファイルにします（OneDriveにつないでいる端末は、自分のログを暗号化してOneDriveに置き、ほかの端末が置いたログも読みます）。</div>
+        <div class="sync-runlog" id="syncRunlog"></div>
+        <div class="sync-actions">
+          <button class="btn" id="syncRunlogExportBtn" data-sync-action>ログを書き出す</button>
+          <button class="btn" id="syncRunlogClearBtn" data-sync-action>この端末のログを消す</button>
+        </div>
+      </div>
+
+      <div class="settings-row settings-row-col">
+        <div class="settings-row-label">同期ファイルで同期（手動・クラウドを使わないとき）</div>
+        <div class="settings-row-hint">
+          別の端末に移るときは、この端末で同期 → できた同期ファイルを別の端末へ移す → 別の端末で「同期ファイルを読み込む」。中身はパスフレーズで暗号化されています。<br>
+          最初の1回（または手元に同期ファイルがないとき）だけ「新しく作る」を使います。
+        </div>
+        <div class="sync-actions">
+          <button class="btn primary" id="syncImportBtn" data-sync-action>同期ファイルを読み込む</button>
+          <button class="btn" id="syncCreateBtn" data-sync-action>新しく作る</button>
+        </div>
+        <input type="file" id="syncPackageInput" accept=".json,application/json" hidden>
       </div>
     </div>
 
-    <div class="settings-row settings-row-col">
-      <div class="settings-row-label">バックアップ・その他</div>
-      <div class="sync-actions">
-        <button class="btn" id="syncBackupBtn" data-sync-action>全データを書き出す</button>
-        <button class="btn" id="syncRestoreBtn" data-sync-action>バックアップから復元</button>
-        <button class="btn danger" id="syncRekeyBtn" data-sync-action title="なくした端末・一時端末が古い鍵を持ち出していても、クラウドのデータを読めなくする">データの鍵を作り直す</button>
-        <button class="btn danger" id="syncForgetBtn" data-sync-action>この端末を忘れる</button>
-      </div>
-      <input type="file" id="syncBackupInput" accept=".json,application/json" hidden>
+    <div class="sync-page" data-page="danger" data-title="危ない操作" hidden>
+      <div class="sync-page-lead">元に戻せない操作です。押すと、何が起きるかを確かめてから進みます。</div>
+  <div class="settings-row settings-row-col">
+    <div class="settings-row-label">データの鍵を作り直す</div>
+    <div class="settings-row-hint">なくした端末・一時端末が古い鍵を持ち出していても、クラウドのデータを読めなくします。ほかの端末は、次の同期でパスフレーズを1回入れると続けられます。</div>
+    <div class="sync-actions">
+      <button class="btn danger" id="syncRekeyBtn" data-sync-action title="なくした端末・一時端末が古い鍵を持ち出していても、クラウドのデータを読めなくする">データの鍵を作り直す</button>
     </div>
+  </div>
+  <div class="settings-row settings-row-col">
+    <div class="settings-row-label">この端末を忘れる</div>
+    <div class="settings-row-hint">覚えている鍵と同期の状態、クラウドへの接続とログイン、同期の記録を消します（アプリのデータは消えません）。もう一度同期するときは、パスフレーズの入力が必要です。</div>
+    <div class="sync-actions">
+      <button class="btn danger" id="syncForgetBtn" data-sync-action>この端末を忘れる</button>
+    </div>
+  </div>
+    </div>
+
   </div>
 </div>
 
