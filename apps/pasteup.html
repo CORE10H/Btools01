@@ -670,6 +670,8 @@
             <div class="p-row"><label class="p-lab">大きさ %</label><input type="range" id="pScaleR" min="1" max="300" step="1"><input type="number" id="pScale" min="1" max="5000" step="1"></div>
             <div class="p-row"><button class="btn small" id="pFlip" type="button">左右反転</button><button class="btn small" id="pFit" type="button">画面いっぱいに</button><button class="btn small" id="pToLib" type="button">素材に登録</button></div>
             <div class="p-row"><button class="btn small" id="pBgCut" type="button">背景を透過…</button></div>
+            <div class="p-row"><label class="p-lab">ふち</label><span class="seg" id="pAa"><button class="btn" type="button" data-v="0">そのまま</button><button class="btn" type="button" data-v="1">弱</button><button class="btn" type="button" data-v="2">中</button><button class="btn" type="button" data-v="3">強</button></span></div>
+            <div class="p-hint">透明な部分との境目のギザギザを、なめらかにします（アンチエイリアス）。元の画像は変えません</div>
           </div>
           <!-- 貼った画像の縁取り・色・影（効果音・擬音の素材向け） -->
           <div class="p-sec" id="secDeco">
@@ -1783,7 +1785,7 @@
     };
     if (l.type === 'image') {
       if (typeof l.blobId !== 'string') return null;
-      return Object.assign(base, { type: 'image', blobId: l.blobId, name: cleanName(l.name) || '画像', w0: num(l.w0, 100, 1, 1e5), h0: num(l.h0, 100, 1, 1e5), flipX: !!l.flipX, fx: normFx(l.fx), marks: normMarks(l.marks), deco: normDeco(l.deco), clip: typeof l.clip === 'string' ? l.clip : null });
+      return Object.assign(base, { type: 'image', blobId: l.blobId, name: cleanName(l.name) || '画像', w0: num(l.w0, 100, 1, 1e5), h0: num(l.h0, 100, 1, 1e5), flipX: !!l.flipX, aa: Math.round(num(l.aa, 0, 0, 3)), fx: normFx(l.fx), marks: normMarks(l.marks), deco: normDeco(l.deco), clip: typeof l.clip === 'string' ? l.clip : null });
     }
     if (l.type === 'panel') { // 漫画のコマ：pts は中心からの角の位置。img は中に入れた画像（位置・大きさはコマの座標）
       const pts = (Array.isArray(l.pts) ? l.pts : []).slice(0, MAX_PANEL_PTS)
@@ -2272,7 +2274,7 @@
     ctx.globalAlpha = L.opacity;
     if (L.type === 'image') {
       const c = imgCache.get(L.blobId);
-      const content = (g) => { if (c && c.img) drawImageFx(g, c.img, -L.w0 / 2, -L.h0 / 2, L.w0, L.h0, L.fx, L.scale); else drawMissing(g, L.w0, L.h0); };
+      const content = (g) => { if (c && c.img) drawImageFx(g, aaImage(c, L.blobId, L.aa), -L.w0 / 2, -L.h0 / 2, L.w0, L.h0, L.fx, L.scale); else drawMissing(g, L.w0, L.h0); };
       if (L.deco && c && c.img) drawDecorated(ctx, L, content);
       else if (L.marks && L.marks.length) drawMarked(ctx, L.marks, { x: -L.w0 / 2, y: -L.h0 / 2, w: L.w0, h: L.h0 }, content);
       else content(ctx);
@@ -2300,7 +2302,7 @@
      中身（フィルター・消しゴムの跡ごと）を別のキャンバスに描き、1色に塗る → 縁取り（形からの距離で作る）→ 影。
      作った絵はレイヤーごとにとっておき、中身や設定が変わったときだけ作り直す（動かすたびに作らない） */
   const decoCache = new Map(); // レイヤーの id → { sig, c, k, pad }
-  function decoSig(L) { return [L.blobId, JSON.stringify(L.fx || {}), JSON.stringify(L.deco), L.flipX ? 1 : 0, L.w0, L.h0, L.marks ? L.marks.length + ':' + markCount(L.marks) : 0].join('|'); }
+  function decoSig(L) { return [L.blobId, L.aa || 0, JSON.stringify(L.fx || {}), JSON.stringify(L.deco), L.flipX ? 1 : 0, L.w0, L.h0, L.marks ? L.marks.length + ':' + markCount(L.marks) : 0].join('|'); }
   function drawDecorated(ctx, L, content) {
     const sig = decoSig(L);
     let e = decoCache.get(L.id);
@@ -2556,6 +2558,93 @@
     }
     return c;
   }
+  /* =====================================================================
+     ふちをなめらかに（アンチエイリアス）：重ねた画像ごとの設定 aa（0＝そのまま・1 弱・2 中・3 強）
+     透明との境目だけを、なだらかな半透明にする。元の画像は変えず、作ったものを覚えておく（画像と強さごと）。
+     1. 透明な画素に、となりの見えている画素の色を広げておく（ふちが黒ずまないように）
+     2. 透明度だけを、箱型のぼかし2回でならす（半径＝強さのピクセル。画像の端は外へのばして扱う＝端は薄くしない）
+     3. もともと不透明だった画素の色はそのまま
+     透明な部分がない画像は何もしない
+  ===================================================================== */
+  const aaCache = new Map(); // `${blobId}|${強さ}` → キャンバス（変えることがないときは元の画像）
+  function aaImage(c, blobId, level) {
+    if (!level || !c || !c.img) return c && c.img;
+    const key = blobId + '|' + level;
+    if (!aaCache.has(key)) {
+      let out = null;
+      try { out = buildAa(c.img, level); } catch (_) { out = null; }
+      aaCache.set(key, out || c.img);
+      if (aaCache.size > 40) aaCache.delete(aaCache.keys().next().value);
+    }
+    return aaCache.get(key);
+  }
+  function boxBlurAlpha(src, dst, w, h, r, horizontal) {
+    const n = horizontal ? w : h, lines = horizontal ? h : w, div = r * 2 + 1;
+    for (let l = 0; l < lines; l++) {
+      const at = horizontal ? (i) => l * w + i : (i) => i * w + l;
+      let sum = 0;
+      for (let i = -r; i <= r; i++) sum += src[at(Math.min(n - 1, Math.max(0, i)))];
+      for (let i = 0; i < n; i++) {
+        dst[at(i)] = (sum + r) / div;
+        sum += src[at(Math.min(n - 1, i + r + 1))] - src[at(Math.max(0, i - r))];
+      }
+    }
+  }
+  function buildAa(img, level) {
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    if (!w || !h) return null;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    const data = g.getImageData(0, 0, w, h), d = data.data, N = w * h;
+    const A = new Uint8ClampedArray(N);
+    let hasClear = false;
+    for (let p = 0, i = 3; p < N; p++, i += 4) { A[p] = d[i]; if (d[i] < 255) hasClear = true; }
+    if (!hasClear) return null;
+    const r = Math.max(1, Math.round(level));
+    // 1. 色を広げる（見えている画素から外へ、r×2+1 回だけ）
+    const known = new Uint8Array(N);
+    for (let p = 0; p < N; p++) known[p] = A[p] > 0 ? 1 : 0;
+    let front = [];
+    for (let p = 0; p < N; p++) {
+      if (known[p]) continue;
+      const x = p % w;
+      if ((x > 0 && known[p - 1]) || (x < w - 1 && known[p + 1]) || (p >= w && known[p - w]) || (p < N - w && known[p + w])) front.push(p);
+    }
+    for (let it = 0; it < r * 2 + 1 && front.length; it++) {
+      const next = [];
+      const fill = [];
+      for (const p of front) {
+        if (known[p]) continue;
+        const x = p % w;
+        let cr = 0, cg = 0, cb = 0, n = 0;
+        const take = (q) => { if (known[q]) { const j = q * 4; cr += d[j]; cg += d[j + 1]; cb += d[j + 2]; n++; } };
+        if (x > 0) take(p - 1); if (x < w - 1) take(p + 1); if (p >= w) take(p - w); if (p < N - w) take(p + w);
+        if (n) fill.push(p, cr / n, cg / n, cb / n);
+      }
+      for (let k = 0; k < fill.length; k += 4) {
+        const p = fill[k], j = p * 4;
+        d[j] = fill[k + 1]; d[j + 1] = fill[k + 2]; d[j + 2] = fill[k + 3];
+        known[p] = 1;
+      }
+      for (let k = 0; k < fill.length; k += 4) {
+        const p = fill[k], x = p % w;
+        if (x > 0 && !known[p - 1]) next.push(p - 1);
+        if (x < w - 1 && !known[p + 1]) next.push(p + 1);
+        if (p >= w && !known[p - w]) next.push(p - w);
+        if (p < N - w && !known[p + w]) next.push(p + w);
+      }
+      front = next;
+    }
+    // 2. 透明度だけをならす（箱型のぼかしを縦横に2回）
+    const T = new Uint8ClampedArray(N), B = new Uint8ClampedArray(N);
+    boxBlurAlpha(A, T, w, h, r, true); boxBlurAlpha(T, B, w, h, r, false);
+    boxBlurAlpha(B, T, w, h, r, true); boxBlurAlpha(T, B, w, h, r, false);
+    for (let p = 0, i = 3; p < N; p++, i += 4) d[i] = B[p];
+    g.putImageData(data, 0, 0);
+    return cv;
+  }
+
   // pk＝ページの1pxに対する、この絵の拡大率（網点の間隔をページのピクセルでそろえるため。重ねた画像は scale、コマの中の画像は s×コマの scale）
   function drawImageFx(ctx, img, x, y, w, h, fx, pk) {
     if (!hasFx(fx) || !FILTER_OK) { ctx.drawImage(img, x, y, w, h); return; }
@@ -3709,6 +3798,7 @@
   function clearImgCache() {
     imgCache.forEach((v) => { if (v.url) URL.revokeObjectURL(v.url); });
     imgCache.clear();
+    aaCache.clear();
     baseView = null;
   }
   async function openEditor(id) {
@@ -3974,6 +4064,7 @@
       const pct = Math.round(L.scale * 100);
       setVal('pScale', pct); setVal('pScaleR', Math.min(300, pct));
       $('pFlip').classList.toggle('is-on', L.flipX);
+      $('pAa').querySelectorAll('.btn').forEach((b) => b.classList.toggle('is-on', +b.dataset.v === (L.aa || 0)));
       refreshFx(); refreshDeco(L);
     } else if (type === 'lines') {
       $('pLnMode').querySelectorAll('.btn').forEach((b) => b.classList.toggle('is-on', b.dataset.v === L.mode));
@@ -4123,6 +4214,22 @@
     const b = e.target.closest('.btn'); const L = selLayer();
     if (!b || !L || L.type !== 'text') return;
     L.st.align = b.dataset.v; changed(true); refreshProps();
+  });
+  $('pAa').addEventListener('click', async (e) => {
+    const b = e.target.closest('.btn'), L = selLayer();
+    if (!b || !L || L.type !== 'image') return;
+    const v = +b.dataset.v;
+    if (v === (L.aa || 0)) return;
+    const c = imgCache.get(L.blobId);
+    if (v > 0 && c && c.img && !aaCache.has(L.blobId + '|' + v)) { // 大きい画像は少しかかるので、先に作っておく
+      busy(true, 'ふちを整えています…');
+      await new Promise((r) => setTimeout(r, 30));
+      aaImage(c, L.blobId, v);
+      busy(false);
+    }
+    L.aa = v;
+    changed(true); refreshProps();
+    if (v > 0 && c && c.img && aaImage(c, L.blobId, v) === c.img) showToast('この画像には透明な部分がないので、見た目は変わりません');
   });
   $('pFlip').addEventListener('click', () => { const L = selLayer(); if (!L || L.type !== 'image') return; L.flipX = !L.flipX; changed(true); refreshProps(); });
   $('pFit').addEventListener('click', () => {
