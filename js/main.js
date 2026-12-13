@@ -3208,7 +3208,22 @@
     renderLogPanel();
   }
   // メールの通知（js/mail-notify.js）など、本体の別ファイルから使う窓口（2026-11-29）
+  // INTELパネルを数回点滅させる（メールの通知のルールで「点滅させる」を付けたもの。2026-12-13）
+  // 動きを減らす設定（prefers-reduced-motion）では点滅させず、枠を数秒だけ光らせたままにする。点滅中にもう一度呼ばれたら、最初から光り直す
+  const INTEL_FLASH_MS = 3200;
+  let intelFlashTimer = null;
+  function flashIntel() {
+    const g = document.querySelector('.intel-grid');
+    if (!g) return false;
+    g.classList.remove('intel-alert', 'intel-alert-still');
+    void g.offsetWidth; // 付け直しでアニメーションを最初から
+    g.classList.add(prefersReducedMotion ? 'intel-alert-still' : 'intel-alert');
+    clearTimeout(intelFlashTimer);
+    intelFlashTimer = setTimeout(() => g.classList.remove('intel-alert', 'intel-alert-still'), INTEL_FLASH_MS);
+    return true;
+  }
   window.SideOpsHost = {
+    flashIntel,
     log: (entry) => addAppLog(entry),
     isMasked: () => intelMask,
     // いまStageに開いている先天的アプリの src（win がそのiframeのときだけ。それ以外は null）

@@ -820,6 +820,13 @@
   @keyframes dueSoonPulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
 
   /* ===================== RIGHT: 現況 — 1 column x 3 rows ===================== */
+  /* メールの通知で「点滅させる」ルールに当たったとき（js/main.js flashIntel。2026-12-13）：枠と背景を4回明滅 */
+  .intel-grid.intel-alert .intel-card { animation: intelAlert .8s ease-in-out 4; }
+  @keyframes intelAlert {
+    0%, 100% { box-shadow: none; }
+    50% { box-shadow: 0 0 0 2px var(--amber) inset, 0 0 22px color-mix(in srgb, var(--amber) 70%, transparent); background-color: color-mix(in srgb, var(--amber) 26%, var(--panel)); }
+  }
+  .intel-grid.intel-alert-still .intel-card { box-shadow: 0 0 0 2px var(--amber) inset; background-color: color-mix(in srgb, var(--amber) 14%, var(--panel)); }
   .intel-grid {
     display: grid;
     grid-template-columns: 1fr;
@@ -969,6 +976,7 @@
   .mail-rule-tags { grid-column: 1 / -1; display: flex; gap: 4px; flex-wrap: wrap; }
   .mail-rule-tags:empty { display: none; }
   .mail-tag { font-size: 10px; padding: 0 6px; border: 1px solid var(--line); color: var(--text-faint); }
+  .mail-tag.is-flash { color: var(--amber); border-color: var(--amber); }
   .mail-tag.is-err { color: var(--magenta); border-color: var(--magenta); }
   .mail-rule-edit { padding: 4px 12px 12px; border-top: 1px solid var(--line-soft); display: grid; gap: 10px; }
   .mail-rule-sp { flex: 1; }

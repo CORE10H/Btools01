@@ -204,10 +204,10 @@
       unmatched: 'notify',
       rules: [
         r('d1', '記事が高評価されました！', '記事が高評価されました'),
-        r('d2', '{名前}さんからメッセージが届きました', 'メッセージが届きました'),
+        r('d2', '{名前}さんからメッセージが届きました', 'メッセージが届きました', { flash: true }),
         r('d3', '{名前}さんにスキされました！', '記事にスキがつきました', { body: '{名前}さんが「{記事}」にスキしました！', group: true, record: 'like' }),
         r('d4', '{名前}さんにフォローされました！', 'フォローされました', { group: true }),
-        r('d5', '記事が購入されました！', '記事が売れました'),
+        r('d5', '記事が購入されました！', '記事が売れました', { flash: true }),
         r('d6', 'フォローされました！', 'フォローされました', { group: true }),
         r('d7', 'メンバーシップに参加者が増えました！', 'メンバーシップの参加者が増えました'),
       ],
@@ -270,6 +270,7 @@
       id: typeof x.id === 'string' && x.id ? x.id.slice(0, 40) : 'r' + i + '_' + Date.now().toString(36),
       on: x.on !== false, name: str(x.name, 20), from: str(x.from, 100), subject: str(x.subject, 200), body: str(x.body, 200),
       text: str(x.text, 120), action: x.action === 'hide' ? 'hide' : 'notify', group: x.group === true, record: x.record === 'like' ? 'like' : '',
+      flash: x.flash === true, // 届いたらINTELパネルを点滅させる（2026-12-13）
     };
   }
   function sanitizeRules(v) {
@@ -416,6 +417,7 @@
       const H = host();
       let latest = state.lastAt;
       let fresh = 0;
+      let wantFlash = false;
       for (const raw of list) {
         if (!raw || typeof raw.id !== 'string' || seen.has(raw.id)) continue;
         const mail = {
@@ -432,11 +434,14 @@
         if (Date.parse(mail.at) > Date.parse(latest)) latest = mail.at;
         const res = toLogEntry(rulesCfg, mail);
         if (res && H) H.log(res.entry || res);
+        const fh = applyRules(rulesCfg, mail); // 「知らせない」ルールでも、点滅だけさせることはできる
+        if (fh && fh.rule.flash) wantFlash = true;
         const hit = res && res.hit;
         if (hit && hit.rule.record === 'like' && hit.bodyHit && hit.caps['名前'] && hit.caps['記事']) {
           addToInbox({ id: 'mail:' + mail.id.slice(0, 200), at: mail.at, name: hit.caps['名前'], title: hit.caps['記事'] });
         }
       }
+      if (wantFlash && H && H.flashIntel) H.flashIntel();
       state.seen = state.seen.slice(-SEEN_MAX);
       state.lastAt = latest;
       state.lastCheckAt = Date.now();
@@ -597,6 +602,7 @@
         tags.textContent = '';
         if (rule.group) tags.append(el('span', 'mail-tag', 'まとめる'));
         if (rule.record === 'like') tags.append(el('span', 'mail-tag', 'スキを記録'));
+        if (rule.flash) tags.append(el('span', 'mail-tag is-flash', '点滅'));
         if (ruleError(rule)) tags.append(el('span', 'mail-tag is-err', '要確認'));
       };
       tagsUpdate();
@@ -628,8 +634,15 @@
         const grp = el('label', 'mail-check'); const gi = el('input'); gi.type = 'checkbox'; gi.checked = rule.group;
         gi.addEventListener('change', () => { rule.group = gi.checked; refresh(); scheduleRulesSave(); });
         grp.append(gi, document.createTextNode(' 続けて届いたら1行にまとめる（例：スキが5件つきました）'));
+        const fl = el('label', 'mail-check'); const fi = el('input'); fi.type = 'checkbox'; fi.checked = rule.flash;
+        fi.addEventListener('change', () => {
+          rule.flash = fi.checked; refresh(); scheduleRulesSave();
+          const H = host();
+          if (fi.checked && H && H.flashIntel) H.flashIntel(); // どう光るか、その場で見せる（設定の画面の後ろで光る）
+        });
+        fl.append(fi, document.createTextNode(' 届いたらINTELパネルを点滅させる（売れた・メッセージなど、見逃したくないもの）'));
         const opts = el('div', 'mail-rule-opts');
-        opts.append(act, grp);
+        opts.append(act, grp, fl);
         ed.append(opts);
         // 詳しい設定（ふだんは閉じておく）
         const more = el('details', 'mail-more');
@@ -685,6 +698,7 @@
     const entry = res && (res.entry || res);
     const lines = [entry ? `→ ${entry.title}` : '→ 知らせません'];
     lines.push(hit ? `（ルール ${rulesCfg.rules.indexOf(hit.rule) + 1} に当たりました）` : '（どのルールにも当たりません。差出人と件名のまま知らせます。直すには、下の一覧の「＋ ルールを足す」から）');
+    if (hit && hit.rule.flash) lines.push('INTELパネルを点滅させます');
     if (noFrom && hit && hit.rule.from) lines.push(`※ 差出人を入れていないので、「送り主に含む文字（${hit.rule.from}）」は見ずに試しています`);
     if (entry && entry.maskTitle && entry.maskTitle !== entry.title) lines.push(`伏せたとき：${entry.maskTitle}`);
     if (hit && hit.rule.record === 'like') lines.push(hit.bodyHit && hit.caps['名前'] && hit.caps['記事'] ? `記録：${hit.caps['名前']} が「${hit.caps['記事']}」にスキ` : '記録：本文の冒頭が合わないため、記録しません（「差出人・本文も入れる」に本文の冒頭を貼ると確かめられます）');
