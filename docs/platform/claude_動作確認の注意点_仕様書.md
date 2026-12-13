@@ -91,3 +91,11 @@ Claude Code デスクトップの内蔵ブラウザ（Browser pane）は、画�
 ドラッグ操作のために`pointerdown`で`setPointerCapture`を呼ぶと、その後の`click`・`dblclick`の`target`は、実際に指・カーソルの下にある要素ではなく**捕まえた要素**になる（Pointer Eventsの仕様どおりの動き）。MINDFRAMEでは、線やノードをダブルクリックしても`target`が常にキャンバス（`<svg>`）になり、「空白をダブルクリックした」扱いになる不具合が出た。
 
 **対策**：`dblclick`の中では`document.elementFromPoint(e.clientX, e.clientY)`で実際に下にある要素を調べて判定する。自前のダブルタップ判定（`pointerup`で行う）も同様。
+
+## 新しいヘッドレス Edge は全画面を断る（2026-12-13）
+
+本物のクリック（CDP の Input.dispatchMouseEvent）でも、`requestFullscreen()` が `TypeError: not granted` で断られるようになった（以前は通っていた。アプリの不具合ではない）。全画面を確かめる確認（`backnav_e2e.dart`）では、ページを開く前に `Browser.setPermission`（`{name: 'fullscreen', allowWithoutGesture: true}`・`granted`・そのページの origin）で許可を与える。`allowWithoutGesture: false` の指定は受け付けられない。
+
+## 戻ると「1つ前の画面」に戻るモーダル（2026-12-13）
+
+`backsweep.dart` は「モーダルを開く → 戻る1回で閉じる」を全アプリで確かめるが、閉じると親の画面を開き直すモーダルがある（PASTEUP の部品づくり `#maker` → パックの一覧 `#mPacks`。アプリの「‹ 戻る」と同じ動き）。そういうモーダルは `backToParent` に「アプリ#モーダル → 親」を書くと、「戻ると親に戻り、もう1回戻ると閉じる」として確かめる。
