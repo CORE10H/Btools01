@@ -578,6 +578,25 @@
         <div class="mail-peek" id="mailPeek"></div>
       </div>
 
+      <!-- 通知する送り主（2026-12-15。js/mail-notify.js。ルールと一緒に sideops_settings の mailRules に入り、同期する） -->
+      <div class="settings-row settings-row-col">
+        <div class="settings-row-label">通知するメール</div>
+        <div class="float-setting-checks">
+          <label class="float-setting-check"><input type="radio" name="mailSenderMode" value="all"> すべてのメール</label>
+          <label class="float-setting-check"><input type="radio" name="mailSenderMode" value="list"> 指定した送り主だけ</label>
+        </div>
+        <div class="mail-sender-box" id="mailSenderBox">
+          <div class="settings-row-hint">ドメイン（例：note.com）を入れると、そのドメインからのメールをすべて知らせます（mail.note.com のような下の名前も含みます）。メールアドレス（例：taro@example.com）を入れると、その人からだけ。「受信箱の最新を見る」からも足せます。</div>
+          <div class="mail-sender-list" id="mailSenderList"></div>
+          <div class="mail-buttons">
+            <input class="mail-input mail-sender-input" id="mailSenderInput" type="text" placeholder="例：note.com や taro@example.com" maxlength="254">
+            <button class="btn" id="mailSenderAdd" type="button">追加</button>
+          </div>
+          <div class="mail-msg is-error" id="mailSenderWarn"></div>
+          <div class="mail-msg" id="mailSenderMsg"></div>
+        </div>
+      </div>
+
     </div>
 
     <div class="sync-page" data-page="accounts" data-title="アカウント" hidden>

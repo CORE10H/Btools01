@@ -950,6 +950,14 @@
   .mail-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
   .mail-peek { font-size: 11px; white-space: pre-wrap; color: var(--text-dim); margin-top: 4px; }
   .mail-peek:empty { display: none; }
+  .mail-peek-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 2px 0; }
+  .mail-sender-box.is-off { opacity: .55; }
+  .mail-sender-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+  .mail-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--line); font-size: 12px; color: var(--text); }
+  .mail-chip.is-armed { border-color: var(--magenta); }
+  .mail-chip-x { background: transparent; border: none; color: var(--text-faint); cursor: pointer; font-size: 12px; padding: 2px 6px; }
+  .mail-chip.is-armed .mail-chip-x { color: var(--magenta); }
+  .mail-sender-input { flex: 1; min-width: 180px; width: auto; }
   .mail-msg, .mail-rules-msg { font-size: 11px; min-height: 1em; margin-top: 6px; color: var(--text-dim); }
   .mail-msg.is-ok, .mail-rules-msg.is-ok { color: var(--cyan); }
   .mail-msg.is-error, .mail-rules-msg.is-error { color: var(--magenta); }

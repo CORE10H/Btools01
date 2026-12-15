@@ -202,6 +202,8 @@
     const r = (id, subject, text, extra) => ({ id, on: true, name: 'note', from: 'note.com', subject, body: '', text, action: 'notify', group: false, record: '', ...extra });
     return {
       unmatched: 'notify',
+      senderMode: 'all',      // 通知するメール：'all'＝すべて／'list'＝指定した送り主だけ（2026-12-15）
+      senders: ['note.com'],  // 指定した送り主（ドメイン or メールアドレス）
       rules: [
         r('d1', '記事が高評価されました！', '記事が高評価されました'),
         r('d2', '{名前}さんからメッセージが届きました', 'メッセージが届きました', { flash: true }),
@@ -273,9 +275,32 @@
       flash: x.flash === true, // 届いたらINTELパネルを点滅させる（2026-12-13）
     };
   }
+  // ---- 通知する送り主（2026-12-15。ユーザー：「ドメインを指定して通知させる方法も欲しい」） ----
+  // 「example.com」＝そのドメイン（とサブドメイン：mail.example.com）からのメール、「taro@example.com」＝そのアドレスだけ。大文字小文字は区別しない
+  const SENDERS_MAX = 100;
+  const RE_SENDER_DOMAIN = /^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+  const RE_SENDER_ADDR = /^[^\s@]{1,64}@([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+  // 入力を正規化して確かめる。だめなら null（@ から始まるドメイン・前後の空白・大文字を受け付ける）
+  function normSender(v) {
+    const s = nfkc(v).trim().toLowerCase().replace(/^@/, '');
+    if (!s) return null;
+    return RE_SENDER_ADDR.test(s) || RE_SENDER_DOMAIN.test(s) ? s : null;
+  }
+  function senderMatches(entry, addr) {
+    const a = String(addr || '').trim().toLowerCase();
+    if (!a.includes('@')) return false;
+    if (entry.includes('@')) return a === entry;
+    const dom = a.slice(a.lastIndexOf('@') + 1);
+    return dom === entry || dom.endsWith('.' + entry);
+  }
+  function senderAllowed(cfg, mail) {
+    if (cfg.senderMode !== 'list') return true;
+    return (cfg.senders || []).some((e) => senderMatches(e, mail.fromAddr));
+  }
   function sanitizeRules(v) {
     if (!v || typeof v !== 'object' || !Array.isArray(v.rules)) return null;
-    return { unmatched: v.unmatched === 'hide' ? 'hide' : 'notify', rules: v.rules.slice(0, RULES_MAX).map(sanitizeRule).filter(Boolean) };
+    const senders = Array.isArray(v.senders) ? Array.from(new Set(v.senders.map(normSender).filter(Boolean))).slice(0, SENDERS_MAX) : ['note.com'];
+    return { unmatched: v.unmatched === 'hide' ? 'hide' : 'notify', senderMode: v.senderMode === 'list' ? 'list' : 'all', senders, rules: v.rules.slice(0, RULES_MAX).map(sanitizeRule).filter(Boolean) };
   }
   // メール1通に当てる。戻り値 { rule, caps, likeCaps } または null（どれにも当たらない）
   function applyRules(cfg, mail) {
@@ -292,6 +317,7 @@
   }
   // 通知に変える。戻り値は SideOpsHost.log に渡す形（null＝通知しない）
   function toLogEntry(cfg, mail) {
+    if (!senderAllowed(cfg, mail)) return null; // 「指定した送り主だけ」で、一覧にない送り主
     const hit = applyRules(cfg, mail);
     const id = 'mail:' + mail.id.slice(0, 200);
     if (!hit) {
@@ -434,7 +460,7 @@
         if (Date.parse(mail.at) > Date.parse(latest)) latest = mail.at;
         const res = toLogEntry(rulesCfg, mail);
         if (res && H) H.log(res.entry || res);
-        const fh = applyRules(rulesCfg, mail); // 「知らせない」ルールでも、点滅だけさせることはできる
+        const fh = senderAllowed(rulesCfg, mail) ? applyRules(rulesCfg, mail) : null; // 「知らせない」ルールでも、点滅だけさせることはできる（一覧にない送り主は光らせない）
         if (fh && fh.rule.flash) wantFlash = true;
         const hit = res && res.hit;
         if (hit && hit.rule.record === 'like' && hit.bodyHit && hit.caps['名前'] && hit.caps['記事']) {
@@ -470,16 +496,31 @@
       const j = await graphGet(`${GRAPH}/v1.0/me/mailFolders/inbox/messages?$select=subject,from,receivedDateTime&$orderby=receivedDateTime desc&$top=5`);
       const list = Array.isArray(j && j.value) ? j.value : [];
       const since = state.lastAt ? Date.parse(state.lastAt) : 0;
-      const lines = [state.lastAt ? `知らせるのは ${fmtAt(state.lastAt)} より後に届いたメールです` : 'まだ「新着を確かめる」を入れていません（入れた時刻より後のメールから知らせます）', `${state.account || 'ログイン中のアカウント'} の受信箱（新しい順・5通）：`];
-      if (!list.length) lines.push('　（受信箱にメールがありません。noteのメールが届くアカウントでログインしているか確かめてください）');
+      out.textContent = '';
+      const line = (t) => out.append(el('div', '', t));
+      line(state.lastAt ? `知らせるのは ${fmtAt(state.lastAt)} より後に届いたメールです` : 'まだ「新着を確かめる」を入れていません（入れた時刻より後のメールから知らせます）');
+      if (rulesCfg.senderMode === 'list') line(`「指定した送り主だけ」にしています（${rulesCfg.senders.length}件）`);
+      line(`${state.account || 'ログイン中のアカウント'} の受信箱（新しい順・5通）：`);
+      if (!list.length) line('　（受信箱にメールがありません。noteのメールが届くアカウントでログインしているか確かめてください）');
       list.forEach((m) => {
-        const who = m.from && m.from.emailAddress ? String(m.from.emailAddress.name || m.from.emailAddress.address || '').slice(0, 24) : '';
+        const addr = m.from && m.from.emailAddress && typeof m.from.emailAddress.address === 'string' ? m.from.emailAddress.address : '';
+        const who = m.from && m.from.emailAddress ? String(m.from.emailAddress.name || addr || '').slice(0, 24) : '';
         const subj = typeof m.subject === 'string' ? m.subject.slice(0, 30) : '';
         const shown = host() && host().isMasked() ? '（伏せています）' : `${who}：${subj}`;
-        const mark = since && Date.parse(m.receivedDateTime) <= since ? '　［有効にする前・知らせない］' : '';
-        lines.push(`・${fmtAt(m.receivedDateTime)}　${shown}${mark}`);
+        const marks = [];
+        if (since && Date.parse(m.receivedDateTime) <= since) marks.push('有効にする前・知らせない');
+        if (rulesCfg.senderMode === 'list' && !senderAllowed(rulesCfg, { fromAddr: addr })) marks.push('一覧にない送り主・知らせない');
+        const row = el('div', 'mail-peek-row');
+        row.append(el('span', '', `・${fmtAt(m.receivedDateTime)}　${shown}${marks.length ? '　［' + marks.join('／') + '］' : ''}`));
+        const dom = addr.includes('@') ? addr.slice(addr.lastIndexOf('@') + 1).toLowerCase() : '';
+        if (dom && !(rulesCfg.senders || []).some((e) => senderMatches(e, addr))) {
+          const add = el('button', 'mail-mini', `＋ ${dom} を送り主に追加`);
+          add.type = 'button';
+          add.addEventListener('click', () => { addSender(dom); add.disabled = true; add.textContent = `${dom} を追加しました`; });
+          row.append(add);
+        }
+        out.append(row);
       });
-      out.textContent = lines.join('\n');
     } catch (e) {
       out.textContent = e.message || '受信箱を見られませんでした';
     }
@@ -691,20 +732,61 @@
     if (!mail.subject) { out.textContent = '届いたメールの件名を貼ると、どう知らせるかがここに出ます'; return; }
     // 差出人を入れていないときは、送り主の条件を見ないで試す（件名だけ貼って試せるように。ルールの中身は変えない）
     const noFrom = !mail.fromAddr.trim();
-    const cfg = noFrom ? { unmatched: rulesCfg.unmatched, rules: rulesCfg.rules.map((r) => ({ ...r, from: '', _orig: r })) } : rulesCfg;
+    const cfg = noFrom ? { unmatched: rulesCfg.unmatched, senderMode: 'all', senders: [], rules: rulesCfg.rules.map((r) => ({ ...r, from: '', _orig: r })) } : rulesCfg;
+    const blocked = !noFrom && !senderAllowed(rulesCfg, mail);
     const hitRaw = applyRules(cfg, mail);
     const hit = hitRaw && noFrom ? { ...hitRaw, rule: hitRaw.rule._orig } : hitRaw;
     const res = toLogEntry(cfg, mail);
     const entry = res && (res.entry || res);
     const lines = [entry ? `→ ${entry.title}` : '→ 知らせません'];
     lines.push(hit ? `（ルール ${rulesCfg.rules.indexOf(hit.rule) + 1} に当たりました）` : '（どのルールにも当たりません。差出人と件名のまま知らせます。直すには、下の一覧の「＋ ルールを足す」から）');
-    if (hit && hit.rule.flash) lines.push('INTELパネルを点滅させます');
+    if (blocked) lines.splice(0, lines.length, '→ 知らせません', '（「指定した送り主だけ」にしていて、この差出人は一覧にありません。☁ → メールの通知 →「通知するメール」で足せます）');
+    if (!blocked && noFrom && rulesCfg.senderMode === 'list') lines.push('※ 差出人を入れていないので、「指定した送り主だけ」の絞り込みは見ずに試しています');
+    if (!blocked && hit && hit.rule.flash) lines.push('INTELパネルを点滅させます');
     if (noFrom && hit && hit.rule.from) lines.push(`※ 差出人を入れていないので、「送り主に含む文字（${hit.rule.from}）」は見ずに試しています`);
     if (entry && entry.maskTitle && entry.maskTitle !== entry.title) lines.push(`伏せたとき：${entry.maskTitle}`);
     if (hit && hit.rule.record === 'like') lines.push(hit.bodyHit && hit.caps['名前'] && hit.caps['記事'] ? `記録：${hit.caps['名前']} が「${hit.caps['記事']}」にスキ` : '記録：本文の冒頭が合わないため、記録しません（「差出人・本文も入れる」に本文の冒頭を貼ると確かめられます）');
     out.textContent = lines.join('\n');
     out.classList.add(hit ? 'is-hit' : 'is-miss');
     if (hit) { const card = document.querySelector(`#mailRuleList .mail-rule[data-id="${CSS.escape(hit.rule.id)}"]`); if (card) card.classList.add('is-hit'); }
+  }
+  // ---- 通知する送り主の画面 ----
+  function addSender(v) {
+    const s = normSender(v);
+    const msg = $('mailSenderMsg');
+    if (!s) { if (msg) { msg.textContent = 'ドメイン（例：note.com）か、メールアドレス（例：taro@example.com）を入れてください'; msg.className = 'mail-msg is-error'; } return false; }
+    if (rulesCfg.senders.includes(s)) { if (msg) { msg.textContent = `${s} はもう一覧にあります`; msg.className = 'mail-msg'; } return false; }
+    if (rulesCfg.senders.length >= SENDERS_MAX) { if (msg) { msg.textContent = `送り主は${SENDERS_MAX}件までです`; msg.className = 'mail-msg is-error'; } return false; }
+    rulesCfg.senders.push(s);
+    scheduleRulesSave();
+    renderSenders();
+    if (msg) { msg.textContent = `${s} を足しました` + (rulesCfg.senderMode === 'list' ? '' : '（「指定した送り主だけ」にすると絞り込みます）'); msg.className = 'mail-msg is-ok'; }
+    return true;
+  }
+  function renderSenders() {
+    const box = $('mailSenderList');
+    if (!box) return;
+    const mode = rulesCfg.senderMode === 'list' ? 'list' : 'all';
+    document.querySelectorAll('input[name="mailSenderMode"]').forEach((r) => { r.checked = r.value === mode; });
+    $('mailSenderBox').classList.toggle('is-off', mode !== 'list');
+    box.textContent = '';
+    if (!rulesCfg.senders.length) box.append(el('span', 'mail-field-hint', 'まだありません。下の欄から足してください'));
+    rulesCfg.senders.forEach((s) => {
+      const chip = el('span', 'mail-chip');
+      chip.append(el('span', '', s));
+      const x = el('button', 'mail-chip-x', '×'); x.type = 'button'; x.title = `${s} を外す（もう一度押すと外れます）`;
+      let armed = 0;
+      x.addEventListener('click', () => {
+        if (Date.now() - armed > 3000) { armed = Date.now(); chip.classList.add('is-armed'); x.textContent = '外す？'; return; }
+        rulesCfg.senders = rulesCfg.senders.filter((e) => e !== s);
+        scheduleRulesSave();
+        renderSenders();
+      });
+      chip.append(x);
+      box.append(chip);
+    });
+    const warn = $('mailSenderWarn');
+    if (warn) warn.textContent = mode === 'list' && !rulesCfg.senders.length ? '一覧が空なので、どのメールも知らせません' : '';
   }
   function openRules() { renderRules(); $('mailRulesOverlay').classList.add('is-open'); }
   function closeRules() { $('mailRulesOverlay').classList.remove('is-open'); }
@@ -716,6 +798,16 @@
     $('mailLogoutBtn').addEventListener('click', async () => { await signOut(); say('ログアウトしました（メールの通知は止まります）', 'is-ok'); renderStatus(); });
     $('mailCheckBtn').addEventListener('click', () => checkNow(true));
     $('mailPeekBtn').addEventListener('click', peekInbox);
+    document.querySelectorAll('input[name="mailSenderMode"]').forEach((r) => r.addEventListener('change', () => {
+      if (!r.checked) return;
+      rulesCfg.senderMode = r.value === 'list' ? 'list' : 'all';
+      scheduleRulesSave();
+      renderSenders();
+    }));
+    const doAdd = () => { if (addSender($('mailSenderInput').value)) $('mailSenderInput').value = ''; };
+    $('mailSenderAdd').addEventListener('click', doAdd);
+    $('mailSenderInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) doAdd(); });
+    renderSenders();
     let backArmed = 0;
     $('mailBackBtn').addEventListener('click', () => {
       const b = $('mailBackBtn');
@@ -756,7 +848,7 @@
     $('mailRulesReset').addEventListener('click', () => {
       const b = $('mailRulesReset');
       if (Date.now() - resetArmed > 3000) { resetArmed = Date.now(); b.textContent = 'もう一度押すと、最初のルールに戻します（今のルールは消えます）'; return; }
-      rulesCfg = defaultRules(); b.textContent = '最初のルールに戻す'; renderRules(); scheduleRulesSave();
+      rulesCfg = defaultRules(); b.textContent = '最初のルールに戻す'; renderRules(); renderSenders(); scheduleRulesSave();
     });
     $('mailRulesExport').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify({ format: 'sideops-mail-rules', version: 1, rules: rulesCfg }, null, 2)], { type: 'application/json' });
@@ -776,7 +868,7 @@
         const j = JSON.parse(await f.text());
         const r = j && j.format === 'sideops-mail-rules' ? sanitizeRules(j.rules) : null;
         if (!r) throw new Error('形式');
-        rulesCfg = r; renderRules(); scheduleRulesSave();
+        rulesCfg = r; renderRules(); renderSenders(); scheduleRulesSave();
         m.textContent = `読み込みました（${r.rules.length}件。今までのルールと置き換えました）`; m.className = 'mail-rules-msg is-ok';
       } catch (e) { m.textContent = '読み込めませんでした（このアプリで書き出したルールのJSONを選んでください）'; m.className = 'mail-rules-msg is-error'; }
     });
