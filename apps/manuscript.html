@@ -660,6 +660,46 @@
   .modal-body { padding: 14px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
   .modal-footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 10px 18px 16px; flex-wrap: wrap; }
   .modal-footer .left { margin-right: auto; font-size: 10.5px; color: var(--text-faint); }
+  /* ⑧ 本文：ファイルから読み込む（2026-12-15。モック案D「はしご」） */
+  .fi-modal { max-width: 820px; }
+  .fi-modal .modal-body > * { flex-shrink: 0; }
+  .fi-seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; align-self: flex-start; max-width: 100%; }
+  .fi-seg button { font: inherit; font-weight: 600; font-size: 12px; padding: 7px 14px; border: none; color: var(--text-dim); background: var(--panel); cursor: pointer; }
+  .fi-seg button + button { border-left: 1px solid var(--line); }
+  .fi-seg button[aria-selected="true"] { background: color-mix(in srgb, var(--cyan) 22%, var(--panel)); color: var(--text); }
+  .fi-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-dim); }
+  .fi-tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--text-dim); white-space: nowrap; }
+  .fi-tag.t-over { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 60%, var(--line)); background: color-mix(in srgb, var(--amber) 12%, transparent); }
+  .fi-tag.t-fill { color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 60%, var(--line)); background: color-mix(in srgb, var(--cyan) 10%, transparent); }
+  .fi-tag.t-new { color: var(--magenta); border-color: color-mix(in srgb, var(--magenta) 60%, var(--line)); background: color-mix(in srgb, var(--magenta) 10%, transparent); }
+  .fi-fn { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--text); overflow-wrap: anywhere; }
+  .fi-dim { color: var(--text-faint); font-size: 11px; white-space: nowrap; }
+  .fi-pv { font-family: var(--font-book); font-size: 12.5px; line-height: 1.8; color: var(--text-dim); border-left: 2px solid var(--cyan-dim); padding: 2px 0 2px 10px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7.4em; overflow: hidden; }
+  .fi-one { display: flex; flex-direction: column; gap: 8px; }
+  .fi-one:empty, .fi-all:empty { display: none; }
+  .fi-sum { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
+  .fi-lad { display: grid; grid-template-columns: 96px minmax(0, 1fr); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .fi-lad > div { padding: 8px 10px; border-bottom: 1px solid var(--line-soft); display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
+  .fi-gut { background: color-mix(in srgb, var(--cyan) 7%, var(--panel)); border-right: 1px solid var(--line); flex-direction: column; align-items: flex-start !important; justify-content: center; gap: 1px !important; }
+  .fi-gut.is-new { background: color-mix(in srgb, var(--magenta) 8%, var(--panel)); }
+  .fi-gut .n { font-family: var(--font-book); font-weight: 600; color: var(--cyan); }
+  .fi-gut .t { color: var(--text-faint); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .fi-slot { background: var(--bg-alt); flex-wrap: wrap; }
+  .fi-slot.is-empty { color: var(--text-faint); font-size: 11px; }
+  .fi-slot.is-drag { outline: 2px solid var(--cyan); outline-offset: -2px; box-shadow: 0 6px 16px rgba(var(--shadow-rgb), .5); }
+  .fi-slot .tags { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .fi-grip { font: inherit; font-size: 15px; line-height: 1; color: var(--text-faint); background: none; border: 1px solid transparent; border-radius: 4px; padding: 3px 5px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .fi-grip:focus-visible { border-color: var(--cyan); color: var(--cyan); outline: none; }
+  .fi-out { font: inherit; font-size: 11px; color: var(--text-faint); background: none; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; cursor: pointer; }
+  .fi-sep { grid-column: 1 / -1; justify-content: center; font-size: 10.5px !important; color: var(--magenta); border-bottom: 1px dashed color-mix(in srgb, var(--magenta) 50%, var(--line)) !important; padding: 4px !important; }
+  .fi-spare { border: 1px dashed var(--line); border-radius: 8px; padding: 8px 10px; display: flex; gap: 6px 8px; align-items: center; flex-wrap: wrap; font-size: 11.5px; color: var(--text-faint); margin-top: 8px; }
+  .fi-spare.is-target { border-color: var(--cyan); color: var(--cyan); }
+  .fi-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 6px; padding: 3px 4px 3px 8px; background: var(--bg-alt); }
+  body.fi-dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+  @media (max-width: 640px) {
+    .fi-lad { grid-template-columns: 72px minmax(0, 1fr); }
+    .fi-slot .tags { margin-left: 30px; justify-content: flex-start; width: 100%; }
+  }
   .modal-body .field-textarea:not([readonly]), .modal-body .field-input, .modal-body .field-select { background: var(--bg-alt); } /* モーダルの面（--panel）より暗くして見分ける */
   /* 設定集の項目の頭（2026-11-07）：左の列に設定画像、右の列に上から カテゴリ・名称・説明 */
   .lore-top { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -1091,7 +1131,7 @@
             <div class="step-head"><span class="step-num">8</span><span class="step-title">本文</span><span class="step-hint">AIが書いたこの章の本文を貼る。編集・推敲もここで行う</span><button type="button" class="done-toggle" id="chDoneBtn" aria-pressed="false" title="この章を「完成」にする／「推敲中」に戻す">推敲中</button></div>
             <div class="step-body">
               <div>
-                <div class="field-label"><span class="grow">本文（貼り付け・直接編集も可）</span><button type="button" class="undo-btn is-hidden" data-undo="final"></button><button type="button" class="btn small" id="copyFinalBtn">本文をコピー</button><span id="cnt_final"></span></div>
+                <div class="field-label"><span class="grow">本文（貼り付け・直接編集も可）</span><button type="button" class="undo-btn is-hidden" data-undo="final"></button><button type="button" class="btn small" id="pasteFinalBtn" title="クリップボードの文章で、この章の本文を置き換えます（前の本文は「直前の上書きを戻す」で戻せます）">本文にペースト</button><button type="button" class="btn small" id="fiOpenBtn" title=".md・.txt のファイルを、この章か各章の本文に読み込みます">ファイルから読み込む</button><button type="button" class="btn small" id="copyFinalBtn">本文をコピー</button><span id="cnt_final"></span></div>
                 <textarea class="field-textarea is-book" id="chFinal" rows="16" placeholder="AIが書いたこの章の本文を貼り付け"></textarea>
               </div>
               <div class="divider">
@@ -1381,6 +1421,29 @@
     <div class="modal-footer">
       <button type="button" class="btn" id="asCancelBtn">キャンセル</button>
       <button type="button" class="btn primary" id="asRunBtn">振り分ける</button>
+    </div>
+  </div>
+</div>
+
+<!-- ⑧ 本文：ファイルから読み込む（2026-12-15）。「この章に読み込む」と「各章に読み込む」（章は固定・ファイルを ≡ で並べ替える「はしご」） -->
+<div class="modal-overlay" id="fiModal">
+  <div class="modal wide fi-modal" role="dialog" aria-modal="true" aria-labelledby="fiModalTitle">
+    <div class="modal-head"><span class="modal-title" id="fiModalTitle">ファイルから読み込む</span><button type="button" class="modal-close" id="fiCloseBtn" aria-label="閉じる">✕</button></div>
+    <div class="modal-body">
+      <div class="fi-seg" role="tablist" aria-label="読み込む先">
+        <button type="button" role="tab" id="fiModeOne" data-mode="one" aria-selected="true">この章に読み込む</button>
+        <button type="button" role="tab" id="fiModeAll" data-mode="all" aria-selected="false">各章に読み込む</button>
+      </div>
+      <div class="fi-pick"><button type="button" class="btn small" id="fiPickBtn">ファイルを選ぶ</button><span id="fiPickNote"></span></div>
+      <input type="file" id="fiFile" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
+      <div id="fiOne" class="fi-one"></div>
+      <div id="fiAll" class="fi-all"></div>
+      <div class="field-hint" id="fiHint"></div>
+    </div>
+    <div class="modal-footer">
+      <span class="left">上書きする章の前の本文は、その章の「直前の上書きを戻す」で戻せます</span>
+      <button type="button" class="btn" id="fiCancelBtn">やめる</button>
+      <button type="button" class="btn primary" id="fiRunBtn" disabled>読み込む</button>
     </div>
   </div>
 </div>
@@ -5168,6 +5231,367 @@
     showToast('振り分けました：' + parts.join('・'));
   });
 
+  /* =====================================================================
+     ⑧ 本文：本文にペースト・ファイルから読み込む（2026-12-15）
+     ・本文にペースト：クリップボードの文章で、この章の本文を丸ごと置き換える（中身があれば確認。前の本文は「直前の上書きを戻す」で戻せる）
+     ・ファイルから読み込む：.md・.txt を「この章に読み込む」か「各章に読み込む」。
+       各章は、1つのファイルなら「第n章」の見出しで分け、複数のファイルならファイル名の順に1つずつ章へ。
+       割り当ては「はしご」（左の章は動かさず、右のファイルを ≡ で上下に動かす。ユーザーがモック5案から D を選択）。
+       章が足りなければ作る。章タイトルは空の章にだけ入れる。上書きする章の前の本文は、その章の undo に残す
+     ===================================================================== */
+  const FI_MAX_BYTES = 5 * 1024 * 1024;
+  const fiModal = $('fiModal'), fiOne = $('fiOne'), fiAll = $('fiAll'), fiHint = $('fiHint'), fiPickNote = $('fiPickNote'), fiRunBtn = $('fiRunBtn'), fiFile = $('fiFile');
+  const fi = { mode: 'one', one: null, sources: [], slots: [], drag: null };
+  // 漢数字（〇〜千）を数に
+  function kanjiNum(s) {
+    const D = { 〇: 0, 零: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+    let total = 0, cur = 0;
+    for (const ch of s) {
+      if (ch in D) cur = cur * 10 + D[ch];
+      else { const u = { 十: 10, 百: 100, 千: 1000 }[ch]; if (!u) return NaN; total += (cur || 1) * u; cur = 0; }
+    }
+    return total + cur;
+  }
+  // 「第n章」の見出しの行か。# 付き（Markdown の見出し）ならそれだけで見出し。# なしは、短い行で「章」のすぐ後が終わり・空白・：・「 のときだけ
+  // （本文の「第三章で語られた…」のような行を見出しと間違えないため）
+  const FI_HEAD_RE = /^[ \t　]*(#{1,6})?[ \t　]*第[ \t　]*([0-9０-９]+|[〇零一二三四五六七八九十百千]+)[ \t　]*章(.*)$/;
+  function fiHeading(line) {
+    const m = FI_HEAD_RE.exec(line);
+    if (!m) return null;
+    const rest = m[3];
+    if (!m[1] && (line.length > 40 || /[。、]/.test(rest) || (rest && !/^[ \t　:：「『\-－—・]/.test(rest)))) return null;
+    const digits = m[2].replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
+    const num = /^[0-9]+$/.test(digits) ? Number(digits) : kanjiNum(digits);
+    const title = rest.replace(/^[ \t　:：\-－—・]+/, '').replace(/[ \t　#]+$/, '').replace(/^「(.*)」$/, '$1').replace(/^『(.*)』$/, '$1').trim().slice(0, 200);
+    return { num: num > 0 && num < 10000 ? num : null, title };
+  }
+  const fiTrim = (s) => s.replace(/^(?:[ \t　]*\n)+/, '').replace(/\s+$/, '');
+  // ファイルを文字にする（UTF-8 で読めなければ Shift_JIS。BOM・改行の違いはそろえる）
+  async function fiReadFile(file) {
+    if (file.size > FI_MAX_BYTES) throw new Error(`「${file.name}」は大きすぎます（5MBまで）`);
+    const buf = new Uint8Array(await file.arrayBuffer());
+    let t;
+    try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch (e) { try { t = new TextDecoder('shift_jis').decode(buf); } catch (e2) { throw new Error(`「${file.name}」の文字コードが分かりません（UTF-8 で保存し直してください）`); } }
+    return t.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  }
+  // 1つの文章を「第n章」の見出しで分ける。見出しがなければ null。見出しより前（作品名・名義など）は読み込まない
+  function fiSplit(text, fileName) {
+    const lines = text.split('\n');
+    const heads = [];
+    lines.forEach((l, i) => { const h = fiHeading(l); if (h) heads.push({ i, ...h }); });
+    if (!heads.length) return null;
+    const pre = lines.slice(0, heads[0].i).filter((l) => l.trim()).length;
+    const parts = heads.map((h, k) => ({ num: h.num, title: h.title, body: fiTrim(lines.slice(h.i + 1, k + 1 < heads.length ? heads[k + 1].i : lines.length).join('\n')), name: lines[h.i].trim().replace(/^#+[ \t　]*/, ''), file: fileName }));
+    return { parts, pre };
+  }
+  // ファイル名から章タイトルの候補（「04_記憶.md」→「記憶」、「第4章 記憶.md」→「記憶」）
+  function fiTitleFromName(name) {
+    let t = name.replace(/\.[^.]+$/, '');
+    const h = fiHeading(t);
+    if (h) return h.title;
+    t = t.replace(/^[0-9０-９]+[ \t　_\-－.．、]*/, '').trim();
+    return /^[0-9]*$/.test(t) ? '' : t.slice(0, 200);
+  }
+  // 1つのファイル（この章に読み込む）：先頭が「第n章」の見出しなら外して、そのタイトルを章タイトルの候補にする
+  function fiOneFrom(text, fileName) {
+    const body = fiTrim(text);
+    const first = body.split('\n', 1)[0];
+    const h = fiHeading(first);
+    const split = fiSplit(text, fileName);
+    if (h && split && split.parts.length === 1 && split.pre === 0) return { name: fileName, body: split.parts[0].body, title: h.title, heads: 1 };
+    return { name: fileName, body, title: fiTitleFromName(fileName), heads: split ? split.parts.length : 0 };
+  }
+
+  function openFileImport() {
+    if (!getWork(currentWorkId) || !getChapter(currentChapterId)) return;
+    fi.one = null; fi.sources = []; fi.slots = []; fi.drag = null;
+    setFiMode('one');
+    fiModal.classList.add('is-open');
+    setTimeout(() => $('fiPickBtn').focus(), 0);
+  }
+  function closeFileImport() { fiModal.classList.remove('is-open'); fiEndDrag(); }
+  function setFiMode(mode) {
+    fi.mode = mode;
+    ['fiModeOne', 'fiModeAll'].forEach((id) => $(id).setAttribute('aria-selected', String($(id).dataset.mode === mode)));
+    fiFile.multiple = mode === 'all';
+    renderFi();
+  }
+  function fiChLabel() { const chs = chaptersOf(currentWorkId); const c = getChapter(currentChapterId); return `第${chs.indexOf(c) + 1}章`; }
+  function renderFi() {
+    fiOne.textContent = ''; fiAll.textContent = ''; fiHint.textContent = '';
+    if (fi.mode === 'one') {
+      $('fiPickBtn').textContent = 'ファイルを選ぶ';
+      const ch = getChapter(currentChapterId);
+      if (!fi.one) {
+        fiPickNote.textContent = `.md・.txt を1つ選ぶと、${fiChLabel()}の本文を置き換えます`;
+        fiRunBtn.disabled = true; fiRunBtn.textContent = '読み込む';
+        return;
+      }
+      const o = fi.one;
+      fiPickNote.innerHTML = `<span class="fi-fn">${escapeHtml(o.name)}</span> <span class="fi-dim">${countChars(o.body).toLocaleString()}字</span>`;
+      const cur = ch ? chFinal.value : '';
+      const tags = [cur.trim() ? `<span class="fi-tag t-over">上書き（今 ${countChars(cur).toLocaleString()}字）</span>` : '<span class="fi-tag t-fill">空の章に入れる</span>'];
+      if (ch && !chTitle.value.trim() && o.title) tags.push(`<span class="fi-tag">タイトル「${escapeHtml(o.title)}」も入る</span>`);
+      fiOne.innerHTML = `<div class="fi-sum"><b>${escapeHtml(fiChLabel())}</b><span style="color:var(--cyan);font-weight:700">←</span><span class="fi-fn">${escapeHtml(o.name)}</span>${tags.join('')}</div>`
+        + (o.body ? `<div class="fi-pv">${escapeHtml(o.body.split('\n').slice(0, 4).join('\n'))}</div>` : '');
+      if (o.heads > 1) fiHint.innerHTML = `このファイルには「第n章」の見出しが${o.heads}つあります。章ごとに分けるなら <button type="button" class="btn small" id="fiToAll">各章に読み込む</button>`;
+      fiRunBtn.disabled = !o.body.trim(); fiRunBtn.textContent = `${fiChLabel()}に読み込む`;
+      if (!o.body.trim()) fiHint.textContent = 'ファイルの中身が空です';
+      return;
+    }
+    $('fiPickBtn').textContent = fi.sources.length ? 'ファイルを選び直す' : 'ファイルを選ぶ';
+    if (!fi.sources.length) {
+      fiPickNote.textContent = '.md・.txt を選びます。1つなら「第n章」の見出しで分け、複数ならファイル名の順に第1章から入れます';
+      fiRunBtn.disabled = true; fiRunBtn.textContent = '読み込む';
+      return;
+    }
+    fiPickNote.textContent = fi.note || '';
+    renderFiLadder();
+  }
+  // はしごの行数：今の章の数か、いちばん下のファイルの段まで（足りない章は作る）
+  function fiRows() {
+    let last = -1;
+    fi.slots.forEach((s, i) => { if (s !== null) last = i; });
+    return Math.max(chaptersOf(currentWorkId).length, last + 1);
+  }
+  function fiPlan() {
+    const chs = chaptersOf(currentWorkId);
+    const rows = fiRows();
+    const out = [];
+    for (let i = 0; i < rows; i++) {
+      const ch = chs[i] || null, si = fi.slots[i] ?? null, src = si === null ? null : fi.sources[si];
+      const curText = ch ? (ch.id === currentChapterId ? chFinal.value : ch.final) : '';
+      const curTitle = ch ? (ch.id === currentChapterId ? chTitle.value : ch.title) : '';
+      out.push({ i, ch, src, si, over: !!(ch && src && curText.trim()), now: countChars(curText), title: src && src.title && !curTitle.trim() ? src.title : '', chTitle: curTitle });
+    }
+    return out;
+  }
+  function renderFiLadder() {
+    const chs = chaptersOf(currentWorkId);
+    const plan = fiPlan();
+    let html = '<div class="fi-lad" id="fiLad">';
+    for (const r of plan) {
+      if (r.i === chs.length) html += '<div class="fi-sep">ここから下は新しく作る章</div>';
+      const isNew = !r.ch;
+      html += `<div class="fi-gut${isNew ? ' is-new' : ''}"><span class="n">第${r.i + 1}章</span><span class="t">${escapeHtml(r.chTitle.trim() || r.title || '（タイトルなし）')}</span></div>`;
+      if (r.src) {
+        const tags = [];
+        tags.push(isNew ? '<span class="fi-tag t-new">新しく作る</span>' : r.over ? `<span class="fi-tag t-over">上書き（今 ${r.now.toLocaleString()}字）</span>` : '<span class="fi-tag t-fill">空の章に入れる</span>');
+        if (r.title) tags.push(`<span class="fi-tag">タイトル「${escapeHtml(r.title)}」${isNew ? '' : 'も入る'}</span>`);
+        html += `<div class="fi-slot${fi.drag && fi.drag.row === r.i ? ' is-drag' : ''}" data-row="${r.i}"><button type="button" class="fi-grip" data-row="${r.i}" aria-label="${escapeHtml(r.src.name)} を動かす（↑↓キーでも動かせます）" title="つかんで上下に動かす（↑↓キーでも）">≡</button>`
+          + `<span class="fi-fn">${escapeHtml(r.src.name)}</span><span class="fi-dim">${countChars(r.src.body).toLocaleString()}字</span>`
+          + `<span class="tags">${tags.join('')}<button type="button" class="fi-out" data-out="${r.i}" title="このファイルは読み込まない">外す</button></span></div>`;
+      } else {
+        html += `<div class="fi-slot is-empty" data-row="${r.i}">${isNew ? '（空の章を作る）' : '（この章は変えない）'}</div>`;
+      }
+    }
+    html += '</div>';
+    const spare = fi.sources.map((s, k) => k).filter((k) => !fi.slots.includes(k));
+    html += `<div class="fi-spare" id="fiSpare"><span>使わないファイル：</span>${spare.length ? spare.map((k) => `<span class="fi-chip"><span class="fi-fn">${escapeHtml(fi.sources[k].name)}</span><button type="button" class="fi-out" data-back="${k}">戻す</button></span>`).join('') : '<span class="fi-dim">（ここへ ≡ で動かすか「外す」で、読み込まないファイル）</span>'}</div>`;
+    fiAll.innerHTML = html;
+    const load = plan.filter((r) => r.src).length, over = plan.filter((r) => r.over).length, made = plan.filter((r) => !r.ch).length;
+    fiRunBtn.disabled = !load;
+    fiRunBtn.textContent = load ? `${load}章に読み込む（上書き${over}・新しく${made}）` : '読み込むファイルがありません';
+    fiHint.textContent = '左の章は動かず、右のファイルを ≡ でつかんで上下に動かすと、その段の章に入ります（≡ を選んで ↑↓キーでも動かせます）。章タイトルは、タイトルが空の章にだけ入ります';
+  }
+  // 並べ替え：from の段のファイルを to の段へ（間はずれる）。空いた段（null）も一緒に動く
+  function fiMove(from, to) {
+    if (from === to || to < 0) return;
+    while (fi.slots.length <= Math.max(from, to)) fi.slots.push(null);
+    const [x] = fi.slots.splice(from, 1);
+    fi.slots.splice(to, 0, x);
+  }
+  function fiTrimSlots() { while (fi.slots.length && fi.slots[fi.slots.length - 1] === null) fi.slots.pop(); }
+  // ≡ をつかんで動かす（マウス・指どちらも pointer で。≡ は touch-action: none なので、指でもページがスクロールしない）
+  function fiRowAt(y) {
+    const rows = Array.from(fiAll.querySelectorAll('.fi-slot[data-row]'));
+    for (const el of rows) { const b = el.getBoundingClientRect(); if (y < b.bottom) return Number(el.dataset.row); }
+    return rows.length ? Number(rows[rows.length - 1].dataset.row) + 1 : 0; // いちばん下より下＝新しい段
+  }
+  function fiOverSpare(x, y) { const s = $('fiSpare'); if (!s) return false; const b = s.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; }
+  function fiOnMove(e) {
+    if (!fi.drag) return;
+    e.preventDefault();
+    const body = fiModal.querySelector('.modal-body'), bb = body.getBoundingClientRect();
+    if (e.clientY < bb.top + 40) body.scrollTop -= 14; else if (e.clientY > bb.bottom - 40) body.scrollTop += 14;
+    const spareOn = fiOverSpare(e.clientX, e.clientY);
+    const sp = $('fiSpare'); if (sp) sp.classList.toggle('is-target', spareOn);
+    if (spareOn) return;
+    const to = Math.min(fiRowAt(e.clientY), Math.max(fiRows() - 1, 0)); // 今ある段の中だけ（段が増えると下の「使わないファイル」がずれて、離した所が変わるため。いちばん下より下へは ↓キーで）
+    if (to !== fi.drag.row) { fiMove(fi.drag.row, to); fi.drag.row = to; renderFiLadder(); }
+  }
+  function fiOnUp(e) {
+    if (!fi.drag) return;
+    if (fiOverSpare(e.clientX, e.clientY)) fi.slots[fi.drag.row] = null;
+    fiEndDrag();
+    fiTrimSlots();
+    renderFiLadder();
+  }
+  function fiEndDrag() {
+    fi.drag = null;
+    document.body.classList.remove('fi-dragging');
+    document.removeEventListener('pointermove', fiOnMove);
+    document.removeEventListener('pointerup', fiOnUp);
+    document.removeEventListener('pointercancel', fiOnUp);
+  }
+  fiAll.addEventListener('pointerdown', (e) => {
+    const g = e.target.closest('.fi-grip');
+    if (!g || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    fi.drag = { row: Number(g.dataset.row) };
+    document.body.classList.add('fi-dragging');
+    document.addEventListener('pointermove', fiOnMove, { passive: false });
+    document.addEventListener('pointerup', fiOnUp);
+    document.addEventListener('pointercancel', fiOnUp);
+    renderFiLadder();
+  });
+  fiAll.addEventListener('keydown', (e) => {
+    const g = e.target.closest('.fi-grip');
+    if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const from = Number(g.dataset.row), to = from + (e.key === 'ArrowUp' ? -1 : 1);
+    if (to < 0) return;
+    fiMove(from, to); fiTrimSlots(); renderFiLadder();
+    const ng = fiAll.querySelector(`.fi-grip[data-row="${to}"]`); if (ng) ng.focus();
+  });
+  fiAll.addEventListener('click', (e) => {
+    const out = e.target.closest('[data-out]'), back = e.target.closest('[data-back]');
+    if (out) { fi.slots[Number(out.dataset.out)] = null; fiTrimSlots(); renderFiLadder(); }
+    else if (back) {
+      const k = Number(back.dataset.back);
+      const rows = fiRows();
+      let at = fi.slots.findIndex((s, i) => s === null && i < rows); // 空いている段があればそこへ、なければいちばん下へ
+      if (at < 0) at = Math.max(rows, fi.slots.length);
+      while (fi.slots.length <= at) fi.slots.push(null);
+      fi.slots[at] = k;
+      renderFiLadder();
+    }
+  });
+  fiOne.parentNode.addEventListener('click', (e) => { if (e.target.id === 'fiToAll') { const f = fi.lastFiles; setFiMode('all'); if (f) fiLoadFiles(f); } });
+
+  async function fiLoadFiles(files) {
+    try {
+      const list = Array.from(files).filter((f) => f && f.size >= 0);
+      if (!list.length) return;
+      fi.lastFiles = list;
+      if (fi.mode === 'one') {
+        const f = list[0];
+        fi.one = fiOneFrom(await fiReadFile(f), f.name);
+        renderFi();
+        return;
+      }
+      list.sort((a, b) => a.name.localeCompare(b.name, 'ja', { numeric: true }));
+      const sources = [];
+      let note = '';
+      if (list.length === 1) {
+        const text = await fiReadFile(list[0]);
+        const sp = fiSplit(text, list[0].name);
+        if (sp) {
+          sp.parts.forEach((p) => sources.push({ name: p.name, title: p.title, body: p.body, num: p.num }));
+          note = `「${list[0].name}」を「第n章」の見出しで${sources.length}つに分けました` + (sp.pre ? `（見出しより前の${sp.pre}行は読み込みません）` : '');
+        } else {
+          sources.push({ name: list[0].name, title: fiTitleFromName(list[0].name), body: fiTrim(text), num: null });
+          note = `「${list[0].name}」には「第n章」の見出しがないため、1つのまま第1章に当てています（≡ で動かせます）`;
+        }
+      } else {
+        for (const f of list) {
+          const o = fiOneFrom(await fiReadFile(f), f.name);
+          sources.push({ name: f.name, title: o.title, body: o.body, num: null });
+        }
+        note = `${list.length}つのファイルを選びました。ファイル名の順に、第1章から入れています`;
+      }
+      // 見出しの章番号がそろっていれば（重なりがなければ）その段へ、なければ上から順に
+      const nums = sources.map((s) => s.num);
+      const byNum = nums.every((n) => n) && new Set(nums).size === nums.length && Math.max(...nums) <= sources.length + 200;
+      fi.sources = sources;
+      fi.slots = [];
+      sources.forEach((s, k) => { const at = byNum ? s.num - 1 : k; while (fi.slots.length <= at) fi.slots.push(null); fi.slots[at] = k; });
+      fi.note = note;
+      renderFi();
+    } catch (err) {
+      console.error(err);
+      showToast(err && err.message ? err.message : 'ファイルを読めませんでした', true);
+    } finally {
+      fiFile.value = '';
+    }
+  }
+  $('fiOpenBtn').addEventListener('click', openFileImport);
+  $('fiCloseBtn').addEventListener('click', closeFileImport);
+  $('fiCancelBtn').addEventListener('click', closeFileImport);
+  fiModal.addEventListener('click', (e) => { if (e.target === fiModal) closeFileImport(); });
+  ['fiModeOne', 'fiModeAll'].forEach((id) => $(id).addEventListener('click', () => setFiMode($(id).dataset.mode)));
+  $('fiPickBtn').addEventListener('click', () => fiFile.click());
+  fiFile.addEventListener('change', () => fiLoadFiles(fiFile.files || []));
+
+  // 開いている章の本文の欄を置き換える（ペースト・この章に読み込む）。前の本文は undo に残し、入力したのと同じ扱いで保存する
+  function replaceFinal(text, title) {
+    backupField('final', chFinal.value);
+    chFinal.value = text;
+    chFinal.dispatchEvent(new Event('input', { bubbles: true }));
+    if (title && !chTitle.value.trim()) { chTitle.value = title; chTitle.dispatchEvent(new Event('input', { bubbles: true })); }
+    refreshUndoButtons();
+  }
+  fiRunBtn.addEventListener('click', async () => {
+    const w = getWork(currentWorkId);
+    if (!w || fiRunBtn.disabled) return;
+    if (fi.mode === 'one') {
+      const o = fi.one;
+      if (!o || !o.body.trim() || !getChapter(currentChapterId)) return;
+      if (chFinal.value.trim() && chFinal.value !== o.body
+        && !(await ask(`${fiChLabel()}の本文を、「${o.name}」の中身で置き換えます。\n今の本文（${countChars(chFinal.value).toLocaleString()}字）は「直前の上書きを戻す」で戻せます。`, { ok: '置き換える' }))) return;
+      replaceFinal(o.body, o.title);
+      closeFileImport();
+      showToast(`${fiChLabel()}に読み込みました（${countChars(o.body).toLocaleString()}字）`);
+      return;
+    }
+    await workSaver.flush();
+    const plan = fiPlan();
+    const load = plan.filter((r) => r.src), over = plan.filter((r) => r.over), made = plan.filter((r) => !r.ch);
+    if (!load.length) return;
+    if (over.length && !(await ask(`${over.length}章の本文を上書きします（${over.map((r) => `第${r.i + 1}章`).slice(0, 8).join('・')}${over.length > 8 ? ' ほか' : ''}）。\n上書きする前の本文は、その章の「直前の上書きを戻す」で戻せます。`,
+      { ok: '上書きして読み込む', twice: over.length >= BULK_REPLACE_TWICE, twiceNote: `上書きする章が${BULK_REPLACE_TWICE}以上あるため、ボタンは2回押します。`, twiceLabel: 'もう一度押すと読み込みます' }))) return;
+    // 写しに書き込んでから保存し、保存できたら画面の記録に反映する（振り分けと同じ。途中で失敗したら何も変わらない）
+    const now = Date.now();
+    const chs = chaptersOf(w.id);
+    let lastOrder = chs.length ? chs[chs.length - 1].order : 0;
+    const copies = new Map(), newChs = [];
+    for (const r of plan) {
+      let c;
+      if (r.ch) { if (!r.src) continue; c = JSON.parse(JSON.stringify(r.ch)); copies.set(c.id, c); }
+      else { c = newChapter(w.id, ++lastOrder); newChs.push(c); }
+      if (r.src) {
+        if (c.final !== r.src.body) { backupInto(c, 'final', c.final); c.final = r.src.body; }
+        if (r.title && !c.title.trim()) c.title = r.title;
+      }
+      c.updatedAt = now;
+    }
+    try { await putMany(Array.from(copies.values()).concat(newChs).map((value) => ({ store: S.chapters, value }))); }
+    catch (err) { console.error('読み込みの保存に失敗しました', err); showToast('保存できなかったため、何も変えていません', true); return; }
+    copies.forEach((c, id) => Object.assign(getChapter(id), c));
+    newChs.forEach((c) => chapters.push(c));
+    w.updatedAt = now;
+    closeFileImport();
+    await selectChapter(currentChapterId, true); // 章の欄・タブ・済みの印を、書き込んだ中身で出し直す
+    renderWorks();
+    showToast(`${load.length}章に読み込みました（上書き${over.length}・新しく${made.length}）`);
+  });
+
+  // 本文にペースト：クリップボードの文章で、開いている章の本文を置き換える
+  $('pasteFinalBtn').addEventListener('click', async () => {
+    if (!getChapter(currentChapterId)) return;
+    const manual = 'この画面ではクリップボードを読めませんでした。本文の欄を長押し（右クリック）して「貼り付け」を選んでください';
+    if (!navigator.clipboard || !navigator.clipboard.readText) { showToast(manual, true); chFinal.focus(); return; }
+    let t;
+    try { t = await navigator.clipboard.readText(); } catch (err) { showToast(manual, true); chFinal.focus(); return; }
+    t = String(t || '').replace(/\r\n?/g, '\n');
+    if (!t.trim()) { showToast('クリップボードが空です（文章をコピーしてから押してください）', true); return; }
+    if (chFinal.value === t) { showToast('本文はもうクリップボードと同じです'); return; }
+    if (chFinal.value.trim() && !(await ask(`${fiChLabel()}の本文を、クリップボードの文章（${countChars(t).toLocaleString()}字）で置き換えます。\n今の本文（${countChars(chFinal.value).toLocaleString()}字）は「直前の上書きを戻す」で戻せます。`, { ok: '置き換える' }))) return;
+    replaceFinal(t);
+    showToast(`本文に貼り付けました（${countChars(t).toLocaleString()}字）`);
+  });
+
 
   /* =====================================================================
      注釈の強調（2026-10-13）：[…] と 〔〔…〕〕 を、記号ごと色で強調する
@@ -6300,6 +6724,7 @@
     if (importModal.classList.contains('is-open')) { closeImportModal(); return; }
     if (findModal.classList.contains('is-open')) { closeFindModal(); return; }
     if (nfModal.classList.contains('is-open')) { closeNfModal(); return; }
+    if (fiModal.classList.contains('is-open')) { closeFileImport(); return; }
     if (asModal.classList.contains('is-open')) { closeAssetsModal(); return; }
     if (loreModal.classList.contains('is-open')) { closeLoreModal(); return; }
     if (genreModal.classList.contains('is-open')) { closeGenreModal(); return; }
