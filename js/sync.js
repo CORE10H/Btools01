@@ -508,6 +508,77 @@
     }
     return dev;
   }
+  /* ===================== クラウドの容量の注意（2026-12-15） =====================
+     ユーザー：「同期させるデータがOneDriveの無料枠を超える手前で警告を出したい。閾値は設定で変えたい」。
+     - 全体：保存先が全体の容量を教えてくれれば（OneDriveの /me/drive の quota）それで、だめなら SIDE-OPS の分 ÷ 5GB の「目安」で数える
+     - 注意（既定80%）は週1回、警告（既定95%）は1日1回、通知パネルへ。残り日数は、同期のたびの使用量の増え方（直近30日）から見積もる
+     - 1つのアプリのデータのファイルが既定200MBを超えたら注意（同期は1ファイル250MBまで）。週1回
+     - 閾値は ☁ → 同期 の「容量の注意」で変える（この端末だけ。prefs の quotaWarnPct・quotaAlertPct・quotaAppMb） */
+  const QUOTA_DEFAULTS = { warn: 80, alert: 95, appMb: 200 };
+  const FREE_GUESS_BYTES = 5 * 1024 ** 3; // 全体が分からないときの目安（OneDrive の無料プラン）
+  const HIST_MAX = 60;
+  function quotaPrefs(p) {
+    const n = (v, lo, hi, d) => (Number.isFinite(Number(v)) && Number(v) >= lo && Number(v) <= hi ? Math.round(Number(v)) : d);
+    const warn = n(p.quotaWarnPct, 10, 99, QUOTA_DEFAULTS.warn);
+    const alert = Math.max(warn + 1, n(p.quotaAlertPct, 11, 100, QUOTA_DEFAULTS.alert));
+    return { warn, alert: Math.min(100, alert), appMb: n(p.quotaAppMb, 10, 249, QUOTA_DEFAULTS.appMb) };
+  }
+  // 使用量の記録（12時間に1つまで・最大60）。全体が分かればその使用量、分からなければ SIDE-OPS の分
+  function pushHist(prev, q, u, now) {
+    const h = Array.isArray(prev) ? prev.filter((x) => x && Number.isFinite(x.at) && Number.isFinite(x.used)).slice(-HIST_MAX) : [];
+    const used = q ? q.used : u && typeof u.total === 'number' ? u.total : null;
+    if (used === null) return h;
+    const src = q ? 'quota' : 'sideops';
+    const last = h[h.length - 1];
+    if (last && last.src === src && now - last.at < 12 * 3600 * 1000) last.used = used; // 12時間以内は上書き（記録を細かくしすぎない）
+    else h.push({ at: now, used, src });
+    return h.filter((x) => x.src === src).slice(-HIST_MAX);
+  }
+  // 今の容量の見立て：{ used, total, pct, estimated, daysLeft }（数えられなければ null）
+  function quotaView(status) {
+    const q = status && status.cloudQuota;
+    const u = status && status.cloudUsage;
+    let used, total, estimated = false;
+    if (q && q.total > 0) { used = q.used; total = q.total; }
+    else if (u && typeof u.total === 'number') { used = u.total; total = FREE_GUESS_BYTES; estimated = true; }
+    else return null;
+    const pct = Math.min(100, Math.floor((used / total) * 1000) / 10);
+    let daysLeft = null;
+    const h = (status.usageHist || []).filter((x) => Date.now() - x.at <= 30 * 86400000);
+    if (h.length >= 2) {
+      const a = h[0], b = h[h.length - 1];
+      const days = (b.at - a.at) / 86400000;
+      const rate = days >= 1 ? (b.used - a.used) / days : 0; // 1日あたりの増え方
+      if (rate > 0) daysLeft = Math.max(0, Math.floor((total - used) / rate));
+    }
+    return { used, total, pct, estimated, daysLeft };
+  }
+  async function checkCloudQuota() {
+    const status = (await metaGet('status')) || {};
+    const v = quotaView(status);
+    const H = window.SideOpsHost;
+    if (!v || !H || !H.log) return;
+    const th = quotaPrefs(await getPrefs());
+    const fb = (n) => (n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(2) + 'GB' : n >= 1024 ** 2 ? (n / 1024 ** 2).toFixed(n >= 100 * 1024 ** 2 ? 0 : 1) + 'MB' : Math.max(0.1, n / 1024).toFixed(1) + 'KB');
+    const where = ((window.SideOpsSyncProviders || {})[(status.cloudQuota || status.cloudUsage || {}).kind] || {}).label || 'クラウド';
+    const week = Math.floor(Date.now() / (7 * 86400000));
+    const day = new Date().toISOString().slice(0, 10);
+    const apps = Object.entries((status.cloudUsage && status.cloudUsage.apps) || {}).map(([db, a]) => ({ db, sum: (a.images || 0) + (a.data || 0), maxFile: a.maxFile || 0 }));
+    const top = apps.filter((a) => a.sum > 0).sort((x, y) => y.sum - x.sum).slice(0, 2).map((a) => `${ruleLabel(a.db)} ${fb(a.sum)}`).join('・');
+    const est = v.estimated ? '（SIDE-OPSの分だけで数えた目安。ほかのファイルは入っていません）' : '';
+    const days = v.daysLeft !== null ? `このままだと、あと約${v.daysLeft}日でいっぱいになり、同期で保存できなくなります。` : 'いっぱいになると、同期で保存できなくなります。';
+    const amount = `${fb(v.used)}／${fb(v.total)}（${v.pct}%）`;
+    if (v.pct >= th.alert) {
+      H.log({ id: `cloud-alert-${day}`, title: `☁ ${where}の容量が残りわずかです：${amount}${est}。${days}${top ? `多いのは ${top}。` : ''}不要なファイルや画像を整理してください` });
+    } else if (v.pct >= th.warn) {
+      H.log({ id: `cloud-warn-${week}`, title: `☁ ${where}の容量：今 ${amount}${est}です。${days}${top ? `多いのは ${top}` : ''}` });
+    }
+    for (const a of apps) {
+      if (a.maxFile >= th.appMb * 1024 * 1024) {
+        H.log({ id: `cloud-app-${a.db}-${week}`, title: `☁ ${ruleLabel(a.db)}のデータのファイルが ${fb(a.maxFile)} になりました（同期は1ファイル250MBまで）。画像以外のデータを減らさないと、いずれ同期できなくなります` });
+      }
+    }
+  }
   async function getPrefs() {
     const p = await metaGet('prefs');
     return { key: 'prefs', disabled: {}, sensitiveOk: {}, firstBackupDone: false, ...(p || {}) };
@@ -1985,10 +2056,15 @@
       const app = (db) => u.apps[db] || (u.apps[db] = { images: 0, data: 0 });
       const imgOf = new Map();
       const noteImgs = (db, arr) => { if (!Array.isArray(arr)) return; const set = imgOf.get(db) || new Set(); arr.forEach((h) => set.add(h)); imgOf.set(db, set); };
-      for (const e of entries) { if (listed.has(e.name)) app(e.db).data += sz(e.name); noteImgs(e.db, e.blobs); }
-      for (const [db, ref] of Object.entries(ownDbs)) { if (ref && listed.has(ref.file)) app(db).data += sz(ref.file); noteImgs(db, ownBlobs[db]); }
+      const big = (db, n) => { const a = app(db); a.maxFile = Math.max(a.maxFile || 0, sz(n)); };
+      for (const e of entries) { if (listed.has(e.name)) { app(e.db).data += sz(e.name); big(e.db, e.name); } noteImgs(e.db, e.blobs); }
+      for (const [db, ref] of Object.entries(ownDbs)) { if (ref && listed.has(ref.file)) { app(db).data += sz(ref.file); big(db, ref.file); } noteImgs(db, ownBlobs[db]); }
       for (const [db, set] of imgOf) for (const h of set) { const n = names.blob(h); if (listed.has(n)) app(db).images += sz(n); }
       report.cloudUsage = u;
+    }
+    // クラウド全体の容量（2026-12-15）：保存先が教えてくれるときだけ（OneDrive）。読めなくても同期は続ける
+    if (typeof backend.quota === 'function' && backend.kind !== 'file' && !pushOnly) {
+      try { const q = await backend.quota(); if (q) report.cloudQuota = { ...q, at: Date.now(), kind: backend.kind }; } catch (e) { /* 読めなければ目安で出す */ }
     }
     const prevStatus = (await metaGet('status')) || {};
     const nowTs = Date.now();
@@ -2000,7 +2076,10 @@
       devices: pushOnly ? (prevStatus.devices || []) : report.devices,
       lastSummary: pushOnly ? (prevStatus.lastSummary || '') : summaryCounts(report),
       cloudUsage: report.cloudUsage || prevStatus.cloudUsage || null,
+      cloudQuota: report.cloudQuota || prevStatus.cloudQuota || null,
+      usageHist: pushHist(prevStatus.usageHist, report.cloudQuota, report.cloudUsage, nowTs),
     });
+    try { await checkCloudQuota(); } catch (e) { console.warn('容量の注意を確かめられませんでした', e); }
     // 終わった（または期限が切れた）一時端末を仲間から外す（2026-12-10）。その端末のデータを全部取り込み済みのときだけ。
     // 取り込めていない分があれば（DBの版が違う等）残して、次の同期でまた確かめる
     report.removedTemp = [];
@@ -2700,6 +2779,47 @@
         ? `いまの回線：${name || t}${t === 'cellular' && imagesWifiEl.checked ? '（画像のあるアプリは Wi-Fi まで待ちます）' : ''}`
         : 'いまの回線：分かりません（このブラウザは回線の種類を教えてくれないため、この端末ではこの設定は効きません。いつもどおり画像も同期します）';
     }
+    // ---- 容量の注意の設定（☁ → 同期。この端末だけ）と、今の容量の表示（2026-12-15） ----
+    const qWarn = $('syncQuotaWarn'), qAlert = $('syncQuotaAlert'), qApp = $('syncQuotaApp'), qLine = $('syncQuotaLine'), qMsg = $('syncQuotaMsg');
+    async function renderQuota() {
+      if (!qLine) return;
+      const th = quotaPrefs(await getPrefs());
+      if (document.activeElement !== qWarn) qWarn.value = th.warn;
+      if (document.activeElement !== qAlert) qAlert.value = th.alert;
+      if (document.activeElement !== qApp) qApp.value = th.appMb;
+      const status = (await metaGet('status')) || {};
+      const v = quotaView(status);
+      const fb = (n) => (n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(2) + 'GB' : n >= 1024 ** 2 ? (n / 1024 ** 2).toFixed(n >= 100 * 1024 ** 2 ? 0 : 1) + 'MB' : Math.max(0.1, n / 1024).toFixed(1) + 'KB');
+      qLine.classList.remove('is-warn', 'is-alert');
+      if (!v) { qLine.textContent = '容量：まだ数えていません（一度同期すると出ます）'; return; }
+      const side = status.cloudUsage && typeof status.cloudUsage.total === 'number' ? `（SIDE-OPSの分 ${fb(status.cloudUsage.total)}）` : '';
+      qLine.textContent = (v.estimated ? `容量（目安）：SIDE-OPSの分 ${fb(v.used)}／無料プラン ${fb(v.total)}（${v.pct}%）。全体の容量が読めなかったので、ほかのファイルは入っていません` : `容量：全体 ${fb(v.used)}／${fb(v.total)}（${v.pct}%）${side}`)
+        + (v.daysLeft !== null ? `。このままだと、あと約${v.daysLeft}日でいっぱいになります` : '');
+      if (v.pct >= th.alert) qLine.classList.add('is-alert'); else if (v.pct >= th.warn) qLine.classList.add('is-warn');
+    }
+    async function saveQuotaPrefs() {
+      const w = Number(qWarn.value), a = Number(qAlert.value), m = Number(qApp.value);
+      let err = '';
+      if (!(w >= 10 && w <= 99)) err = '注意は 10〜99% にしてください';
+      else if (!(a > w && a <= 100)) err = '警告は、注意より大きく 100% までにしてください';
+      else if (!(m >= 10 && m <= 249)) err = 'アプリのデータは 10〜249MB にしてください（同期は1ファイル250MBまで）';
+      if (err) { qMsg.textContent = err; qMsg.className = 'sync-quota-msg is-error'; return; }
+      const p = await getPrefs();
+      p.quotaWarnPct = Math.round(w); p.quotaAlertPct = Math.round(a); p.quotaAppMb = Math.round(m);
+      await metaPut(p);
+      qMsg.textContent = '保存しました（次の同期から使います）'; qMsg.className = 'sync-quota-msg is-ok';
+      renderQuota();
+    }
+    [qWarn, qAlert, qApp].forEach((el) => el && el.addEventListener('change', saveQuotaPrefs));
+    const qReset = $('syncQuotaReset');
+    if (qReset) qReset.addEventListener('click', async () => {
+      const p = await getPrefs();
+      delete p.quotaWarnPct; delete p.quotaAlertPct; delete p.quotaAppMb;
+      await metaPut(p);
+      qMsg.textContent = `最初の値（注意 ${QUOTA_DEFAULTS.warn}%・警告 ${QUOTA_DEFAULTS.alert}%・アプリ ${QUOTA_DEFAULTS.appMb}MB）に戻しました`; qMsg.className = 'sync-quota-msg is-ok';
+      renderQuota();
+    });
+    renderQuota().catch(() => {});
     imagesWifiEl.addEventListener('change', async () => {
       const p = await getPrefs();
       p.imagesWifiOnly = imagesWifiEl.checked;
@@ -2827,6 +2947,7 @@
         if (conflicts) lines.push(`競合の控え：${conflicts}件（30日で自動的に消えます）`);
         lines.push(...usageLines(status.cloudUsage));
         statusEl.textContent = lines.join('\n');
+        renderQuota().catch(() => {}); // 容量の行（読めなくても状態の表示は止めない）
         await refreshRunlog(); // 同期のログのまとめ（この後の欄が読めなくても、先に出しておく）
         dbListEl.textContent = '';
         for (const rule of DB_RULES) {

@@ -362,7 +362,17 @@
     function ageMs(name) { const e = index && index.get(name); return e ? Date.now() - e.mtime : 0; }
     function stamp(name) { const e = index && index.get(name); return e ? (e.eTag || e.mtime + ':' + e.size) : ''; }
     function size(name) { const e = index && index.get(name); return e ? e.size : 0; } // ☁の画面の使用量（2026-12-02）。一覧に付いてくる大きさ
-    return { kind: 'onedrive', list, read, write, remove, ageMs, stamp, size, account: currentAccount };
+    // OneDrive 全体の容量（2026-12-15）：{ total, used, remaining, state }。今の権限（アプリのフォルダだけ）で読めなければ null（同期は止めない）
+    async function quota() {
+      try {
+        const j = await (await api('GET', `${GRAPH}/v1.0/me/drive?$select=quota`)).json();
+        const q = j && j.quota;
+        const n = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+        if (!q || !(n(q.total) > 0) || n(q.used) === null) return null;
+        return { total: q.total, used: q.used, remaining: n(q.remaining) !== null ? q.remaining : Math.max(0, q.total - q.used), state: typeof q.state === 'string' ? q.state.slice(0, 20) : '' };
+      } catch (err) { return null; }
+    }
+    return { kind: 'onedrive', list, read, write, remove, ageMs, stamp, size, quota, account: currentAccount };
   }
 
   // 今のトークンのアカウント（ログインしていない・前の版のトークンで分からなければ null）

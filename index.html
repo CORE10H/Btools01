@@ -548,6 +548,20 @@
         <div class="sync-status" id="syncCloudStatus"></div>
       </div>
 
+      <!-- 容量の注意（2026-12-15。js/sync.js renderQuota・checkCloudQuota。この端末だけの設定） -->
+      <div class="settings-row settings-row-col">
+        <div class="settings-row-label">容量の注意</div>
+        <div class="sync-quota-line" id="syncQuotaLine"></div>
+        <div class="settings-row-hint">同期のたびに容量を数え、超えたら通知パネルで知らせます（注意は週1回、警告は1日1回）。OneDriveの無料プランは全体で5GBで、写真などほかのファイルと共有です。この端末だけの設定です。</div>
+        <div class="sync-quota-grid">
+          <label>注意を出す <input type="number" id="syncQuotaWarn" min="10" max="99" step="1" data-sync-action> %</label>
+          <label>強く警告する <input type="number" id="syncQuotaAlert" min="11" max="100" step="1" data-sync-action> %</label>
+          <label>1つのアプリのデータが <input type="number" id="syncQuotaApp" min="10" max="249" step="10" data-sync-action> MB を超えたら注意（同期は1ファイル250MBまで）</label>
+        </div>
+        <div class="sync-actions"><button class="btn" id="syncQuotaReset" type="button" data-sync-action>最初の値に戻す</button></div>
+        <div class="sync-quota-msg" id="syncQuotaMsg"></div>
+      </div>
+
     </div>
 
     <div class="sync-page" data-page="mail" data-title="メールの通知" hidden>

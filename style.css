@@ -950,6 +950,15 @@
   .mail-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
   .mail-peek { font-size: 11px; white-space: pre-wrap; color: var(--text-dim); margin-top: 4px; }
   .mail-peek:empty { display: none; }
+  /* ☁ → 同期「容量の注意」（2026-12-15） */
+  .sync-quota-line { font-size: 12px; color: var(--text); margin: 4px 0 6px; line-height: 1.6; }
+  .sync-quota-line.is-warn { color: var(--amber); }
+  .sync-quota-line.is-alert { color: var(--magenta); font-weight: 600; }
+  .sync-quota-grid { display: grid; gap: 6px; font-size: 12px; color: var(--text-dim); margin: 6px 0; }
+  .sync-quota-grid input { width: 64px; margin: 0 4px; background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 3px 6px; font-family: inherit; }
+  .sync-quota-msg { font-size: 11px; min-height: 1em; color: var(--text-dim); }
+  .sync-quota-msg.is-ok { color: var(--cyan); }
+  .sync-quota-msg.is-error { color: var(--magenta); }
   .mail-peek-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 2px 0; }
   .mail-sender-box.is-off { opacity: .55; }
   .mail-sender-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
