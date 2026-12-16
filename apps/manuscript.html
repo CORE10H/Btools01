@@ -686,7 +686,12 @@
   .fi-gut .t { color: var(--text-faint); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   .fi-slot { background: var(--bg-alt); flex-wrap: wrap; }
   .fi-slot.is-empty { color: var(--text-faint); font-size: 11px; }
-  .fi-slot.is-drag { outline: 2px solid var(--cyan); outline-offset: -2px; box-shadow: 0 6px 16px rgba(var(--shadow-rgb), .5); }
+  .fi-slot:not(.is-empty) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } /* 長押しで文字が選ばれない・メニューが出ない（2026-12-17） */
+  .fi-slot.is-drag { position: relative; z-index: 5; outline: 2px solid var(--cyan); outline-offset: -2px; box-shadow: 0 8px 20px rgba(var(--shadow-rgb), .6); opacity: .95; transition: none; }
+  .fi-slot.is-drop-above { box-shadow: inset 0 3px 0 var(--cyan); }
+  .fi-slot.is-drop-below { box-shadow: inset 0 -3px 0 var(--cyan); }
+  .fi-slot.is-picked { outline: 2px dashed var(--cyan); outline-offset: -2px; }
+  .fi-all.is-picking .fi-slot:not(.is-picked), .fi-all.is-picking .fi-gut { cursor: pointer; }
   .fi-slot .tags { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
   .fi-grip { font: inherit; font-size: 15px; line-height: 1; color: var(--text-faint); background: none; border: 1px solid transparent; border-radius: 4px; padding: 3px 5px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
   .fi-grip:focus-visible { border-color: var(--cyan); color: var(--cyan); outline: none; }
@@ -698,7 +703,8 @@
   body.fi-dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
   @media (max-width: 640px) {
     .fi-lad { grid-template-columns: 72px minmax(0, 1fr); }
-    .fi-slot .tags { margin-left: 30px; justify-content: flex-start; width: 100%; }
+    .fi-slot .tags { margin-left: 36px; justify-content: flex-start; width: 100%; }
+    .fi-grip { font-size: 18px; padding: 6px 9px; } /* 指で押しやすく */
   }
   .modal-body .field-textarea:not([readonly]), .modal-body .field-input, .modal-body .field-select { background: var(--bg-alt); } /* モーダルの面（--panel）より暗くして見分ける */
   /* 設定集の項目の頭（2026-11-07）：左の列に設定画像、右の列に上から カテゴリ・名称・説明 */
@@ -5347,8 +5353,9 @@
        章が足りなければ作る。章タイトルは空の章にだけ入れる。上書きする章の前の本文は、その章の undo に残す
      ===================================================================== */
   const FI_MAX_BYTES = 5 * 1024 * 1024;
+  const FI_HINT = '左の章は動かず、右のファイルが入れ替わります。ファイルの行を長押し（≡ ならすぐ）して上下に動かすか、≡ を押して選んでから入れたい段を押します（≡ を選んで ↑↓キーでも）。章タイトルは、タイトルが空の章にだけ入ります';
   const fiModal = $('fiModal'), fiOne = $('fiOne'), fiAll = $('fiAll'), fiHint = $('fiHint'), fiPickNote = $('fiPickNote'), fiRunBtn = $('fiRunBtn'), fiFile = $('fiFile');
-  const fi = { mode: 'one', one: null, sources: [], slots: [], drag: null };
+  const fi = { mode: 'one', one: null, sources: [], slots: [], drag: null, pick: null };
   // 漢数字（〇〜千）を数に
   function fiKanjiNum(s) {
     const D = { 〇: 0, 零: 0, 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
@@ -5412,7 +5419,7 @@
 
   function openFileImport() {
     if (!getWork(currentWorkId) || !getChapter(currentChapterId)) return;
-    fi.one = null; fi.sources = []; fi.slots = []; fi.drag = null;
+    fi.one = null; fi.sources = []; fi.slots = []; fi.drag = null; fi.pick = null;
     setFiMode('one');
     fiModal.classList.add('is-open');
     setTimeout(() => $('fiPickBtn').focus(), 0);
@@ -5486,7 +5493,7 @@
         const tags = [];
         tags.push(isNew ? '<span class="fi-tag t-new">新しく作る</span>' : r.over ? `<span class="fi-tag t-over">上書き（今 ${r.now.toLocaleString()}字）</span>` : '<span class="fi-tag t-fill">空の章に入れる</span>');
         if (r.title) tags.push(`<span class="fi-tag">タイトル「${escapeHtml(r.title)}」${isNew ? '' : 'も入る'}</span>`);
-        html += `<div class="fi-slot${fi.drag && fi.drag.row === r.i ? ' is-drag' : ''}" data-row="${r.i}"><button type="button" class="fi-grip" data-row="${r.i}" aria-label="${escapeHtml(r.src.name)} を動かす（↑↓キーでも動かせます）" title="つかんで上下に動かす（↑↓キーでも）">≡</button>`
+        html += `<div class="fi-slot" data-row="${r.i}"><button type="button" class="fi-grip" data-row="${r.i}" aria-label="${escapeHtml(r.src.name)} を動かす（↑↓キーでも動かせます）" title="つかんで上下に動かす（↑↓キーでも）">≡</button>`
           + `<span class="fi-fn">${escapeHtml(r.src.name)}</span><span class="fi-dim">${countChars(r.src.body).toLocaleString()}字</span>`
           + `<span class="tags">${tags.join('')}<button type="button" class="fi-out" data-out="${r.i}" title="このファイルは読み込まない">外す</button></span></div>`;
       } else {
@@ -5500,7 +5507,8 @@
     const load = plan.filter((r) => r.src).length, over = plan.filter((r) => r.over).length, made = plan.filter((r) => !r.ch).length;
     fiRunBtn.disabled = !load;
     fiRunBtn.textContent = load ? `${load}章に読み込む（上書き${over}・新しく${made}）` : '読み込むファイルがありません';
-    fiHint.textContent = '左の章は動かず、右のファイルを ≡ でつかんで上下に動かすと、その段の章に入ります（≡ を選んで ↑↓キーでも動かせます）。章タイトルは、タイトルが空の章にだけ入ります';
+    fi.pick = null; fiAll.classList.remove('is-picking');
+    fiHint.textContent = FI_HINT;
   }
   // 並べ替え：from の段のファイルを to の段へ（間はずれる）。空いた段（null）も一緒に動く
   function fiMove(from, to) {
@@ -5510,49 +5518,110 @@
     fi.slots.splice(to, 0, x);
   }
   function fiTrimSlots() { while (fi.slots.length && fi.slots[fi.slots.length - 1] === null) fi.slots.pop(); }
-  // ≡ をつかんで動かす（マウス・指どちらも pointer で。≡ は touch-action: none なので、指でもページがスクロールしない）
-  function fiRowAt(y) {
-    const rows = Array.from(fiAll.querySelectorAll('.fi-slot[data-row]'));
-    for (const el of rows) { const b = el.getBoundingClientRect(); if (y < b.bottom) return Number(el.dataset.row); }
-    return rows.length ? Number(rows[rows.length - 1].dataset.row) + 1 : 0; // いちばん下より下＝新しい段
-  }
+  // ---- 並べ替え（2026-12-17 作り直し。スマホで動かなかったため） ----
+  // ・指：行のどこでも長押し（約0.3秒）で持ち上げる。≡ は触れた瞬間に持ち上げる。持ち上げる前に指が動いたら、いつものスクロール
+  // ・持ち上げている間は画面を作り直さない（指の下の要素を消すと、端末によっては続きの動きが届かなくなる）。
+  //   行を指に付いてこさせ、入る段に線を出し、離したときに並べ替える
+  // ・指は Touch Events、マウス・ペンは Pointer Events（指の pointer は無視して二重に動かさない）
+  // ・≡ を軽く押す（タップ・クリック）と「選んだ」状態になり、入れたい段か「使わないファイル」を押すとそこへ動く（ドラッグが難しい端末向け）
+  const FI_LONG_MS = 300, FI_SLOP = 8;
+  let fiTouch = null; // 指の長押しを待っている間の記録
+  const fiBody = () => fiModal.querySelector('.modal-body');
   function fiOverSpare(x, y) { const s = $('fiSpare'); if (!s) return false; const b = s.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; }
-  function fiOnMove(e) {
-    if (!fi.drag) return;
-    e.preventDefault();
-    const body = fiModal.querySelector('.modal-body'), bb = body.getBoundingClientRect();
-    if (e.clientY < bb.top + 40) body.scrollTop -= 14; else if (e.clientY > bb.bottom - 40) body.scrollTop += 14;
-    const spareOn = fiOverSpare(e.clientX, e.clientY);
-    const sp = $('fiSpare'); if (sp) sp.classList.toggle('is-target', spareOn);
-    if (spareOn) return;
-    const to = Math.min(fiRowAt(e.clientY), Math.max(fiRows() - 1, 0)); // 今ある段の中だけ（段が増えると下の「使わないファイル」がずれて、離した所が変わるため。いちばん下より下へは ↓キーで）
-    if (to !== fi.drag.row) { fiMove(fi.drag.row, to); fi.drag.row = to; renderFiLadder(); }
+  // 指の高さにある段（左の章の欄で見る。章の欄は動かないので、持ち上げた行の位置に左右されない）
+  function fiRowAt(y) {
+    const guts = Array.from(fiAll.querySelectorAll('.fi-gut'));
+    for (let i = 0; i < guts.length; i++) if (y < guts[i].getBoundingClientRect().bottom) return i;
+    return Math.max(guts.length - 1, 0);
   }
-  function fiOnUp(e) {
-    if (!fi.drag) return;
-    if (fiOverSpare(e.clientX, e.clientY)) fi.slots[fi.drag.row] = null;
+  function fiLift(row, y) {
+    const el = fiAll.querySelector(`.fi-slot[data-row="${row}"]`);
+    if (!el || el.classList.contains('is-empty')) return false;
+    fi.pick = null;
+    fiAll.querySelectorAll('.is-picked').forEach((x) => x.classList.remove('is-picked'));
+    fi.drag = { row, el, startY: y, startScroll: fiBody().scrollTop, target: row, spare: false, moved: false };
+    el.classList.add('is-drag');
+    document.body.classList.add('fi-dragging');
+    try { if (navigator.vibrate) navigator.vibrate(15); } catch (err) { /* 震えなくてもよい */ }
+    return true;
+  }
+  function fiDragTo(x, y) {
+    const d = fi.drag;
+    if (!d) return;
+    const body = fiBody(), bb = body.getBoundingClientRect();
+    if (y < bb.top + 40) body.scrollTop -= 12; else if (y > bb.bottom - 40) body.scrollTop += 12;
+    if (Math.abs(y - d.startY) > 3) d.moved = true;
+    d.el.style.transform = `translateY(${y - d.startY + body.scrollTop - d.startScroll}px)`;
+    d.spare = fiOverSpare(x, y);
+    const sp = $('fiSpare'); if (sp) sp.classList.toggle('is-target', d.spare);
+    d.target = d.spare ? d.row : fiRowAt(y);
+    fiAll.querySelectorAll('.fi-slot').forEach((s) => {
+      const r = Number(s.dataset.row);
+      s.classList.toggle('is-drop-above', !d.spare && r === d.target && d.target < d.row);
+      s.classList.toggle('is-drop-below', !d.spare && r === d.target && d.target > d.row);
+    });
+  }
+  function fiDrop(cancel) {
+    const d = fi.drag;
+    if (!d) return;
     fiEndDrag();
+    if (cancel || !d.moved) { d.el.style.transform = ''; return; } // 動かさずに離した（≡ のタップ）は、クリックで「選ぶ」に任せる
+    fi.noClickUntil = Date.now() + 400; // 離した直後のクリックで「選ぶ」にならないように
+    if (d.spare) fi.slots[d.row] = null;
+    else fiMove(d.row, d.target);
     fiTrimSlots();
     renderFiLadder();
   }
   function fiEndDrag() {
     fi.drag = null;
     document.body.classList.remove('fi-dragging');
-    document.removeEventListener('pointermove', fiOnMove);
-    document.removeEventListener('pointerup', fiOnUp);
-    document.removeEventListener('pointercancel', fiOnUp);
+    document.removeEventListener('pointermove', fiOnPointerMove);
+    document.removeEventListener('pointerup', fiOnPointerUp);
+    document.removeEventListener('pointercancel', fiOnPointerCancel);
+    clearTimeout(fiTouch && fiTouch.timer);
+    fiTouch = null;
+    const sp = $('fiSpare'); if (sp) sp.classList.remove('is-target');
   }
+  // マウス・ペン：≡ を押したら持ち上げる
+  function fiOnPointerMove(e) { if (fi.drag) { e.preventDefault(); fiDragTo(e.clientX, e.clientY); } }
+  function fiOnPointerUp() { fiDrop(false); }
+  function fiOnPointerCancel() { fiDrop(true); }
   fiAll.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') return; // 指は下の Touch Events で
     const g = e.target.closest('.fi-grip');
-    if (!g || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!g || e.button !== 0) return;
     e.preventDefault();
-    fi.drag = { row: Number(g.dataset.row) };
-    document.body.classList.add('fi-dragging');
-    document.addEventListener('pointermove', fiOnMove, { passive: false });
-    document.addEventListener('pointerup', fiOnUp);
-    document.addEventListener('pointercancel', fiOnUp);
-    renderFiLadder();
+    if (!fiLift(Number(g.dataset.row), e.clientY)) return;
+    document.addEventListener('pointermove', fiOnPointerMove, { passive: false });
+    document.addEventListener('pointerup', fiOnPointerUp);
+    document.addEventListener('pointercancel', fiOnPointerCancel);
   });
+  // 指：≡ ならすぐ、行のほかの所なら長押しで持ち上げる
+  fiAll.addEventListener('touchstart', (e) => {
+    if (fi.drag || e.touches.length !== 1) return;
+    const slot = e.target.closest('.fi-slot');
+    if (!slot || slot.classList.contains('is-empty') || e.target.closest('.fi-out')) return;
+    const t = e.touches[0], row = Number(slot.dataset.row);
+    if (e.target.closest('.fi-grip')) { fiLift(row, t.clientY); return; }
+    fiTouch = { x: t.clientX, y: t.clientY, timer: setTimeout(() => { const ft = fiTouch; fiTouch = null; if (ft) fiLift(row, ft.y); }, FI_LONG_MS) };
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    const t = e.touches[0];
+    if (!t) return;
+    if (fi.drag) { if (e.cancelable) e.preventDefault(); fiDragTo(t.clientX, t.clientY); return; }
+    if (fiTouch && Math.hypot(t.clientX - fiTouch.x, t.clientY - fiTouch.y) > FI_SLOP) { clearTimeout(fiTouch.timer); fiTouch = null; } // スクロールのつもり
+  }, { passive: false });
+  document.addEventListener('touchend', () => { if (fi.drag) fiDrop(false); else if (fiTouch) { clearTimeout(fiTouch.timer); fiTouch = null; } });
+  document.addEventListener('touchcancel', () => { if (fi.drag) fiDrop(true); else if (fiTouch) { clearTimeout(fiTouch.timer); fiTouch = null; } });
+  fiAll.addEventListener('contextmenu', (e) => { if (e.target.closest('.fi-slot')) e.preventDefault(); }); // 長押しで出るメニューを出さない
+  // ≡ を押して選ぶ → 入れたい段・「使わないファイル」を押す
+  function fiSetPick(row) {
+    fi.pick = row;
+    fiAll.querySelectorAll('.fi-slot').forEach((s) => s.classList.toggle('is-picked', row !== null && Number(s.dataset.row) === row));
+    fiAll.classList.toggle('is-picking', row !== null);
+    const f = row !== null && fi.slots[row] !== undefined && fi.slots[row] !== null ? fi.sources[fi.slots[row]] : null;
+    fiHint.textContent = f ? `「${f.name}」を選びました。入れたい段（左の章か右の欄）か「使わないファイル」を押してください（もう一度 ≡ を押すとやめます）` : FI_HINT;
+  }
   fiAll.addEventListener('keydown', (e) => {
     const g = e.target.closest('.fi-grip');
     if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
@@ -5563,6 +5632,19 @@
     const ng = fiAll.querySelector(`.fi-grip[data-row="${to}"]`); if (ng) ng.focus();
   });
   fiAll.addEventListener('click', (e) => {
+    if (fi.noClickUntil && Date.now() < fi.noClickUntil) return;
+    const grip = e.target.closest('.fi-grip');
+    if (grip) { const r = Number(grip.dataset.row); fiSetPick(fi.pick === r ? null : r); return; }
+    if (fi.pick !== null && fi.pick !== undefined && !e.target.closest('.fi-out')) {
+      const cell = e.target.closest('.fi-slot, .fi-gut'), spare = e.target.closest('#fiSpare');
+      if (spare) { fi.slots[fi.pick] = null; fi.pick = null; fiTrimSlots(); renderFiLadder(); return; }
+      if (cell) {
+        const row = cell.classList.contains('fi-gut') ? Array.from(fiAll.querySelectorAll('.fi-gut')).indexOf(cell) : Number(cell.dataset.row);
+        const from = fi.pick; fi.pick = null;
+        if (row >= 0 && row !== from) fiMove(from, row);
+        fiTrimSlots(); renderFiLadder(); return;
+      }
+    }
     const out = e.target.closest('[data-out]'), back = e.target.closest('[data-back]');
     if (out) { fi.slots[Number(out.dataset.out)] = null; fiTrimSlots(); renderFiLadder(); }
     else if (back) {
