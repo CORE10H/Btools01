@@ -302,6 +302,45 @@
   @media (hover: none) { .card-pin-btn { opacity: .55; } }
   .card-date { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
+  /* ---- カードの背景画像（2026-12-19）。16:9 の枠に全面で敷き、上に暗い膜をかけて文字を読めるようにする。
+     画像のあるカードだけ 16:9 の形にする（幅220〜300pxなら高さは約124〜169px。文字だけのカードの150pxとほぼ同じ） */
+  .card.has-bg { height: auto; aspect-ratio: 16 / 9; min-height: 0; border-color: transparent; }
+  .card-bg {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background-repeat: no-repeat; background-color: #000;
+  }
+  /* 膜は上を薄め・下を濃いめに（下の日付・タグも読めるように）。テーマが明るくても膜は暗いまま */
+  .card-bg::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,.50) 0%, rgba(0,0,0,.42) 45%, rgba(0,0,0,.72) 100%);
+  }
+  .card.has-bg > .card-title, .card.has-bg > .card-excerpt, .card.has-bg > .card-meta { position: relative; z-index: 1; }
+  .card.has-bg > .card-pin-btn, .card.has-bg > .card-delete-btn { z-index: 2; }
+  .card.has-bg .card-erase-overlay { z-index: 3; }
+  .card.has-bg .card-title { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+  .card.has-bg .card-excerpt { color: rgba(255,255,255,.86); text-shadow: 0 1px 2px rgba(0,0,0,.8); -webkit-line-clamp: 3; }
+  .card.has-bg .card-date { color: rgba(255,255,255,.72); text-shadow: 0 1px 2px rgba(0,0,0,.8); }
+  .card.has-bg:hover { border-color: var(--cyan-dim); }
+  .card.has-bg.is-pinned { border-color: var(--cyan-dim); }
+  /* ピン止めの左の線（inset の影は画像の下に隠れるので、線を上に重ねる） */
+  .card.has-bg.is-pinned::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--cyan); z-index: 2; }
+
+  /* エディタの「背景画像」（2026-12-19） */
+  .editor-bg { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .editor-bg-thumb {
+    width: 48px; height: 27px; flex-shrink: 0; border: 1px solid var(--line);
+    background-color: #000; background-repeat: no-repeat; display: none;
+  }
+  .editor-bg-thumb.is-shown { display: block; }
+  .editor-bg button {
+    font-family: inherit; font-size: 11px; padding: 3px 10px; background: transparent; cursor: pointer;
+    border: 1px solid var(--line); color: var(--text-faint);
+  }
+  .editor-bg button:hover { border-color: var(--cyan-dim); color: var(--cyan); }
+  .editor-bg button:disabled { opacity: .5; cursor: default; }
+  .editor-bg .eb-remove:hover, .editor-bg .eb-remove.is-armed { border-color: var(--magenta); color: var(--magenta); }
+  .hidden-file { display: none; }
+
   /* ---- フォルダ（2026-11-23）。1段だけ（フォルダの中にフォルダは作らない） ---- */
   .folder-bar {
     display: flex; align-items: center; gap: 6px; padding: 7px 16px; flex-shrink: 0;
@@ -448,6 +487,7 @@
 </style>
 <link rel="stylesheet" href="sideops-look.css">
 <script src="sideops-theme-bridge.js"></script>
+<script src="sideops-frame.js"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -513,6 +553,14 @@
     <div class="editor-meta-row">
       <label class="editor-folder" title="入れるフォルダ"><span aria-hidden="true">📁</span><select id="editorFolderSelect" tabindex="-1" aria-label="フォルダ"></select></label>
       <button class="editor-pin" id="editorPinBtn" type="button" tabindex="-1" aria-pressed="false" title="一覧の一番上に留める">📌 ピン止め</button>
+      <!-- カードの背景画像（2026-12-19）。Tabの巡回は変えないので tabindex="-1" -->
+      <div class="editor-bg">
+        <span class="editor-bg-thumb" id="editorBgThumb" aria-hidden="true"></span>
+        <button type="button" id="editorBgPickBtn" tabindex="-1" title="カードの背景にする画像を選ぶ（16:9）">🖼 背景画像</button>
+        <button type="button" id="editorBgFrameBtn" tabindex="-1" title="画像のどこを見せるかを決める">見え方</button>
+        <button type="button" class="eb-remove" id="editorBgRemoveBtn" tabindex="-1" title="背景画像を外す（2回押し）">外す</button>
+        <input type="file" class="hidden-file" id="editorBgFile" accept="image/*" tabindex="-1">
+      </div>
     </div>
     <div class="editor-tags-row" id="editorTagsRow">
       <textarea class="editor-tag-input" id="editorTagInput" rows="1" wrap="off" placeholder="タグを入力してEnter" aria-label="タグを入力"></textarea>
@@ -621,11 +669,12 @@
   /* =====================================================================
      IndexedDB レイヤー
      プロンプトギャラリー（apps/prompt-gallery.html）と同じ設計方針を踏襲。
-     画像を扱わないため保存内容はすべてテキスト（Blobなし）。
-     1件 = { id, title, body, tags: string[], createdAt, updatedAt, folderId?, pinned? }
+     1件 = { id, title, body, tags: string[], createdAt, updatedAt, folderId?, pinned?, bg?, bgThumb? }
        folderId：入れているフォルダのid（無い・消えたフォルダなら「未分類」）。2026-11-23〜
        pinned：true なら一覧の一番上に留める。2026-11-23〜
-       ※フォルダとピンの変更では updatedAt を変えない（「更新」は中身を書き換えた日時のまま）
+       bg：カードの背景画像（Blob。取り込むときに長い辺 BG_MAX_SIDE まで縮めた JPEG）。2026-12-19〜
+       bgThumb：背景画像の見え方 { ar, z, cx, cy }（apps/sideops-frame.js。16:9 の枠で決める）。無ければ中央で切り抜き
+       ※フォルダ・ピン・背景画像の変更では updatedAt を変えない（「更新」は中身を書き換えた日時のまま）
      フォルダの一覧は settings ストアの key 'folders'：[{ id, name }]（並びがそのまま表示順）
   ===================================================================== */
   const DB_NAME = 'sideops_memo';
@@ -717,6 +766,13 @@
   try { activeFolder = localStorage.getItem(FOLDER_VIEW_KEY) || 'all'; } catch (err) { /* 覚えられない環境では「すべて」 */ }
   let editFolderId = null;      // まだ保存していない新規メモのフォルダ
   let editPinned = false;       // まだ保存していない新規メモのピン
+  let editBg = null;            // まだ保存していない新規メモの背景画像 { blob, thumb }
+
+  /* カードの背景画像（2026-12-19） */
+  const BG_ASPECT = 16 / 9;
+  const BG_MAX_SIDE = 1600;               // 取り込むときに長い辺をここまで縮める（見え方で拡大しても粗くならない程度）
+  const BG_JPEG_QUALITY = 0.85;
+  const BG_INPUT_MAX_BYTES = 40 * 1024 * 1024; // 歯止め：これより大きいファイルは読まない（端末が固まらないように）
 
   /* 並び順（2026-10-10）。端末ごとの好みなので、同期されるDB（settingsストア）ではなく
      localStorage に覚える。読めない値・使えない環境では「更新が新しい順」（以前の並び）に戻す */
@@ -776,6 +832,11 @@
   const moveList = document.getElementById('moveList');
   const editorFolderSelect = document.getElementById('editorFolderSelect');
   const editorPinBtn = document.getElementById('editorPinBtn');
+  const editorBgThumb = document.getElementById('editorBgThumb');
+  const editorBgPickBtn = document.getElementById('editorBgPickBtn');
+  const editorBgFrameBtn = document.getElementById('editorBgFrameBtn');
+  const editorBgRemoveBtn = document.getElementById('editorBgRemoveBtn');
+  const editorBgFile = document.getElementById('editorBgFile');
 
   const freqTagModalOverlay = document.getElementById('freqTagModalOverlay');
   const freqTagModalCloseBtn = document.getElementById('freqTagModalCloseBtn');
@@ -1050,7 +1111,34 @@
     renderGrid();
   });
 
+  /* ---- 背景画像の表示（オブジェクトURLはメモごとに使い回し、画像が変わったら作り直す） ---- */
+  const bgUrlCache = new Map(); // id → { blob, url }
+  function isBlob(v) { return typeof Blob !== 'undefined' && v instanceof Blob && v.size > 0; }
+  function bgUrlFor(id, blob) {
+    if (!isBlob(blob)) return null;
+    const c = bgUrlCache.get(id);
+    if (c && c.blob === blob) return c.url;
+    if (c) URL.revokeObjectURL(c.url);
+    const url = URL.createObjectURL(blob);
+    bgUrlCache.set(id, { blob, url });
+    return url;
+  }
+  // 消えたメモ・画像を外したメモの URL を片付ける
+  function pruneBgUrls() {
+    bgUrlCache.forEach((c, id) => {
+      const e = entries.find(x => x.id === id);
+      if (!e || e.bg !== c.blob) { URL.revokeObjectURL(c.url); bgUrlCache.delete(id); }
+    });
+  }
+  function applyBgStyle(el, url, thumb) {
+    const st = window.SideOpsFrame ? window.SideOpsFrame.bgStyle(thumb, BG_ASPECT) : { size: 'cover', position: 'center' };
+    el.style.backgroundImage = `url("${url}")`;
+    el.style.backgroundSize = st.size;
+    el.style.backgroundPosition = st.position;
+  }
+
   function renderGrid() {
+    pruneBgUrls();
     // ピン止めしたメモは、どの並び順でも一番上（その中は選んだ並び順）
     const list = entries.filter(matchesFilter).sort((a, b) => (!!b.pinned - !!a.pinned) || compareEntries(a, b));
     const bodyEl = grid.parentElement;
@@ -1106,6 +1194,15 @@
         <button class="card-delete-btn" type="button" title="削除">🗑</button>
         <div class="card-erase-overlay${isMarked ? ' is-marked' : ''}"><span class="erase-label">選択</span></div>
       `;
+      // 背景画像（読めない値なら、いつもの文字だけのカードのまま）
+      const bgUrl = bgUrlFor(entry.id, entry.bg);
+      if (bgUrl) {
+        const bg = document.createElement('div');
+        bg.className = 'card-bg';
+        applyBgStyle(bg, bgUrl, entry.bgThumb);
+        card.insertBefore(bg, card.firstChild);
+        card.classList.add('has-bg');
+      }
 
       if (selectMode) {
         card.classList.add('select-target');
@@ -1153,7 +1250,7 @@
   }
 
   function currentEditorIsEmpty() {
-    return !editorTitleInput.value.trim() && !editorBodyInput.value.trim() && editTags.length === 0;
+    return !editorTitleInput.value.trim() && !editorBodyInput.value.trim() && editTags.length === 0 && !editorBg();
   }
 
   // デバウンスされた保存要求。呼ぶたびにタイマーをリセットする。
@@ -1182,7 +1279,7 @@
     const now = Date.now();
 
     // 誤作動防止：全項目が空のメモは保存せずスキップ（無題の空カードが量産されるのを防ぐ）
-    if (!title && !body.trim() && editTags.length === 0) {
+    if (!title && !body.trim() && editTags.length === 0 && !editorBg()) {
       setEditorStatus('未入力（保存されません）', null);
       return;
     }
@@ -1203,11 +1300,16 @@
     if (!existing) {
       if (editFolderId) entry.folderId = editFolderId;
       if (editPinned) entry.pinned = true;
+      if (editBg && isBlob(editBg.blob)) {
+        entry.bg = editBg.blob;
+        if (editBg.thumb) entry.bgThumb = editBg.thumb;
+      }
     }
 
     try {
       await dbPut(entry);
       editingId = entry.id; // 新規メモの初回保存以降は「編集」扱いに切り替わる
+      editBg = null;        // 新規メモの背景画像は、ここでメモに入った
       const idx = entries.findIndex(e => e.id === entry.id);
       if (idx >= 0) entries[idx] = entry; else entries.unshift(entry);
       setEditorStatus('保存しました', 'saved');
@@ -1348,6 +1450,8 @@
     entries[idx] = { ...entries[idx], ...patch };
     if (patch.pinned === false) delete entries[idx].pinned;
     if (patch.folderId === null) delete entries[idx].folderId;
+    if (patch.bg === null) { delete entries[idx].bg; delete entries[idx].bgThumb; }
+    else if (patch.bgThumb === null) delete entries[idx].bgThumb;
     savePromiseChain = savePromiseChain.then(async () => {
       const cur = entries.find(e => e.id === id);
       if (cur) await dbPut(cur);
@@ -1396,8 +1500,174 @@
     syncEditorPinBtn();
   });
 
+  /* =====================================================================
+     カードの背景画像（2026-12-19）
+     ・選んだ画像は長い辺を BG_MAX_SIDE まで縮めた JPEG にしてから保存する（同期・容量のため。透明な部分は黒）
+     ・続けて 16:9 の枠で見え方を決める（キャンセルなら中央で切り抜き）。あとから「見え方」で直せる
+     ・「外す」は2回押し（1回目で「もう一度押すと外す」になり、3秒たつと元に戻る）
+     ・書き込みは自動保存と同じ列（savePromiseChain）に並べる（本文の保存と取り違えないように）
+     ・画像だけのメモ（タイトル・本文・タグが空）も、空メモとして消さずに残す
+  ===================================================================== */
+  function editorBg() {
+    if (!editingId) return editBg && isBlob(editBg.blob) ? editBg : null;
+    const e = entries.find(x => x.id === editingId);
+    return e && isBlob(e.bg) ? { blob: e.bg, thumb: e.bgThumb || null } : null;
+  }
+
+  let editorBgPreviewUrl = null;
+  let bgRemoveArmTimer = null;
+  let bgBusy = false;
+  function disarmBgRemove() {
+    clearTimeout(bgRemoveArmTimer);
+    bgRemoveArmTimer = null;
+    editorBgRemoveBtn.classList.remove('is-armed');
+    editorBgRemoveBtn.textContent = '外す';
+  }
+  function renderEditorBg() {
+    const cur = editorBg();
+    if (editorBgPreviewUrl) { URL.revokeObjectURL(editorBgPreviewUrl); editorBgPreviewUrl = null; }
+    if (cur) {
+      editorBgPreviewUrl = URL.createObjectURL(cur.blob);
+      applyBgStyle(editorBgThumb, editorBgPreviewUrl, cur.thumb);
+      editorBgThumb.classList.add('is-shown');
+    } else {
+      editorBgThumb.style.backgroundImage = '';
+      editorBgThumb.classList.remove('is-shown');
+    }
+    editorBgPickBtn.textContent = cur ? '🖼 画像を変える' : '🖼 背景画像';
+    editorBgFrameBtn.style.display = cur ? '' : 'none';
+    editorBgRemoveBtn.style.display = cur ? '' : 'none';
+    [editorBgPickBtn, editorBgFrameBtn, editorBgRemoveBtn].forEach(b => { b.disabled = bgBusy; });
+    if (!cur) disarmBgRemove();
+  }
+
+  // 背景画像を入れる・変える・外す（blob が null なら外す）。thumb だけ変えるときは blob に今の画像を渡す
+  function setEditorBg(blob, thumb) {
+    const id = editingId;
+    savePromiseChain = savePromiseChain.then(async () => {
+      if (id) {
+        const idx = entries.findIndex(e => e.id === id);
+        if (idx < 0) return; // 編集中に消された
+        const next = { ...entries[idx] };
+        if (blob) { next.bg = blob; if (thumb) next.bgThumb = thumb; else delete next.bgThumb; }
+        else { delete next.bg; delete next.bgThumb; }
+        await dbPut(next);
+        entries[idx] = next;
+      } else {
+        if (!editorIsOpen) return; // まだ保存していないメモを閉じた後なら何もしない
+        editBg = blob ? { blob, thumb: thumb || null } : null;
+        await doSaveNow(); // 画像だけでもメモとして保存する
+      }
+    }).catch((err) => {
+      console.error(err);
+      showToast('背景画像を保存できませんでした。容量不足の可能性があります');
+    }).then(() => {
+      renderGrid();
+      if (editorIsOpen) renderEditorBg();
+    });
+    return savePromiseChain;
+  }
+
+  function isImageFile(f) {
+    return (f.type && f.type.startsWith('image/')) || /\.(png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(f.name || '');
+  }
+  async function decodeImage(file) {
+    if ('createImageBitmap' in window) {
+      try {
+        const bmp = await createImageBitmap(file);
+        return { src: bmp, w: bmp.width, h: bmp.height, done: () => { if (bmp.close) bmp.close(); } };
+      } catch (_) { /* 次の方法へ */ }
+    }
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = () => reject(new Error('decode'));
+        im.src = url;
+      });
+      return { src: img, w: img.naturalWidth, h: img.naturalHeight, done: () => URL.revokeObjectURL(url) };
+    } catch (err) { URL.revokeObjectURL(url); throw err; }
+  }
+  // 長い辺を BG_MAX_SIDE まで縮めた JPEG にする。ファイル名などは付けない（同期先に元の名前を送らない）
+  async function shrinkImage(file) {
+    const d = await decodeImage(file);
+    try {
+      if (!(d.w > 0 && d.h > 0)) throw new Error('size');
+      const s = Math.min(1, BG_MAX_SIDE / Math.max(d.w, d.h));
+      const cw = Math.max(1, Math.round(d.w * s)), ch = Math.max(1, Math.round(d.h * s));
+      const cv = document.createElement('canvas');
+      cv.width = cw; cv.height = ch;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, cw, ch);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(d.src, 0, 0, cw, ch);
+      const blob = await new Promise((resolve) => cv.toBlob(resolve, 'image/jpeg', BG_JPEG_QUALITY));
+      if (!blob || !blob.size) throw new Error('encode');
+      // もともと小さな JPEG なら、縮めたものより小さいことがある。そのときは元のまま（名前は外す）
+      if (s === 1 && file.type === 'image/jpeg' && file.size <= blob.size) return new Blob([file], { type: 'image/jpeg' });
+      return blob;
+    } finally { d.done(); }
+  }
+
+  editorBgPickBtn.addEventListener('click', () => { if (!bgBusy) editorBgFile.click(); });
+  editorBgFile.addEventListener('change', async () => {
+    const file = editorBgFile.files && editorBgFile.files[0];
+    editorBgFile.value = '';
+    if (!file || bgBusy) return;
+    if (!isImageFile(file)) { showToast('画像のファイルを選んでください'); return; }
+    if (!file.size) { showToast('ファイルが空です'); return; }
+    if (file.size > BG_INPUT_MAX_BYTES) { showToast(`画像が大きすぎます（${(file.size / 1048576).toFixed(1)}MB）。40MB以下にしてください`); return; }
+    bgBusy = true; renderEditorBg();
+    setEditorStatus('画像を読み込み中…', 'saving');
+    let blob = null;
+    try { blob = await shrinkImage(file); }
+    catch (err) {
+      console.error(err);
+      showToast('この画像は読み込めませんでした（形式に対応していない可能性があります）');
+      setEditorStatus('\u00A0', null);
+    }
+    bgBusy = false;
+    if (!blob || !editorIsOpen) { renderEditorBg(); return; }
+    let thumb = null;
+    if (window.SideOpsFrame) {
+      thumb = await window.SideOpsFrame.edit({ src: blob, aspect: BG_ASPECT, label: 'カードの背景（16:9）' });
+      if (thumb) thumb = window.SideOpsFrame.round(thumb);
+    }
+    if (!editorIsOpen) return;
+    await setEditorBg(blob, thumb);
+    showToast(thumb ? '背景画像を入れました' : '背景画像を入れました（中央で切り抜き。「見え方」で直せます）');
+  });
+  editorBgFrameBtn.addEventListener('click', async () => {
+    const cur = editorBg();
+    if (!cur || !window.SideOpsFrame || bgBusy) return;
+    const t = await window.SideOpsFrame.edit({ src: cur.blob, aspect: BG_ASPECT, initial: cur.thumb, label: 'カードの背景（16:9）' });
+    if (!t || !editorIsOpen) return;
+    const now = editorBg();
+    if (!now || now.blob !== cur.blob) return; // 調整の間に画像が変わった
+    await setEditorBg(cur.blob, window.SideOpsFrame.round(t));
+  });
+  editorBgRemoveBtn.addEventListener('click', async () => {
+    if (!editorBg() || bgBusy) return;
+    if (!editorBgRemoveBtn.classList.contains('is-armed')) {
+      editorBgRemoveBtn.classList.add('is-armed');
+      editorBgRemoveBtn.textContent = 'もう一度押すと外す';
+      clearTimeout(bgRemoveArmTimer);
+      bgRemoveArmTimer = setTimeout(disarmBgRemove, 3000);
+      return;
+    }
+    disarmBgRemove();
+    await setEditorBg(null, null);
+    showToast('背景画像を外しました');
+  });
+
   function openEditor(entry) {
     editingId = entry ? entry.id : null;
+    editBg = null;
+    bgBusy = false;
+    disarmBgRemove();
     // 新規メモは、いま見ているフォルダに作る（「すべて」「未分類」なら未分類）
     editFolderId = entry ? null : (folders.some(f => f.id === activeFolder) ? activeFolder : null);
     editPinned = false;
@@ -1410,6 +1680,7 @@
     syncTagAddBtn();
     renderTagInputRow();
     renderFreqTagPicker();
+    renderEditorBg();
     setEditorStatus(entry ? '\u00A0' : '新規メモ', null);
     editorOverlay.classList.add('is-open');
     editorIsOpen = true;
@@ -1442,6 +1713,9 @@
     editTags = [];
     editFolderId = null;
     editPinned = false;
+    editBg = null;
+    disarmBgRemove();
+    if (editorBgPreviewUrl) { URL.revokeObjectURL(editorBgPreviewUrl); editorBgPreviewUrl = null; }
     renderTagChips();
     renderFolderBar();
     renderGrid();
@@ -1525,6 +1799,7 @@
      削除ボタンは tabindex="-1" でTabでは止まらない。Shift+Tabは逆回り。
      歯止め：日本語の変換中（MS-IMEは変換中のTabで予測候補を選ぶ）は何もしない／削除の確認を出している間も何もしない */
   function isComposingKey(e) { return e.isComposing || e.keyCode === 229; }
+  function frameEditorIsOpen() { return !!document.querySelector('.sideops-frame-overlay.is-open'); }
   editorOverlay.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab' || isComposingKey(e) || e.ctrlKey || e.altKey || e.metaKey) return;
     if (confirmOverlay.classList.contains('is-open')) return;
@@ -1539,12 +1814,14 @@
   // 歯止め：それでもメモの外（後ろの一覧）へフォーカスが行ったら、タイトルに戻す
   document.addEventListener('focusin', (e) => {
     if (!editorOverlay.classList.contains('is-open') || confirmOverlay.classList.contains('is-open')) return;
+    if (frameEditorIsOpen()) return; // 背景画像の見え方を決める画面（sideops-frame.js）はメモの外にある
     if (!editorOverlay.contains(e.target)) editorTitleInput.focus();
   });
 
   document.addEventListener('keydown', (e) => {
     // 歯止め：日本語の変換を Esc で取り消したときに、メモまで閉じないように（2026-10-10）
     if (e.key === 'Escape' && !isComposingKey(e)) {
+      if (frameEditorIsOpen()) return; // 見え方の画面は自分で Esc を受けて閉じる（メモまで閉じない）
       if (confirmOverlay.classList.contains('is-open')) closeConfirmDelete();
       else if (editorOverlay.classList.contains('is-open')) closeEditor();
       else if (freqTagModalOverlay.classList.contains('is-open')) closeFreqTagModal();

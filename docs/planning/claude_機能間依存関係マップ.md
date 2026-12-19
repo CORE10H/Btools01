@@ -88,7 +88,7 @@ note連携で設計したINTELパネルの内部データ（readers/works/transa
 ### タスクパネル（ダッシュボードパネル群） → DONE MORE
 タスクパネルは表示のみでデータを持たず、DONE MORE側のDB（`sideops_donemore`）と連携する設計だが未実装。連携するときは、RECON→INTELと同じ`sideops:panel-feed`（アプリが要約を送り、本体が検証して保存する方式）を使う。
 
-### 画像の見え方（apps/sideops-frame.js） → MANUSCRIPT・SCAFFOLD・Discotica・LIBRARIUM・アプリランチャー
+### 画像の見え方（apps/sideops-frame.js） → MANUSCRIPT・SCAFFOLD・Discotica・LIBRARIUM・FIELDNOTES（カードの背景。2026-12-19〜）・アプリランチャー
 2026-10-07〜。カバー画像などを決まった比率の枠に出すときの「見え方」（`{ ar, z, cx, cy }`）の計算と、調整の画面をまとめた共通部品。各アプリは見え方を自分のレコードに保存し、表示のたびに`applyImg()`（`<img>`）か`bgStyle()`（背景画像）で枠に合わせる。保存する値の意味（`z`=1が枠いっぱい、`cx`・`cy`が枠の中心に来る位置）を変えると、全アプリの保存済みの見え方がずれるので変えない。調整の画面（`.sideops-frame-overlay`）はテーマブリッジがモーダルとして数える（戻るボタンで閉じる）。PROMPTGALLERYは同じ考え方の実装を自分の中に持っている（共通部品より前に作ったため。値の形は同じ）
 
 ### LIBRARIUM → AIのべりすとの .novel の形式
