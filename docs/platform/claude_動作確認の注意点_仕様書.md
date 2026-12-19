@@ -31,14 +31,14 @@ IndexedDBに限らず、以下のようなAPIも`file://`環境やHTTP（非HTTP
 - **ブラウザ**：Microsoft Edge（`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`）を`--headless=new --remote-debugging-port=<番号> --user-data-dir=<使い捨てのフォルダ>`で起動。使い捨てのフォルダにすれば毎回IndexedDBが空の状態から試せる
 - **操作**：Dartの`WebSocket`でChrome DevTools Protocolに接続し、`Input.dispatchMouseEvent`（クリック・ドラッグ・ホイール）、`Input.dispatchKeyEvent`（キー）、`Input.insertText`（文字入力）、`Input.imeSetComposition`→`insertText`（日本語入力の変換中→確定）、`Input.dispatchTouchEvent`＋`Emulation.setTouchEmulationEnabled`（タップ・ピンチ）、`Page.captureScreenshot`（撮影）、`Browser.setDownloadBehavior`（書き出したファイルの受け取り）、`DOM.setFileInputFiles`（ファイル選択欄への指定）を使う
 - **iframeの中（Stage）**：同じオリジンなので、親ページから`iframe.contentDocument`で中の要素の位置を取り、ページ全体の座標に足してクリックできる
-- **端末2台の受け渡し（同期）**：使い捨てプロファイルのEdgeを2つ（別々のポート・別々の`--user-data-dir`）立ち上げ、同じローカルサーバーを開くと、IndexedDBが別々の「端末A・B」になる。`Target.createTarget`で同じブラウザにタブを足せば「他のタブで開いている」状態も作れる。端末の時計のずれは`Page.addScriptToEvaluateOnNewDocument`で`Date.now`を置き換えて再現する。キットは`D:\dev\sideops_sync_verify\`（`planning/claude_クラウド同期_仕様書.md`の「動作確認」）
+- **端末2台の受け渡し（同期）**：使い捨てプロファイルのEdgeを2つ（別々のポート・別々の`--user-data-dir`）立ち上げ、同じローカルサーバーを開くと、IndexedDBが別々の「端末A・B」になる。`Target.createTarget`で同じブラウザにタブを足せば「他のタブで開いている」状態も作れる。端末の時計のずれは`Page.addScriptToEvaluateOnNewDocument`で`Date.now`を置き換えて再現する。キットは`D:\dev\40_LAB\sideops_sync_verify\`（`planning/claude_クラウド同期_仕様書.md`の「動作確認」）
 - **ログインが要る外部サービス（Googleドライブ）**：本物にはログインできないので、同じ形の要求・応答を返す偽のサーバー（Dartの`HttpServer`。CORSの応答も付ける）を別のポートで立て、ページの読み込み前に`Page.addScriptToEvaluateOnNewDocument`で差し替え用の変数を入れる。差し替えはlocalhostのときだけ効くようにしておく（公開サイトでは効かない）。画面を離れた・戻ったことは、`document.visibilityState`を上書きして`visibilitychange`を起こして再現する
 - **戻る操作**：`Page.getNavigationHistory`で履歴の位置を読み、`Page.navigateToHistoryEntry`で1つ前へ移ると、ブラウザの「戻る」と同じく`popstate`が起きる。全画面表示（`requestFullscreen`）はヘッドレスでも動くので、⛶ボタンを本物のクリックで押してから`document.exitFullscreen()`を呼ぶと「⛶ボタン以外で全画面が解けた」場面（Androidの戻るボタン相当）を作れる。タッチ操作の端末かどうか（`pointer: coarse`）は`Emulation.setTouchEmulationEnabled`で切り替わる
 - **ホーム画面に追加できるか**：`Page.getAppManifest`（manifestの読み込みエラー）と`Page.getInstallabilityErrors`（インストールできない理由）で確かめる（`pwa_check.dart`。2つ目の引数に公開サイトのURLを渡すとそちらを調べる）
 - **display-mode**：このEdgeでは`Emulation.setEmulatedMedia`で`display-mode`を真似できない（効かない）。ホーム画面から開いたときの動きは、`?app=1`の印の扱いだけを確かめている（2026-10-07）
 - **ファイル選択の画面**：`Page.setInterceptFileChooserDialog`を有効にしておくと、`input[type=file]`のクリックで選ぶ画面が開いて止まることがない。そのうえで`DOM.setFileInputFiles`でファイルを渡す
 - **偽のOneDriveの一覧**：`fake_ms.dart`はページ送りを確かめるため、一覧を3件ずつ返す（`pageSize`）。通信の回数を測るときは200にする（本物と同じく1回で返る。`sync_perf.dart`はそうしている）
-- **同じポートのテストを同時に流さない**：`sync_e2e.dart`と`D:\dev\_handoff\dart\stage_back.dart`は、どちらもEdgeのポート9341・9342を使う。同時に流すと互いのブラウザにつながって失敗する（2026-10-07に発生）。失敗して残った使い捨てのEdge（`--headless=new`・`sideops-sync-e2e-*`）は止めてから流し直す
+- **同じポートのテストを同時に流さない**：`sync_e2e.dart`と`D:\dev\30_DOCS\handoff\_handoff\dart\stage_back.dart`は、どちらもEdgeのポート9341・9342を使う。同時に流すと互いのブラウザにつながって失敗する（2026-10-07に発生）。失敗して残った使い捨てのEdge（`--headless=new`・`sideops-sync-e2e-*`）は止めてから流し直す
 - **重い確認を同時に流すと、時間だけ待つ項目が落ちる**（2026-11-08）：`sync_e2e.dart` と MANUSCRIPT の確認を同時に流したら、`sync_e2e.dart` の「SIDE-OPSを他のタブでも開いている間は同期しない」と、`msedit_e2e.dart` の初期テンプレートの項目（読み込みのあと0.7秒だけ待って読んでいた）が NG になり、1本ずつ流すと通った。NG が出たら、まず1本だけで流し直す。新しく書く項目は、決まった時間ではなく「できるまで待つ」（`msedit_e2e.dart` は初期テンプレートが11件になるまで待つように直した）
 - **ダウンロード先**：`Browser.setDownloadBehavior`の`downloadPath`に「/」が入っていると、Edgeはダウンロードを取り消す（`Browser.downloadProgress`が`canceled`になり、ファイルは置かれない。2026-10-06に気づき、2026-11-07にEdge 156で取り消しを確かめた。「\」だけのパスなら保存される）。Git Bash から`/c/Users/…`や`/d/dev/…`を引数に渡すと、Windowsのプログラムには`C:/Users/…`の形で届くので、2026-11-05にはこれで`sync_e2e.dart`が「ダウンロードされない：sideops-backup-」で止まった（アプリの不具合ではない）。2026-11-07から、`cdp.dart`の`allowDownloads`が保存先を「\」だけの絶対パスにそろえてから渡す（引数はどちらの書き方でもよい）。それでもダウンロードされないときは、`kit.dart`の`waitDownload`が、ブラウザが取り消した件数と実際の保存先をエラーに出す
 - **MANUSCRIPTの工程タブ（2026-11-07〜）**：作品エディタは選んだタブの中身しか出さないので、ほかのタブの欄は見えない（`offsetParent` が null）。`kit.dart` の `Dev.click` は、押したいものが選んでいないタブ（`.ms-pane`）の中なら、先にそのタブ（`.mt-tab`）を押してから押す（人が操作するのと同じ順）。「出ているか」（`shown`）で確かめる項目は、先にタブを押すか、「隠していないか」（`is-hidden`）で見る
@@ -46,7 +46,7 @@ IndexedDBに限らず、以下のようなAPIも`file://`環境やHTTP（非HTTP
 - **引数の要る確認**：`sync_e2e.dart`・`onedrive_e2e.dart`・`drive_e2e.dart`・`conflict_e2e.dart`・`runlog_e2e.dart`・`io_e2e.dart`は`<Btools01のフォルダ> <作業フォルダ>`、`header_fit.dart`は`<Btools01のフォルダ>`が要る（省くと最初の行で止まる）。作業フォルダは流すたびに消して作り直される
 - **再読み込みの直前の片付け**：`location.reload()`を呼ぶと、その呼び出しの中で`beforeunload`が起きる（2026-10-06に確認）。そのあとで`history.back()`等を呼ぶと再読み込みが打ち消される（`js/back-nav.js`はこれを避けている）
 
-2026-10-06に足した確認の道具（`D:\dev\sideops_sync_verify\`）：
+2026-10-06に足した確認の道具（`D:\dev\40_LAB\sideops_sync_verify\`）：
 
 | ファイル | 確かめること |
 |---|---|

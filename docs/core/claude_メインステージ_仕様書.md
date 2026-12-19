@@ -48,7 +48,7 @@ Stageを閉じたとき・別のアプリに切り替えたとき、古いiframe
 - 開いているモーダルを`.modal-overlay.is-open, .confirm-overlay.is-open, .editor-overlay.is-open, .view-overlay.is-open, .thumb-lightbox.is-open, .sideops-frame-overlay.is-open, dialog[open]`（見えているものだけ）で数え、変わったら本体へ知らせる（`MutationObserver`で`class`・`open`の変化を見て、1回の操作の変化をまとめて1回数える）
 - `sideops:back`が来たら、いちばん手前（z-indexが大きいもの、同じなら文書の後ろ側）のモーダルを閉じる。閉じ方は ①背景のクリック ②Esc ③✕ボタン（`.modal-close`等）の順に試し、開いているモーダルの並びが変わったら（閉じた・「入力を捨てますか？」のような確認が開いた）そこで止める（2026-10-07〜。続けてEscを送ると、開いたばかりの確認まで閉じてしまうため）。多くのモーダルは「背景のクリックで閉じる」「Escで閉じる」を持っているので、アプリ側の作業は要らない
 - 見つけ方を変えたいアプリは`window.SideOpsBackLayers`（CSSセレクタの文字列）を、閉じ方を変えたいアプリは`window.SideOpsBack`（閉じたら`true`を返す関数）を用意する（2026-10-07からLIBRARIUMが使う：読む画面も1段として数え、戻るで本棚に戻す）
-- 2026-10-06に、先天的アプリ10本の全モーダル（54個）が戻る操作で閉じることを確認した（`D:\dev\sideops_sync_verify\backsweep.dart`）。SCAFFOLDだけ背景のクリック・Escで閉じる作りがなかったので足した。2026-10-07にLIBRARIUMを足して再確認
+- 2026-10-06に、先天的アプリ10本の全モーダル（54個）が戻る操作で閉じることを確認した（`D:\dev\40_LAB\sideops_sync_verify\backsweep.dart`）。SCAFFOLDだけ背景のクリック・Escで閉じる作りがなかったので足した。2026-10-07にLIBRARIUMを足して再確認
 - 画像の「見え方の調整」（`apps/sideops-frame.js`の`.sideops-frame-overlay`）もモーダルとして数える。本体の画面（ランチャーのカバー）で開いたときは、調整の画面が自分で層を積む
 
 ### 歯止め
@@ -92,7 +92,7 @@ Androidのブラウザでは、全画面表示（Fullscreen API）の間の戻�
 - 重なり：Stage（190）・一時メモ（195）より手前の197、本体のモーダル（250〜）より奥。本体のモーダル（設定・☁など）を開いている間は、その覆いの下になって押せない（同期の確認の最中に、下の層を閉じてしまわないように）
 - 歯止め：続けて押しても2つ閉じない（0.45秒あける。戻るの後片付けの途中＝`SideOpsBackNav.busy()`の間も押さない）。閉じるものがないホーム画面では出さないので、押してSIDE-OPSから離れることはない。モーダルではないので戻る操作の層にはしない
 - 出す／出さないは設定モーダルの「スマホの画面」（`ヘッダーと設定モーダル_仕様書.md`）。既定はどちらも出す
-- 確認は`D:\dev\sideops_sync_verify\floatui_e2e.dart`（32項目。画面は`out_floatui/`）
+- 確認は`D:\dev\40_LAB\sideops_sync_verify\floatui_e2e.dart`（32項目。画面は`out_floatui/`）
 
 
 ## 同期との関係（2026-10-06〜）

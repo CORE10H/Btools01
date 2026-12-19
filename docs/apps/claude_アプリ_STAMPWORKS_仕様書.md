@@ -5,7 +5,7 @@
 LINEスタンプの制作を手伝う先天的アプリ（`builtin`）。2026-10-10に新設。claude.ai のチャットで作って確かめた単体版（「スタンプ下ごしらえ」）を、SIDE-OPS に組み込んだもの。
 
 - 名前：STAMPWORKS。ユーザーが候補（DIECUT・STAMPWORKS・STICKERLAB・スタンプ下ごしらえ）から選んだ
-- ランチャー表示名：`STAMPWORKS`（`BUILTIN_APP_CHOICES`）。カバー画像は`apps/img/stampworks.jpg`（900×506。`D:\dev\sideops_sync_verify\cover_stampworks.dart`が`icon_src/stampworks.html`のキャンバスで描いて書き出したもの）
+- ランチャー表示名：`STAMPWORKS`（`BUILTIN_APP_CHOICES`）。カバー画像は`apps/img/stampworks.jpg`（900×506。`D:\dev\40_LAB\sideops_sync_verify\cover_stampworks.dart`が`icon_src/stampworks.html`のキャンバスで描いて書き出したもの）
 - 1ファイル（HTML＋CSS＋JS）。外部ライブラリなし（ZIPも自前で組み立てる）
 - `<head>`で`sideops-theme-bridge.js`（テーマ・同期の印・戻るボタン）を読み込む
 - 使う端末：PC（Windows・Edge）とスマホ（Xperia 5 II・Chrome／Brave）。スタンプメーカーはスマホのアプリなので、切り抜き・書き出しはスマホで使うことが多い想定
@@ -174,7 +174,7 @@ LIBRARIUMと同じ作り。`window.SideOpsBackLayers`に編集の画面（`#edit
 
 ## 動作確認
 
-`D:\dev\sideops_sync_verify\stampworks_e2e.dart`（ヘッドレスEdge＋CDP、94項目）。ダミー画像は`fixtures_stampworks/`（画像生成AIの出力を真似たもの。`make_fixtures.py`は作った記録。このPCにはPythonがないので画像はそのまま使う）。
+`D:\dev\40_LAB\sideops_sync_verify\stampworks_e2e.dart`（ヘッドレスEdge＋CDP、94項目）。ダミー画像は`fixtures_stampworks/`（画像生成AIの出力を真似たもの。`make_fixtures.py`は作った記録。このPCにはPythonがないので画像はそのまま使う）。
 
 | 画像 | 結果（単体版をLinuxのヘッドレスChromiumで確かめた期待値と同じ） |
 |---|---|

@@ -5,7 +5,7 @@
 AIのべりすとで書き出した作品（`.novel`）から**本文だけ**を取り込み、本棚に並べて読む先天的アプリ（`builtin`）。2026-10-07に新設。
 
 - 名前：LIBRARIUM（ラテン語で「書庫」）。ユーザーが候補（NOVELSHELF・LIBRARIUM・STACKS・ARCHIVE）から選んだ
-- ランチャー表示名：`LIBRARIUM`（`BUILTIN_APP_CHOICES`）。カバー画像は`apps/img/librarium.jpg`（900×506。`D:\dev\sideops_sync_verify\cover_librarium.dart`が`icon_src/librarium.html`のキャンバスで描いて書き出したもの）
+- ランチャー表示名：`LIBRARIUM`（`BUILTIN_APP_CHOICES`）。カバー画像は`apps/img/librarium.jpg`（900×506。`D:\dev\40_LAB\sideops_sync_verify\cover_librarium.dart`が`icon_src/librarium.html`のキャンバスで描いて書き出したもの）
 - 1ファイル（HTML＋CSS＋JS）。外部ライブラリなし（ZIPの展開もブラウザの`DecompressionStream`を使う）
 - `<head>`で`sideops-theme-bridge.js`（テーマ・同期の印・戻るボタン）と`sideops-frame.js`（表紙の見え方）を読み込む
 - 見た目（本棚の表紙・縦書きの題名・読む画面）はMANUSCRIPTの本棚・閲覧画面にそろえた
@@ -138,8 +138,8 @@ AIのべりすとのチャットで書いた作品は、本文の中に発言ご
 
 ## 動作確認
 
-`D:\dev\sideops_sync_verify\librarium_e2e.dart`（39項目）：会話形式（発言の分け方・既定の選び方・選び直し）・思考の除き方、.novel・ZIP（圧縮あり・なし、.novel以外は無視）・.txtの取り込み、壊れたファイルの知らせ、題名の直し、本文が同じものの見分け、作品IDが同じものの更新、読んだ位置の保存と復元、縦書きの切り替え、名義・表紙と見え方、変更の確認、削除（読んだ位置も消える）、本文の検索、幅390px、Stageの中での戻るボタン。テスト用の`.novel`とZIPは、Wikiの形式どおりにこのテストが作る。
+`D:\dev\40_LAB\sideops_sync_verify\librarium_e2e.dart`（39項目）：会話形式（発言の分け方・既定の選び方・選び直し）・思考の除き方、.novel・ZIP（圧縮あり・なし、.novel以外は無視）・.txtの取り込み、壊れたファイルの知らせ、題名の直し、本文が同じものの見分け、作品IDが同じものの更新、読んだ位置の保存と復元、縦書きの切り替え、名義・表紙と見え方、変更の確認、削除（読んだ位置も消える）、本文の検索、幅390px、Stageの中での戻るボタン。テスト用の`.novel`とZIPは、Wikiの形式どおりにこのテストが作る。
 
-「選んで削除」は`D:\dev\sideops_sync_verify\bulkdel_e2e.dart`（MANUSCRIPT・DONE MORE・PROMPTGALLERYと一緒。2026-10-10）：選ぶ・外す・検索で絞って全部選ぶ・確認文・キャンセル・読んだ位置も消える・20冊以上の2回押し・Esc・Stageの中の戻るボタン。
+「選んで削除」は`D:\dev\40_LAB\sideops_sync_verify\bulkdel_e2e.dart`（MANUSCRIPT・DONE MORE・PROMPTGALLERYと一緒。2026-10-10）：選ぶ・外す・検索で絞って全部選ぶ・確認文・キャンセル・読んだ位置も消える・20冊以上の2回押し・Esc・Stageの中の戻るボタン。
 
 2026-10-08に、ユーザーから受け取った実物（チャットの作品、欄は7つ：本文〜題名まで。作品ID・保存時刻なし。題名に飾りの`<span>`）で、題名・会話の分け方・既定の選び方（断りの返事とユーザーの発言を外し、物語だけが残る）を確認した（`probe_sample.dart`。ファイルは読むだけで、どこにも保存しない）。ふつうの（チャットでない）作品の実物ではまだ確かめていない。形式が違って読めない場合は、取り込みの確認に理由が出る。

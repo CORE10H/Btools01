@@ -93,7 +93,7 @@ sideops/
 
 ### GitHub作業の運用ルール
 
-- 2026-09-27以降、作業はローカルPC（`D:\dev\Btools01`）上のClaude Code（デスクトップアプリのCodeタブ）で行う
+- 2026-09-27以降、作業はローカルPC（`D:\dev\10_GITHUB\CORE10H\Btools01`）上のClaude Code（デスクトップアプリのCodeタブ）で行う
 - GitHubへの認証はGitHub CLI（`gh`）で`CORE10H`アカウントにログイン済み。Claudeがそのままclone/pushできるため、セッションごとのPAT発行・失効は不要になった
 - pushは`CORE10H`アカウントで行うこと（`yoshimitsu08`アカウントではcloneはできてもpushが403で拒否される）
 - ローカルのClaude Codeを使えないとき（claude.aiのチャットから作業するとき）は、従来どおりセッションの冒頭で短期のPAT（`CORE10H`、`Btools01`のみ、Contents: Read and write）を発行してもらい、作業後に失効させる。PATは会話に貼った時点で履歴に残るため、必ず短期・最小権限にし、作業後の失効を忘れないこと

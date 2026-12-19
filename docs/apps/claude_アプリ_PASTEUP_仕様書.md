@@ -7,7 +7,7 @@
 **土台の画像を選ぶ → 画像・文字を重ねる → 画面の上で動かす・大きさ・向きを整える → 書き出す**、の流れ。
 
 - 名前：PASTEUP（印刷の「版下の貼り込み（ペーストアップ）」から。ユーザーから名前の指定がなかったので Claude が付けた。変えるときは`BUILTIN_APP_CHOICES`・`<title>`・`// PASTEUP`・一覧の空のときの見出し・カバー画像を直す）
-- ランチャー表示名：`PASTEUP`（`BUILTIN_APP_CHOICES`）。カバー画像は`apps/img/pasteup.jpg`（900×506。`D:\dev\sideops_sync_verify\cover_pasteup.dart`が`icon_src/pasteup.html`のキャンバスで描いて書き出したもの）
+- ランチャー表示名：`PASTEUP`（`BUILTIN_APP_CHOICES`）。カバー画像は`apps/img/pasteup.jpg`（900×506。`D:\dev\40_LAB\sideops_sync_verify\cover_pasteup.dart`が`icon_src/pasteup.html`のキャンバスで描いて書き出したもの）
 - 1ファイル（HTML＋CSS＋JS）。外部ライブラリなし（描くのはキャンバス、操作も自前）
 - `<head>`の先頭で`sideops-theme-bridge.js`（テーマ・同期の印・戻るボタン）を読み込む
 - 外部のAPIは呼ばない。書体だけ Google Fonts から読み込む（読み込めなければ端末の書体）

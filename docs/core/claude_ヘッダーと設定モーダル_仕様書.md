@@ -20,7 +20,7 @@
 | 350〜392px | さらにロゴ19px・時計17px（点を隠す）・ボタン34px |
 | 349px以下 | 時計を隠す（端末の時計で足りる） |
 
-歯止め：フォントの読み込み前（代わりの太い文字）などで入りきらないときは、ロゴ・時計の欄（`.brand-block`）からはみ出した分を横だけ切る（`overflow-x: clip`。ボタンに重ねない。縦は切らないので文字の縁取りは残る）。確認は`D:\dev\sideops_sync_verify\header_fit.dart`（320〜479pxの10通り×フォントあり・なしで、横にあふれない・時計がボタンに重ならない）。
+歯止め：フォントの読み込み前（代わりの太い文字）などで入りきらないときは、ロゴ・時計の欄（`.brand-block`）からはみ出した分を横だけ切る（`overflow-x: clip`。ボタンに重ねない。縦は切らないので文字の縁取りは残る）。確認は`D:\dev\40_LAB\sideops_sync_verify\header_fit.dart`（320〜479pxの10通り×フォントあり・なしで、横にあふれない・時計がボタンに重ならない）。
 
 ### 全画面ツールチップの注意書き
 
@@ -48,7 +48,7 @@
 **② ホーム画面に追加して使うとき（PWA、`manifest.webmanifest`）**：`display: fullscreen`のアプリとして開く。もともと全画面で（Fullscreen APIを使わない）、戻る操作は普通にページに届くので、戻るでモーダル・Stageが閉じ、全画面は解けない。このときは⛶ボタンは要らないので隠す。ホーム画面から開いたかは、`start_url`に付けた`?app=1`で見分け、そのウィンドウの`sessionStorage`（`sideops_launched_as_app`）に覚える（URLからは消す。OneDriveのログインで一度ページを離れても分かる）。隠すのは「ホーム画面から開いた」かつ`display-mode: fullscreen`のときだけ（2026-10-07〜。以前は`display-mode`だけで見ていたが、ブラウザで全画面のまま再読み込みしたときも`fullscreen`と出て、⛶ボタンを誤って隠していた。ブラウザが全画面に対応せず`standalone`で開いたときは⛶で全画面にできる）。2026-10-06にインストールした端末は、ブラウザがmanifestの更新を取り込むまで`?app=1`なしで開くので⛶が出る（押さなければ動きは同じ）。
 
 - 追加のしかた：Brave・Chromeのメニュー →「ホーム画面に追加」または「アプリをインストール」
-- アイコンは`icons/`（192px・512px・マスク用512px・iPhone用180px）。`D:\dev\sideops_sync_verify\icons.dart`で描いて書き出したもの
+- アイコンは`icons/`（192px・512px・マスク用512px・iPhone用180px）。`D:\dev\40_LAB\sideops_sync_verify\icons.dart`で描いて書き出したもの
 - Service Workerは使っていない（今のChrome系はなくてもインストールできる。オフライン用のキャッシュは、古い版が残る原因になるので入れない）
 - 範囲（`scope`）と開始位置（`start_url`）は`./`＝`https://core10h.github.io/Btools01/`。OneDriveのログインの戻り先と同じなので、ログインもアプリの中で完結する（はず。実機で要確認）
 - ホーム画面のSIDE-OPSとブラウザのタブのSIDE-OPSは、同じ保存場所（IndexedDB）を使う（同じブラウザの場合）

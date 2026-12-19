@@ -7,7 +7,7 @@
 **カテゴリごとのワードリストから使いたい語を選ぶ → 組み立ての欄で順番・強さを整える → コピーする**、の流れ。
 
 - 名前：TAGFORGE（ユーザーから名前の指定がなかったので Claude が付けた。変えるときは`BUILTIN_APP_CHOICES`・`<title>`・`// TAGFORGE`・カバー画像を直す）
-- ランチャー表示名：`TAGFORGE`（`BUILTIN_APP_CHOICES`）。カバー画像は`apps/img/tagforge.jpg`（900×506。`D:\dev\sideops_sync_verify\cover_tagforge.dart`が`icon_src/tagforge.html`のキャンバスで描いて書き出したもの）
+- ランチャー表示名：`TAGFORGE`（`BUILTIN_APP_CHOICES`）。カバー画像は`apps/img/tagforge.jpg`（900×506。`D:\dev\40_LAB\sideops_sync_verify\cover_tagforge.dart`が`icon_src/tagforge.html`のキャンバスで描いて書き出したもの）
 - 1ファイル（HTML＋CSS＋JS）。外部ライブラリなし（並べ替えのドラッグも自前）
 - `<head>`の先頭で`sideops-theme-bridge.js`（テーマ・同期の印・戻るボタン）を読み込む
 - 外部のAPIは呼ばない。画像の生成はアプリの外（人が貼り付ける）
@@ -160,7 +160,7 @@ SeaArt 独自の仕様（BREAK・ADDCOMM・`[語]` の扱い、設定の場所�
 - 削除は1回の書き込みにまとめる（途中で失敗したら1語も消えない）。終わったら選ぶのもやめる
 - 選んでいる間は、タブに戻ったときの読み直しをしない（同期で消えた語は、描き直すときに選びから外す）
 - 戻る操作：帯（`#selBar`）は class（`is-hidden`）で出し入れする（テーマブリッジは class の変化で「1段」を数える）。`SideOpsBackLayers` に `#selBar` を足し、`SideOpsBack` で選ぶのをやめる。確認・モーダルが開いていれば、そちらが先に閉じる
-- 検査：`D:\dev\sideops_sync_verify\tagforge_bulkdel_e2e.dart`（56件。Stage の中の戻るボタン・定型文・検索・2回押しまで）・`backsweep.dart`
+- 検査：`D:\dev\40_LAB\sideops_sync_verify\tagforge_bulkdel_e2e.dart`（56件。Stage の中の戻るボタン・定型文・検索・2回押しまで）・`backsweep.dart`
 
 ## MD取り込み
 
@@ -261,7 +261,7 @@ ChatGPT・Claude・Gemini などに貼って、取り込める形の MD を作�
 
 ## 動作確認（2026-11-20）
 
-内蔵ブラウザ（`D:\dev\sideops_sync_verify\serve.js`でローカルに出す）で確かめた：見本の取り込み、選ぶ・外す、ネガティブ用の振り分け、直接入力（エスケープ・`_`の変換・二重にしない）、マウスのドラッグでの並べ替え（組み立て・ワード）、強さ・欄の移動、定型文（保存・追加・同じ語を足さない）、クリアの2回押しと元に戻す、MD取り込み（見出し・`[NEG]`・表・チェックボックス・コードの囲み・`[cat|dog]`・カンマで分ける）、取り込みの取り消し、編集の状態でのワードの編集、検索、開き直しで組み立て・定型文が残る、幅375px、SIDE-OPS のランチャーからカードを作って Stage で開く。
+内蔵ブラウザ（`D:\dev\40_LAB\sideops_sync_verify\serve.js`でローカルに出す）で確かめた：見本の取り込み、選ぶ・外す、ネガティブ用の振り分け、直接入力（エスケープ・`_`の変換・二重にしない）、マウスのドラッグでの並べ替え（組み立て・ワード）、強さ・欄の移動、定型文（保存・追加・同じ語を足さない）、クリアの2回押しと元に戻す、MD取り込み（見出し・`[NEG]`・表・チェックボックス・コードの囲み・`[cat|dog]`・カンマで分ける）、取り込みの取り消し、編集の状態でのワードの編集、検索、開き直しで組み立て・定型文が残る、幅375px、SIDE-OPS のランチャーからカードを作って Stage で開く。
 
 確認キットにも足した：`sync_e2e.dart`（ワードと定型文が別の端末に届く・DBが正しい版とストアで作られる）、`backsweep.dart`（モーダルが戻るで閉じる）、`appshots.dart`。
 

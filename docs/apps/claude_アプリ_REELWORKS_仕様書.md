@@ -5,7 +5,7 @@
 動画・画像・テキスト・BGM をタイムラインに並べて、1本の動画に書き出す動画エディタ。UI は PowerDirector 風。先天的アプリ（`builtin`）。2026-11-29 に SIDE-OPS へ組み込み。
 
 - 名前：REELWORKS（フィルムのリール＋工房。ユーザーが3案から選んだ。変えるときは`BUILTIN_APP_CHOICES`・`<title>`・カバー画像を直す）
-- ランチャー表示名：`REELWORKS`（`BUILTIN_APP_CHOICES`）。カバー画像は`apps/img/reelworks.jpg`（900×506。`D:\dev\sideops_sync_verify\cover_reelworks.dart`が`icon_src/reelworks.html`のキャンバスで描いて書き出したもの）
+- ランチャー表示名：`REELWORKS`（`BUILTIN_APP_CHOICES`）。カバー画像は`apps/img/reelworks.jpg`（900×506。`D:\dev\40_LAB\sideops_sync_verify\cover_reelworks.dart`が`icon_src/reelworks.html`のキャンバスで描いて書き出したもの）
 - 1ファイル（HTML＋CSS＋JS）。外部ライブラリなし
 - `<head>`の先頭で`sideops-theme-bridge.js`（戻るボタン・全画面の扱い）を読み込む
 - 編集の中身を自動で保存する（IndexedDB`sideops_reelworks`。素材のファイルは保存しない。下の「プロジェクトの保存」）。同期（`js/sync.js`の`DB_RULES`）には入れない＝端末ごと
@@ -13,9 +13,9 @@
 
 ### 経緯
 
-- 元は claude.ai のチャットで作った単体の HTML「かんたん動画エディタ」。2026-11-28 に Claude Code へ引き継ぎ（`D:\dev\video_editor\HANDOFF.md`。機能・内部の状態・既知の問題の詳しい記録はこちら）
+- 元は claude.ai のチャットで作った単体の HTML「かんたん動画エディタ」。2026-11-28 に Claude Code へ引き継ぎ（`D:\dev\90_ARCHIVES\stopped\video_editor\HANDOFF.md`。機能・内部の状態・既知の問題の詳しい記録はこちら）
 - 引継ぎ書ではネイティブアプリ化（Flutter など）が次の段階だったが、ユーザーの判断で白紙に。HTML 版を突き詰め、ネイティブにするかは仕上がってから決める
-- 2026-11-29「これさ、sideopsに入れてもいい？」→ 組み込み。以後の本体はこのファイル（`D:\dev\video_editor`の HTML は引き継いだ時点の控えとして残し、そちらは直さない）
+- 2026-11-29「これさ、sideopsに入れてもいい？」→ 組み込み。以後の本体はこのファイル（`D:\dev\90_ARCHIVES\stopped\video_editor`の HTML は引き継いだ時点の控えとして残し、そちらは直さない）
 
 ## 画面
 
@@ -34,7 +34,7 @@ PC（横幅 900px 以上・高さ 560px 以上）では、ツール設定パネ�
 
 ## 見た目（2026-12-01 作り直し：D 案）
 
-ユーザーの「UI（デザイン・アート面）の改修」。Claude のデザイン用キャンバスで見本を4案（A HUD・B シネマ スタジオ・C ネオン シグナル・D 作り込み版）作り、「アイコンがショボい・塗りが単調・ボタンが平面的＝洗練されていない」という指摘を受けて作り込んだ D を選んだ。見本：`D:\dev\video_editor\mockups\`（最初の3案）と Claude のデザインキャンバス（https://claude.ai/artifact/JX2mJ932ZUzfWapQcKgpGv、本人のみ閲覧）。
+ユーザーの「UI（デザイン・アート面）の改修」。Claude のデザイン用キャンバスで見本を4案（A HUD・B シネマ スタジオ・C ネオン シグナル・D 作り込み版）作り、「アイコンがショボい・塗りが単調・ボタンが平面的＝洗練されていない」という指摘を受けて作り込んだ D を選んだ。見本：`D:\dev\90_ARCHIVES\stopped\video_editor\mockups\`（最初の3案）と Claude のデザインキャンバス（https://claude.ai/artifact/JX2mJ932ZUzfWapQcKgpGv、本人のみ閲覧）。
 
 - 配色は SIDE-OPS と同じ（ほぼ黒・シアン #00f0d0・マゼンタ #ff2f6e・アンバー #ffb020）。テーマには追従しない（`--rw-*` などアプリ専用の変数。本体のテーマブリッジが上書きする `--bg`・`--panel`・`--line` 等とは名前を分けている）
 - **書体**：本文は Noto Sans JP に`font-feature-settings:"palt"`（かなを詰めて組む。IBM Plex Sans JP はかな・漢字が全角の等幅でスカスカに見えたため変えた。ユーザーの指摘）。数字・英字の見出しは Rajdhani（SIDE-OPS と同じ）。Google Fonts から読み、読めないときは端末の書体
