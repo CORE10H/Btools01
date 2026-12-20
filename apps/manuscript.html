@@ -389,6 +389,9 @@
   .step-toggle[aria-expanded="false"] { border-bottom-color: transparent; }
   .step-toggle .gt-arrow { margin-left: 4px; }
   .step-toggle[aria-expanded="false"] .gt-arrow { transform: rotate(-90deg); }
+  /* たたんだ見出しの中身のひとこと（2026-12-20）。開いているときは出さない */
+  .fold-sum:not(:empty) { font-size: 11px; color: var(--text-dim); border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+  .step-toggle[aria-expanded="true"] .fold-sum { display: none; }
   .step-block.is-legacy { border-style: dashed; border-color: var(--amber-dim); }
   .step-block.is-legacy .step-num { border-color: var(--amber-dim); color: var(--amber); font-size: 10px; }
   /* 注釈の強調（2026-10-13）：入力欄の下に同じ文字組みの層を敷き、[…]・〔〔…〕〕 の所だけ色を塗る。
@@ -785,6 +788,7 @@
     .fav-chip-txt { display: none; } /* 狭い画面では「★」だけ（検索・並び順と1行に収める） */
     .nc-foot { justify-content: flex-start; max-width: none; }
     .step-hint { padding-left: 40px; } /* 工程の説明はスマホでも出す（何をする工程かが導線になる。2026-11-06） */
+    .step-toggle .fold-sum:not(:empty) { order: 6; margin: 2px 0 0 40px; } /* たたんだ見出しのひとことは、スマホでは説明の下の行に（折り返して番号の下に来ないように。2026-12-20） */
     .shelf-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 18px 12px; }
     .reader-inner { padding: 20px 16px 48px; }
     .reader-title { font-size: 21px; }
@@ -987,8 +991,8 @@
           <div class="ms-pane" id="paneDesign" data-pane="design" role="tabpanel" aria-labelledby="tabDesign">
 
           <div class="step-block" id="stepNeta">
-            <div class="step-head"><span class="step-num">1</span><span class="step-title">元になるネタ</span><span class="step-hint">複数選べます</span></div>
-            <div class="step-body">
+            <button type="button" class="step-head step-toggle" data-fold="neta" aria-expanded="false" aria-controls="foldNeta"><span class="step-num">1</span><span class="step-title">元になるネタ</span><span class="step-hint">複数選べます</span><span class="fold-sum" id="foldSum_neta"></span><span class="gt-arrow" aria-hidden="true">▼</span></button>
+            <div class="step-body fold-body" id="foldNeta">
               <div class="neta-attached" id="wNetaList"></div>
               <div class="compose-row">
                 <select class="field-select" id="wNetaAddSelect" aria-label="追加するネタ"></select>
@@ -998,8 +1002,8 @@
           </div>
 
           <div class="step-block" id="stepPlot">
-            <div class="step-head"><span class="step-num">2</span><span class="step-title">設定とプロット</span><span class="step-hint">作品全体の設計図</span></div>
-            <div class="step-body">
+            <button type="button" class="step-head step-toggle" data-fold="plot" aria-expanded="false" aria-controls="foldPlot"><span class="step-num">2</span><span class="step-title">設定とプロット</span><span class="step-hint">作品全体の設計図</span><span class="fold-sum" id="foldSum_plot"></span><span class="gt-arrow" aria-hidden="true">▼</span></button>
+            <div class="step-body fold-body" id="foldPlot">
               <div class="compose-row ai-row">
                 <select class="field-select" id="tplSel_plot" aria-label="プロット用テンプレート"></select>
                 <button type="button" class="btn primary" data-compose="plot">プロンプトを作る</button>
@@ -1016,8 +1020,8 @@
 
           <div class="ms-pane" id="paneAssets" data-pane="assets" role="tabpanel" aria-labelledby="tabAssets">
           <div class="step-block" id="stepAssets">
-            <div class="step-head"><span class="step-num">3</span><span class="step-title">素材をまとめて作る</span><span class="step-hint">画像生成プロンプト（人物・キービジュアル・各章）と作品紹介</span></div>
-            <div class="step-body">
+            <button type="button" class="step-head step-toggle" data-fold="assets" aria-expanded="false" aria-controls="foldAssets"><span class="step-num">3</span><span class="step-title">素材をまとめて作る</span><span class="step-hint">画像生成プロンプト（人物・キービジュアル・各章）と作品紹介</span><span class="fold-sum" id="foldSum_assets"></span><span class="gt-arrow" aria-hidden="true">▼</span></button>
+            <div class="step-body fold-body" id="foldAssets">
               <div class="compose-row ai-row">
                 <select class="field-select" id="tplSel_assets" aria-label="素材用テンプレート"></select>
                 <button type="button" class="btn primary" data-compose="assets">プロンプトを作る</button>
@@ -1031,15 +1035,15 @@
           </div>
 
           <div class="step-block" id="stepLore">
-            <div class="step-head"><span class="step-num">4</span><span class="step-title">設定集</span><span class="step-hint">人物・場所・アイテムなど。人物ごとに画像生成プロンプトと画像</span></div>
-            <div class="step-body">
+            <button type="button" class="step-head step-toggle" data-fold="lore" aria-expanded="false" aria-controls="foldLore"><span class="step-num">4</span><span class="step-title">設定集</span><span class="step-hint">人物・場所・アイテムなど。人物ごとに画像生成プロンプトと画像</span><span class="fold-sum" id="foldSum_lore"></span><span class="gt-arrow" aria-hidden="true">▼</span></button>
+            <div class="step-body fold-body" id="foldLore">
               <div class="lore-grid" id="loreList"></div>
             </div>
           </div>
 
           <div class="step-block" id="stepVisual">
-            <div class="step-head"><span class="step-num">5</span><span class="step-title">作品ビジュアル</span><span class="step-hint">キービジュアルの画像生成プロンプト・表紙（縦）・カバー（横16:9）</span></div>
-            <div class="step-body">
+            <button type="button" class="step-head step-toggle" data-fold="visual" aria-expanded="false" aria-controls="foldVisual"><span class="step-num">5</span><span class="step-title">作品ビジュアル</span><span class="step-hint">キービジュアルの画像生成プロンプト・表紙（縦）・カバー（横16:9）</span><span class="fold-sum" id="foldSum_visual"></span><span class="gt-arrow" aria-hidden="true">▼</span></button>
+            <div class="step-body fold-body" id="foldVisual">
               <div>
                 <div class="field-label"><span class="grow">キービジュアルの画像生成プロンプト（③ で入ります・直接書いても可）</span><button type="button" class="undo-btn is-hidden" data-undo="kvPrompt"></button><button type="button" class="btn small" data-copy-el="wKvPrompt" data-copy-label="キービジュアルの画像生成プロンプト">コピー</button></div>
                 <textarea class="field-textarea" id="wKvPrompt" rows="4" placeholder="画像生成AIに貼るプロンプト"></textarea>
@@ -1064,8 +1068,8 @@
           </div>
 
           <div class="step-block" id="stepSynopsis">
-            <div class="step-head"><span class="step-num">6</span><span class="step-title">作品の概要</span><span class="step-hint">宣伝・紹介に使う文章。{{概要}} で差し込めます</span></div>
-            <div class="step-body">
+            <button type="button" class="step-head step-toggle" data-fold="synopsis" aria-expanded="false" aria-controls="foldSynopsis"><span class="step-num">6</span><span class="step-title">作品の概要</span><span class="step-hint">宣伝・紹介に使う文章。{{概要}} で差し込めます</span><span class="fold-sum" id="foldSum_synopsis"></span><span class="gt-arrow" aria-hidden="true">▼</span></button>
+            <div class="step-body fold-body" id="foldSynopsis">
               <div class="compose-row ai-row">
                 <select class="field-select" id="tplSel_synopsis" aria-label="作品の概要用テンプレート"></select>
                 <button type="button" class="btn primary" data-compose="synopsis">プロンプトを作る</button>
@@ -1152,8 +1156,8 @@
           </div>
 
           <div class="step-block" id="stepChImg">
-            <div class="step-head"><span class="step-num">9</span><span class="step-title">章の画像</span><span class="step-hint">タイトル画像・挿絵（横16:9）</span></div>
-            <div class="step-body">
+            <button type="button" class="step-head step-toggle" data-fold="chimg" aria-expanded="false" aria-controls="foldChimg"><span class="step-num">9</span><span class="step-title">章の画像</span><span class="step-hint">タイトル画像・挿絵（横16:9）</span><span class="fold-sum" id="foldSum_chimg"></span><span class="gt-arrow" aria-hidden="true">▼</span></button>
+            <div class="step-body fold-body" id="foldChimg">
               <div>
                 <div class="field-label"><span class="grow">この章のタイトル画像の生成プロンプト（③ で入ります・直接書いても可）</span><button type="button" class="undo-btn is-hidden" data-undo="chImgPrompt"></button><button type="button" class="btn small" data-copy-el="chImgPrompt" data-copy-label="章のタイトル画像の生成プロンプト">コピー</button></div>
                 <textarea class="field-textarea" id="chImgPrompt" rows="4" placeholder="画像生成AIに貼るプロンプト"></textarea>
@@ -1171,8 +1175,8 @@
           </div>
 
           <div class="step-block" id="stepPub">
-            <div class="step-head"><span class="step-num">10</span><span class="step-title">この章の公開</span><span class="step-hint">note等で公開したら記録</span></div>
-            <div class="step-body">
+            <button type="button" class="step-head step-toggle" data-fold="pub" aria-expanded="false" aria-controls="foldPub"><span class="step-num">10</span><span class="step-title">この章の公開</span><span class="step-hint">note等で公開したら記録</span><span class="fold-sum" id="foldSum_pub"></span><span class="gt-arrow" aria-hidden="true">▼</span></button>
+            <div class="step-body fold-body" id="foldPub">
               <div class="pub-row">
                 <div>
                   <div class="field-label"><span>公開URL（任意）</span></div>
@@ -4253,6 +4257,7 @@
       chNoteId.textContent = ch.noteId ? `note記事ID：${ch.noteId}` : (ch.publishUrl && isValidUrl(ch.publishUrl) ? 'note記事のURLではないため、記事IDは記録されません' : '');
     }
     refreshUndoButtons();
+    renderFoldSums(w, ch);
     bookState.classList.toggle('is-book', w.isBook);
     bookState.textContent = w.isBook ? `本棚に登録済み（${formatDateTime(w.bookAt)}）` : '';
     bookBtn.textContent = w.isBook ? '本棚から外す' : '本棚に登録';
@@ -4373,6 +4378,7 @@
     const tab = tabOfEl(el);
     if (tab && tab !== currentTab) await showTab(tab, { noFlush: true, scroll: false });
     if (t.chapterId && t.chapterId !== currentChapterId && getChapter(t.chapterId)) await selectChapter(t.chapterId);
+    openFoldOf(el); openFoldOf((t.focus && $(t.focus)) || null); // たたんだ工程なら開いてから移る（2026-12-20）
     const sc = viewEls.work.querySelector('.scroll-area');
     const frame = el.closest('.ch-layout .ch-frame');
     if (frame && window.matchMedia('(min-width: 641px)').matches) {
@@ -4537,14 +4543,14 @@
   $('copyTagsBtn2').addEventListener('click', (e) => copyTags(e.currentTarget));
   $('heroCoverBtn').addEventListener('click', () => goToStep({ step: 'stepVisual', focusSel: '.img-slot[data-slot="cover"] [data-img-act="pick"]' }));
 
-  /* ---- たたむ（2026-10-10。いまは「11 要約」だけ） ----
+  /* ---- たたむ（2026-10-10。2026-12-20 から ①〜⑥・⑨・⑩・⑪。ユーザー：「①〜⑥は最初、畳んでおけますか？ついでに⑨⑩も」） ----
      たたんだかどうかは作品ごとではなく、端末ごとに覚える（localStorage。同期しない。使えない環境ではその場だけ）。
      大きい段（作品の土台・章・本棚と書き出し）のたたむは、2026-11 に工程タブへ置き換えた。以前に覚えた base・chapter・book の値は
      「知らない見出し」として読み飛ばす（消さなくてよい） */
   const FOLD_KEY = 'sideops_manuscript_fold';
-  const FOLD_GROUPS = { summary: 'この章の要約' };
-  // はじめからたたんでおくもの（要約は 2026-10-12 から予備。今の流れでは使わない）
-  const FOLD_DEFAULT = { summary: true };
+  const FOLD_GROUPS = { neta: '元になるネタ', plot: '設定とプロット', assets: '素材をまとめて作る', lore: '設定集', visual: '作品ビジュアル', synopsis: '作品の概要', chimg: '章の画像', pub: 'この章の公開', summary: 'この章の要約' };
+  // はじめからたたんでおくもの（要約は 2026-10-12 から予備。今の流れでは使わない）。開いた・たたんだは工程ごとに端末で覚える（全作品で共通）
+  const FOLD_DEFAULT = { neta: true, plot: true, assets: true, lore: true, visual: true, synopsis: true, chimg: true, pub: true, summary: true };
   const foldSet = {}; // 端末に覚えた値（既定と違うものだけ）
   try {
     const v = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}');
@@ -4566,6 +4572,32 @@
   }
   document.querySelectorAll('[data-fold]').forEach((b) => b.addEventListener('click', () => setFold(b.dataset.fold, !isFolded(b.dataset.fold))));
   applyFold();
+  // el がたたんだ工程の中にあれば開く（「そこへ移動」・点検・検索の結果から移るとき。たたんだ中を選んで何も見えない、を防ぐ）
+  function openFoldOf(el) {
+    if (!el || !el.closest) return;
+    const own = el.matches('.step-block') ? el.querySelector(':scope > [data-fold]') : null; // 工程そのもの（stepPlot など）へ移るとき
+    if (own && isFolded(own.dataset.fold)) { setFold(own.dataset.fold, false); return; }
+    const body = el.closest('.fold-body');
+    const btn = body && document.querySelector(`[data-fold][aria-controls="${body.id}"]`);
+    if (btn && isFolded(btn.dataset.fold)) setFold(btn.dataset.fold, false);
+  }
+  // たたんだ見出しに出す、中身のひとこと（2026-12-20。開いているときは出さない＝CSS）
+  function renderFoldSums(w, ch) {
+    const put = (g, t) => { const e = $('foldSum_' + g); if (e) e.textContent = t; };
+    const chars = (v) => (v && v.trim() ? countChars(v).toLocaleString() + '字' : 'まだなし');
+    const chs = chaptersOf(w.id), lores = loreOf(w.id);
+    put('neta', w.netaIds.length ? `ネタ${w.netaIds.length}件` : 'まだなし');
+    put('plot', chars(w.plot));
+    const prompts = (w.kvPrompt.trim() ? 1 : 0) + chs.filter((c) => c.imgPrompt.trim()).length + lores.filter((l) => l.imgPrompt.trim()).length;
+    put('assets', prompts ? `画像生成プロンプト${prompts}件` : 'まだなし');
+    const loreImgs = lores.filter((l) => images.has(imgId(l.id, 'img'))).length;
+    put('lore', lores.length ? `${lores.length}項目${loreImgs ? `（画像${loreImgs}）` : ''}` : 'まだなし');
+    const vis = [w.kvPrompt.trim() ? 'プロンプト' : '', images.has(imgId(w.id, 'kv')) ? '表紙' : '', images.has(imgId(w.id, 'cover')) ? 'カバー' : ''].filter(Boolean);
+    put('visual', vis.length ? vis.join('・') + 'あり' : 'まだなし');
+    put('synopsis', chars(w.synopsis));
+    put('chimg', ch ? [images.has(imgId(ch.id, 'img')) ? '画像あり' : '画像なし', ch.imgPrompt.trim() ? 'プロンプトあり' : ''].filter(Boolean).join('・') : '');
+    put('pub', ch && ch.publishUrl && isValidUrl(ch.publishUrl) ? '公開済み' + (ch.publishedAt ? `（${ch.publishedAt}）` : '') : 'まだ');
+  }
 
   // ---- 1 ネタ ----
   function renderWorkNeta(w) {
@@ -6045,7 +6077,6 @@
       if (tab && tab !== currentTab) await showTab(tab, { scroll: false });
     } else if (g.kind === 'c') {
       if (currentTab !== 'text') await showTab('text', { scroll: false });
-      if (g.field === 'summary' && isFolded('summary')) setFold('summary', false);
       if (currentChapterId !== g.rec.id) await selectChapter(g.rec.id);
       el = { title: chTitle, memo: chMemo, final: chFinal, imgPrompt: chImgPrompt, summary: chSummary, body: chBody, outline: chOutline }[g.field];
     } else if (g.kind === 'l') {
@@ -6053,7 +6084,7 @@
       await openLoreModal(g.rec);
       el = { name: loreName, body: loreBody, imgPrompt: loreImgPrompt }[g.field];
     }
-    if (el) focusMatch(el, pos, len);
+    if (el) { openFoldOf(el); focusMatch(el, pos, len); } // たたんだ工程の中なら開く（2026-12-20 から ⑪ 要約だけでなく ①〜⑥・⑨・⑩ も）
   });
   // 入力欄の中で pos の文字が何pxの高さにあるか（同じ文字組みの見えない箱で測る）
   function caretTop(ta, pos) {
