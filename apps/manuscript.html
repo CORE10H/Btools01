@@ -398,9 +398,9 @@
      入力欄の文字はそのまま上に見える（日本語の変換中の文字も見える）。注釈がなければ何も塗らない */
   .hl-wrap { position: relative; }
   .hl-wrap > textarea { position: relative; z-index: 1; display: block; background: transparent !important; }
-  .hl-back { position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: transparent; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; border: 1px solid transparent; box-sizing: border-box; background: var(--field-bg); }
+  .hl-back { position: absolute; inset: 0; overflow: hidden; scrollbar-color: transparent transparent; pointer-events: none; color: transparent; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; border: 1px solid transparent; box-sizing: border-box; background: var(--field-bg); }
   .modal-body .hl-back { background: var(--bg-alt); }
-  .hl-back mark { color: transparent; border-radius: 2px; }
+  .hl-back mark { position: absolute; color: transparent; border-radius: 2px; } /* 文字の位置を測って置く色の箱（hlRender） */
   .hl-back mark.an-sq, .rt-an-sq { background: var(--amber-dim); background: color-mix(in srgb, var(--amber) 48%, transparent); box-shadow: 0 0 0 1px var(--amber); }
   .hl-back mark.an-dk, .rt-an-dk { background: var(--magenta-dim); background: color-mix(in srgb, var(--magenta) 48%, transparent); box-shadow: 0 0 0 1px var(--magenta); }
   /* note の有料ラインの文「このラインより上のエリアが無料で表示されます。」（2026-11-08）：消し忘れの印。赤紫の斜めの縞で、〔〔 〕〕 と見分ける */
@@ -5817,7 +5817,8 @@
   /* =====================================================================
      注釈の強調（2026-10-13）：[…] と 〔〔…〕〕 を、記号ごと色で強調する
      入力欄（textarea）の文字には色を付けられないので、同じ文字組みの層（.hl-back）を入力欄の下に敷き、
-     注釈の所だけ <mark> で色を塗る（よく使われる「textarea の中を強調する」方法）。入力欄の文字はそのまま上に見える
+     注釈の所に色の箱を置く（よく使われる「textarea の中を強調する」方法）。入力欄の文字はそのまま上に見える
+     （2026-12-21〜 層の文字は区切らず、箱は Range で測った位置に置く。hlRender）
      - [ ] は1行の中だけ（閉じていない [ で、その先が全部塗られないように）。〔〔 〕〕 は複数行でもよい（2000字まで）
   ===================================================================== */
   //   2026-11-08〜 note の有料ラインの文（過去の記事を写すと混ざる）も、消し忘れの印として同じ仕組みで強調する
@@ -5825,16 +5826,12 @@
   const ANNOT_RE = new RegExp('\\[[^\\[\\]\\n]{0,200}\\]|〔〔[\\s\\S]{0,2000}?〕〕|' + PAYWALL_TEXT + '。?', 'g');
   const annotList = (text) => String(text || '').match(ANNOT_RE) || [];
   const annotKind = (s) => (s[0] === '[' ? 'sq' : s[0] === '〔' ? 'dk' : 'pw'); // sq＝[ ]・dk＝〔〔 〕〕・pw＝有料ラインの文
-  function annotHtml(text) {
-    let out = '', last = 0, m, found = false;
+  // 注釈の位置の並び：[{ at, len, kind }]
+  function annotSpans(text) {
+    const out = []; let m;
     ANNOT_RE.lastIndex = 0;
-    while ((m = ANNOT_RE.exec(text))) {
-      found = true;
-      out += escapeHtml(text.slice(last, m.index)) + `<mark class="an-${annotKind(m[0])}">${escapeHtml(m[0])}</mark>`;
-      last = m.index + m[0].length;
-    }
-    // 末尾が改行のとき、入力欄には空の行が1つあるので、層にも行を作る
-    return found ? out + escapeHtml(text.slice(last)) + (text.endsWith('\n') ? ' ' : '') : '';
+    while ((m = ANNOT_RE.exec(text))) out.push({ at: m.index, len: m[0].length, kind: annotKind(m[0]) });
+    return out;
   }
   // 文字組みに関わる見た目を写す（強調の層・カーソル位置の計測で使う）
   const TEXT_STYLE_PROPS = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'wordSpacing', 'tabSize', 'textIndent', 'textTransform', 'fontFeatureSettings', 'fontKerning', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth'];
@@ -5848,15 +5845,40 @@
   function hlRender(h) {
     h.queued = false;
     const v = h.ta.value;
-    const html = annotHtml(v);
-    if (html === h.last && !h.force) { h.back.scrollTop = h.ta.scrollTop; return; }
-    h.force = false; h.last = html;
-    h.back.innerHTML = html;
-    if (!html) return;
+    if (v === h.last && !h.force) { h.back.scrollTop = h.ta.scrollTop; return; }
+    h.force = false; h.last = v;
+    const spans = annotSpans(v);
+    if (!spans.length) { h.back.textContent = ''; return; }
+    // 2026-12-21〜：層には素の文字だけを入れ（1つの文字のかたまり＝入力欄と同じ折り返し）、色の箱は文字の位置を測って上に置く。
+    //   以前は注釈を <mark> で包んでいたが、文字が区切られると字幅の端数の足し方が変わり、行の幅ぎりぎりの所で
+    //   入力欄と折り返しが1行食い違うことがあった（そこから下の強調がすべて1行ずれた）
+    h.back.textContent = v + (v.endsWith('\n') ? ' ' : ''); // 末尾が改行のとき、入力欄には空の行が1つあるので、層にも行を作る
     const cs = copyTextStyles(h.ta, h.back);
-    // 入力欄にスクロールバーが出ていれば、その幅だけ層の右の余白を広げる（折り返しの位置をそろえる）
-    const sb = h.ta.offsetWidth - h.ta.clientWidth - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
-    h.back.style.paddingRight = (parseFloat(cs.paddingRight) + Math.max(0, sb)) + 'px';
+    // 入力欄にスクロールバーが出ていれば、層にも同じスクロールバーを付ける（見えない色。.hl-back）。
+    //   2026-12-21〜：以前はバーの幅を offsetWidth − clientWidth（整数）で測って右の余白に足していたが、
+    //   欄の幅に端数（596.4px など）があると 1px 弱くい違い、どこか1行だけ折り返しが変わって、そこから下の強調が1行ずつずれた
+    h.back.style.overflowY = h.ta.offsetWidth - h.ta.clientWidth - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth) > 0 ? 'scroll' : 'hidden';
+    // 歯止め：層の下に欄の高さぶんの余白を足し、欄をいちばん下まで回しても層が回りきれずに止まる（下へずれる）ことがないようにする
+    h.back.style.paddingBottom = (parseFloat(cs.paddingBottom) + h.ta.clientHeight) + 'px';
+    h.back.scrollTop = 0; h.back.scrollLeft = 0;
+    // 色の箱：注釈の文字の範囲（Range）の行ごとの四角に合わせて、層の中に置く（層といっしょにスクロールする）
+    const node = h.back.firstChild, base = h.back.getBoundingClientRect();
+    const ox = base.left + parseFloat(cs.borderLeftWidth), oy = base.top + parseFloat(cs.borderTopWidth);
+    const frag = document.createDocumentFragment(), r = document.createRange();
+    spans.forEach((s) => {
+      r.setStart(node, s.at); r.setEnd(node, s.at + s.len);
+      let first = true;
+      for (const q of r.getClientRects()) {
+        if (q.width < 0.5) continue; // 改行だけの所
+        const mk = document.createElement('mark');
+        mk.className = 'an-' + s.kind;
+        if (first) mk.dataset.text = v.substr(s.at, s.len); else mk.dataset.cont = '1'; // 何を塗ったか（確かめる道具が読む）。2行目からは続きの印
+        first = false;
+        mk.style.cssText = `left:${q.left - ox}px;top:${q.top - oy}px;width:${q.width}px;height:${q.height}px`;
+        frag.appendChild(mk);
+      }
+    });
+    h.back.appendChild(frag);
     h.back.scrollTop = h.ta.scrollTop; h.back.scrollLeft = h.ta.scrollLeft;
   }
   function hlSchedule(h, force) {
@@ -5887,6 +5909,8 @@
   }
   ['wPlot', 'wSynopsis', 'wKvPrompt', 'chFinal', 'chImgPrompt', 'chSummary', 'chBody', 'chOutline', 'loreBody', 'loreImgPrompt', 'netaBody'].forEach((id) => setupHighlight($(id)));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => hlAll.forEach((h) => hlSchedule(h, true))); // 字体が読み込まれると幅が変わる
+  // 色の箱は測った位置に置くので、あとから字体の一部（文字の種類ごとに分けて届く）が読み込まれたときも描き直す（2026-12-21〜）
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => hlAll.forEach((h) => hlSchedule(h, true)));
   // 閲覧の画面：文字を注釈とそれ以外に分けて入れる（textContent と span だけで組む）
   //   hits（2026-11-15〜。ネタの中を探す）：[始め, 終わり] の並び。その所を <mark class="kw-hit" data-hit="番号"> で包む
   //   （注釈をまたぐ一致は、注釈の内と外で2つの mark に分かれる。番号は同じ）
