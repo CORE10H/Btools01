@@ -1652,7 +1652,8 @@
     genrecover: { name: 'cover', label: 'ジャンルの表紙', ratio: 16 / 9 },
   };
   const WORK_UNDO = ['plot', 'synopsis', 'kvPrompt']; // 1世代退避のうち、作品が持つ欄
-  const CHAPTER_UNDO = ['body', 'summary', 'final', 'imgPrompt']; // 章が持つ欄（設定集の項目は imgPrompt だけ）
+  const CHAPTER_UNDO = ['body', 'summary', 'final', 'imgPrompt']; // 章が持つ欄
+  const LORE_UNDO = ['imgPrompt', 'body']; // 設定集の項目が持つ欄（body＝説明。UNDO_FIELDS と合わせる）
   const AS_MAX_CHAPTER = 100; // 振り分けで作れる章の番号の上限
   const UNCAT = '__uncat'; // ネタ帳で「未分類」を開いている状態
   const NETA_IMPORT_MAX = 500;
@@ -2481,7 +2482,7 @@
     if (!x || !validId(x.id) || !validId(x.workId)) return null;
     return {
       id: x.id, workId: x.workId, kind: LORE_KINDS[x.kind] ? x.kind : 'other',
-      name: str(x.name, 100), body: str(x.body, 100000), imgPrompt: str(x.imgPrompt, 100000), undo: normalizeUndo(x.undo, ['imgPrompt']), createdAt: num(x.createdAt), updatedAt: num(x.updatedAt),
+      name: str(x.name, 100), body: str(x.body, 100000), imgPrompt: str(x.imgPrompt, 100000), undo: normalizeUndo(x.undo, LORE_UNDO), createdAt: num(x.createdAt), updatedAt: num(x.updatedAt),
     };
   }
   function normalizeTpl(x) {
