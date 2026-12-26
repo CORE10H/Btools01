@@ -54,9 +54,9 @@ input[type=color]{border-radius:9px}
 .hdr .nm span{font-size:12px;font-weight:700;color:#e6edf1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hdr .nm small{font-size:10px;color:var(--faint);white-space:nowrap}
 .hdr .sp{flex:1}
-.hdr #hdrExport{height:38px;min-height:0;padding:0 15px;border-radius:11px;white-space:nowrap;flex:none}
-@media (max-width:400px){.hdr #hdrExport{padding:0 11px}.hdr .warnchip{padding:0 8px}}
-.hdr #hdrExport svg{width:16px;height:16px}
+.hdr #addBtn{width:44px;height:40px;min-height:0;padding:0;justify-content:center;border-radius:11px;flex:none}
+.hdr #addBtn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.hdr #addBtn[aria-expanded=true]{color:var(--acc)}
 /* プレビュー */
 .stage{grid-area:stage;display:flex;align-items:center;justify-content:center;padding:6px 12px;min-height:0}
 canvas{max-width:100%;max-height:100%;display:block;background:#000;border-radius:10px;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 18px 40px rgba(0,0,0,.65),0 0 60px rgba(0,240,208,.05)}
@@ -154,6 +154,9 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000;border-radiu
 .row .rl .ri{flex:none;width:28px;height:28px;border-radius:9px;display:none;align-items:center;justify-content:center;color:var(--ink2);background:var(--btn);box-shadow:var(--hi)}
 .row .rl .ri svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .row output{justify-self:end;min-width:50px;padding:3px 6px;border-radius:7px;text-align:center;background:var(--well);box-shadow:var(--well-sh);font:700 13px var(--f-num);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.row output[role=button]{cursor:text;min-height:30px;display:flex;align-items:center;justify-content:center;border-bottom:1px dashed rgba(0,240,208,.45)}
+.row output[role=button]:hover,.row output[role=button]:focus-visible{color:var(--acc);outline:none;box-shadow:var(--well-sh),0 0 0 1px var(--acc)}
+.row output input.nume{width:50px;min-width:0;min-height:0;height:24px;padding:0;border:0;border-radius:4px;background:transparent;box-shadow:none;color:var(--acc);font:700 13px var(--f-num);text-align:center;outline:none}
 .row>span:last-child:not(.rl){min-width:0}
 /* スライダー：くぼんだ溝・光る中身・白い玉 */
 input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;margin:0;--p:50%}
@@ -171,13 +174,20 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 .ribbon .sep{flex:none;width:1px;align-self:stretch;background:var(--rw-line);margin:8px 4px}
 .ribbon .ctx{flex:none;align-self:center;padding:0 8px 0 6px;font:700 11px var(--f-num);letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}
 .hidden{display:none!important}
-/* ⚙メニュー */
+/* ☰メニュー */
 #memBox .bar{height:6px;border-radius:3px;background:#070b10;box-shadow:inset 0 1px 2px rgba(0,0,0,.8);overflow:hidden;margin:4px 0}#memBox .bar i{display:block;height:100%}#memBox small{color:var(--dim)}
-/* ⚙メニューはヘッダーの下に出す（再生バーの上に出すと、画面の上で切れるため） */
-#addMenu{position:fixed;right:10px;top:max(58px,calc(env(safe-area-inset-top) + 52px));width:min(320px,calc(100vw - 20px));max-height:calc(100dvh - 70px);overflow:auto;display:none;flex-direction:column;gap:6px;padding:12px;z-index:22;border-radius:16px;background:var(--surf);border:1px solid rgba(255,255,255,.07);box-shadow:var(--hi),0 16px 40px rgba(0,0,0,.7)}
+/* ☰メニューはヘッダーの下に出す（再生バーの上に出すと、画面の上で切れるため） */
+#addMenu{position:fixed;right:14px;top:max(58px,calc(env(safe-area-inset-top) + 52px));width:min(320px,calc(100vw - 20px));max-height:calc(100dvh - 70px);overflow:auto;display:none;flex-direction:column;gap:6px;padding:12px;z-index:22;border-radius:16px;background:var(--surf);border:1px solid rgba(255,255,255,.07);box-shadow:var(--hi),0 16px 40px rgba(0,0,0,.7)}
 #addMenu.open{display:flex}
-#addMenu .mh{font:700 10px var(--f-num);letter-spacing:.14em;text-transform:uppercase;color:var(--acc);margin-top:8px;padding-top:8px;border-top:1px solid var(--rw-line)}
-#addMenu .mh:first-child{margin-top:0;padding-top:0;border-top:0}
+#addMenu details{border-radius:11px;background:rgba(255,255,255,.025);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
+#addMenu summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 14px;font-size:14px;font-weight:700;cursor:pointer;list-style:none;border-radius:11px;-webkit-user-select:none;user-select:none}
+#addMenu summary::-webkit-details-marker{display:none}
+#addMenu summary::after{content:"";width:7px;height:7px;margin-right:3px;border:solid var(--dim);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg);transition:transform .15s}
+#addMenu details[open]>summary{color:var(--acc)}#addMenu details[open]>summary::after{transform:translateY(2px) rotate(225deg);border-color:var(--acc)}
+#addMenu summary:hover{background:rgba(255,255,255,.04)}#addMenu summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+#addMenu .mb{display:flex;flex-direction:column;gap:7px;padding:2px 12px 12px}
+#addMenu .ml{font-size:11.5px;color:var(--dim);margin-top:3px}
+#addMenu .mr{display:flex;gap:6px;align-items:center}#addMenu .mr select{flex:1}#addMenu .mr input{width:44px;height:38px;padding:2px;background:none;border:1px solid var(--rw-line);border-radius:6px}
 #addMenu select{width:100%}
 #addMenu button{justify-content:flex-start}
 #toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);padding:9px 16px;border-radius:12px;font-size:13px;display:none;z-index:20;background:rgba(10,16,23,.92);backdrop-filter:blur(8px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 10px 30px rgba(0,0,0,.6)}
@@ -225,8 +235,37 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
   <div class="nm"><b>Reelworks</b><span id="hdrProj">新しいプロジェクト</span></div>
   <button id="hdrMissing" class="warnchip hidden" title="つながっていない素材をつなぎ直す"></button>
   <span class="sp"></span>
-  <button id="hdrExport" class="pri" disabled><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>書き出し</button>
+  <button id="addBtn" title="メニュー" aria-label="メニュー" aria-haspopup="true" aria-expanded="false" aria-controls="addMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
+<div id="addMenu">
+  <details><summary>プロジェクト</summary><div class="mb">
+    <button data-add="p">プロジェクト一覧</button><button data-add="r">素材をつなぎ直す</button>
+    <div class="ml">書き出しの方式</div>
+    <select id="exMode" aria-label="書き出しの方式"><option value="auto">速い方式（コマ落ちなし）</option><option value="rt">再生しながら録る（従来）</option></select>
+    <button id="export" class="pri" disabled>動画を書き出す</button>
+  </div></details>
+  <details><summary>画面</summary><div class="mb">
+    <div class="ml">比率</div>
+    <select id="ratio" aria-label="画面の比率"><option value="1280x720">16:9 横</option><option value="720x1280">9:16 縦</option><option value="1080x1080">1:1 正方形</option></select>
+    <div class="ml">余白（黒帯）の背景</div>
+    <div class="mr"><select id="bgMode" aria-label="余白の背景"><option value="color">単色</option><option value="blur">ぼかし</option></select><input type="color" id="bgColor" value="#000000" aria-label="余白の色"></div>
+    <div id="bgDimRow" style="display:none"><div class="ml">ぼかし背景の暗さ</div><input type="range" id="bgDim" min="0" max="85" value="50" style="width:100%"></div>
+  </div></details>
+  <details><summary>素材</summary><div class="mb">
+    <button data-add="v">動画・画像を追加</button><button data-add="t">テキストを追加</button><button data-add="n">声を追加</button><button data-add="m">BGM を追加</button>
+  </div></details>
+  <details><summary>音声</summary><div class="mb">
+    <div class="ml">抜き出す形式</div>
+    <select id="exFmt" aria-label="抜き出す形式"><option value="m4a">M4A（小さい・AAC）</option><option value="wav">WAV（劣化なし・大きい）</option></select>
+    <button data-add="x">動画から音声を抜き出す</button>
+  </div></details>
+  <details><summary>画像</summary><div class="mb">
+    <button data-add="f">今のコマを画像で保存（PNG）</button>
+  </div></details>
+  <details><summary>メモリ表示</summary><div class="mb">
+    <div id="memBox" style="font-size:12px;line-height:1.5"></div>
+  </div></details>
+</div>
 <div class="stage" id="stage"><canvas id="cv" width="1280" height="720"></canvas></div>
 <div class="trans">
   <button id="toStart" class="ic" title="先頭へ" aria-label="先頭へ"><svg viewBox="0 0 24 24"><path class="du" d="M18 6.2v11.6a1 1 0 01-1.6.8l-7.6-5.8a1 1 0 010-1.6l7.6-5.8a1 1 0 011.6.8z"/><path d="M18 6.2v11.6a1 1 0 01-1.6.8l-7.6-5.8a1 1 0 010-1.6l7.6-5.8a1 1 0 011.6.8zM6 5v14"/></svg></button>
@@ -235,27 +274,6 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
   <button id="undo" class="ic ud" title="元に戻す（Ctrl+Z）" aria-label="元に戻す" disabled><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>
   <button id="redo" class="ic ud" title="やり直す（Ctrl+Y）" aria-label="やり直す" disabled><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button>
   <div class="zoom"><button id="zOut" class="zb" aria-label="縮小">－</button><input type="range" id="zoom" min="5" max="400" value="50" aria-label="ズーム"><button id="zIn" class="zb" aria-label="拡大">＋</button></div>
-  <button id="addBtn" class="ic" title="メニュー" aria-label="メニュー"><svg viewBox="0 0 24 24"><path class="du" d="M4 4h16v5H4zM4 15h16v5H4z"/><path d="M4 6.5h9M17.5 6.5H20M4 17.5h3.5M11.5 17.5H20"/><circle cx="15.5" cy="6.5" r="2.2"/><circle cx="9.5" cy="17.5" r="2.2"/></svg></button>
-  <div id="addMenu">
-    <div class="mh">素材を追加</div>
-    <button data-add="v">動画・画像</button><button data-add="t">テキスト</button><button data-add="n">声</button><button data-add="m">BGM</button>
-    <div class="mh">画面の比率</div>
-    <select id="ratio"><option value="1280x720">16:9 横</option><option value="720x1280">9:16 縦</option><option value="1080x1080">1:1 正方形</option></select>
-    <div class="mh">余白（黒帯）の背景</div>
-    <div style="display:flex;gap:6px;align-items:center"><select id="bgMode" style="flex:1"><option value="color">単色</option><option value="blur">ぼかし</option></select><input type="color" id="bgColor" value="#000000" style="width:44px;height:38px;padding:2px;background:none;border:1px solid var(--rw-line);border-radius:6px"></div>
-    <div id="bgDimRow" style="display:none"><div class="mh">ぼかし背景の暗さ</div><input type="range" id="bgDim" min="0" max="85" value="50" style="width:100%"></div>
-    <div class="mh">プロジェクト（編集の中身は自動で保存）</div>
-    <button data-add="p">プロジェクト一覧</button><button data-add="r">素材をつなぎ直す</button>
-    <div class="mh">音声</div>
-    <div style="display:flex;gap:6px;align-items:center"><span style="font-size:12px;color:var(--dim)">形式</span><select id="exFmt" style="flex:1"><option value="m4a">M4A（小さい・AAC）</option><option value="wav">WAV（劣化なし・大きい）</option></select></div>
-    <button data-add="x">動画から音声を抜き出す</button>
-    <div class="mh">メモリの目安</div>
-    <div id="memBox" style="font-size:12px;line-height:1.5"></div>
-    <div class="mh">画像</div>
-    <button data-add="f">今のコマを画像で保存（PNG）</button>
-    <select id="exMode"><option value="auto">書き出し：速い方式（コマ落ちなし）</option><option value="rt">書き出し：再生しながら録る（従来）</option></select>
-    <button id="export" class="pri" disabled>書き出し</button>
-  </div>
 </div>
 <div class="tl">
   <div class="heads">
@@ -307,6 +325,9 @@ let ctx=cv.getContext('2d');const ctx0=ctx; // 切り替え効果の間だけ、
 const vids=[v,v2],elOf=i=>vids[i%2]; // クリップ i は動画の要素を交互に使う（切り替えの間は前後の2本を同時に再生する）
 const once=(el,ev)=>new Promise(r=>el.addEventListener(ev,r,{once:true}));
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0')};
+// パネルの時刻：0.01秒まで決めたときは小数2けた、きりのいいときは1けた（59.999 のような値で 0:60.0 にならないよう、先に丸める）
+const fmtx=s=>{const c=Math.round(Math.max(0,s)*100),m=Math.floor(c/6000),r=c%6000;return m+':'+(r/100).toFixed(c%10?2:1).padStart(c%10?5:4,'0')};
+const secx=v=>{const c=Math.round(v*100);return(c/100).toFixed(c%10?2:1)+'秒'};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast=t=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',2200)};
 
@@ -385,7 +406,7 @@ function tcParts(s){s=Math.max(0,s);const m=Math.floor(s/60),ss=Math.floor(s%60)
 /* スライダーの中身の長さ（光る部分）。値が変わるたびに合わせる */
 function setP(el){if(el&&el.type==='range'){const mn=+el.min||0,mx=+el.max||100;el.style.setProperty('--p',((+el.value-mn)/(mx-mn||1)*100)+'%')}}
 document.addEventListener('input',e=>setP(e.target));
-function updHdr(){const e=$('hdrProj');if(e)e.textContent=curName||'新しいプロジェクト';const mc=$('hdrMissing');if(mc){const n=missingNames().length;mc.classList.toggle('hidden',!n);mc.textContent='⚠ 素材 '+n}const x=$('hdrExport'),b=$('export');if(x&&b)x.disabled=b.disabled}
+function updHdr(){const e=$('hdrProj');if(e)e.textContent=curName||'新しいプロジェクト';const mc=$('hdrMissing');if(mc){const n=missingNames().length;mc.classList.toggle('hidden',!n);mc.textContent='⚠ 素材 '+n}}
 /* 帯の波形：声は読み込んだ音から、BGM は wavePeaks（BGM のトリムと同じ）から。棒の数は1本の帯で最大600 */
 const vPeaks=new WeakMap(),bPeaks=new Map(),bWant=new Set();
 function pkMax(p){if(p.mx==null){let m=0.05;for(const v of p)if(v>m)m=v;p.mx=m}return p.mx}
@@ -428,7 +449,7 @@ $('ribbon').addEventListener('click',e=>{
 });
 
 /* ---------- panel (tool settings) ---------- */
-const R=(lb,k,min,max,step,val,out)=>{const ic=RI[k],pc=Math.max(0,Math.min(100,(val-min)/((max-min)||1)*100));return `<div class="row"><span class="rl${ic?' hasi':''}" title="${lb}">${ic?`<span class="ri" role="img" aria-label="${lb}"><svg viewBox="0 0 24 24">${ic}</svg></span>`:''}<span class="rt">${lb}</span></span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}" style="--p:${pc}%" aria-label="${lb}"><output>${out}</output></div>`};
+const R=(lb,k,min,max,step,val,out)=>{const ic=RI[k],pc=Math.max(0,Math.min(100,(val-min)/((max-min)||1)*100));return `<div class="row"><span class="rl${ic?' hasi':''}" title="${lb}">${ic?`<span class="ri" role="img" aria-label="${lb}"><svg viewBox="0 0 24 24">${ic}</svg></span>`:''}<span class="rt">${lb}</span></span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}" style="--p:${pc}%" aria-label="${lb}"><output role="button" tabindex="0" title="押すと数字で入れられます">${out}</output></div>`};
 function renderPanel(){
   const P=$('panel');if(!tool||!sel){P.classList.remove('open');P.innerHTML='';return}
   let h='';
@@ -437,9 +458,9 @@ function renderPanel(){
       // 基準＝まとめトリムを始めたときの各クリップの範囲（分割で決めた範囲を残すため。選び直すと sel が作り直されて基準も取り直す）
       if(!sel.base){sel.base={};for(const j of selIdx())sel.base[j]=[clips[j].start,clips[j].end];sel.cutH=0;sel.cutT=0}
       const vids=selIdx().filter(j=>clips[j].kind!=='img'),mx=vids.length?Math.max(0,(Math.min(...vids.map(j=>sel.base[j][1]-sel.base[j][0]))-0.2)/2):0;
-      h=`<h4>${selIdx().length}本まとめてトリム（各クリップの今の範囲から削る秒数${vids.length<selIdx().length?'・画像は変えない':''}）</h4>`+R('頭を削る','cutH',0,mx.toFixed(1),0.1,sel.cutH,sel.cutH.toFixed(1)+'秒')+R('お尻を削る','cutT',0,mx.toFixed(1),0.1,sel.cutT,sel.cutT.toFixed(1)+'秒')}
-    else if(tool==='trim'&&c.kind==='img')h='<h4>画像の表示時間</h4>'+R('長さ','end',0.5,30,0.1,c.end-c.start,(c.end-c.start).toFixed(1)+'秒');
-    else if(tool==='trim')h='<h4>トリム（使う範囲）</h4>'+R('開始','start',0,c.dur,0.1,c.start,fmt(c.start))+R('終了','end',0,c.dur,0.1,c.end,fmt(c.end));
+      h=`<h4>${selIdx().length}本まとめてトリム（各クリップの今の範囲から削る秒数${vids.length<selIdx().length?'・画像は変えない':''}）</h4>`+R('頭を削る','cutH',0,mx.toFixed(1),0.1,sel.cutH,secx(sel.cutH))+R('お尻を削る','cutT',0,mx.toFixed(1),0.1,sel.cutT,secx(sel.cutT))}
+    else if(tool==='trim'&&c.kind==='img')h='<h4>画像の表示時間</h4>'+R('長さ','end',0.5,30,0.1,c.end-c.start,secx(c.end-c.start));
+    else if(tool==='trim')h='<h4>トリム（使う範囲）</h4>'+R('開始','start',0,c.dur,0.1,c.start,fmtx(c.start))+R('終了','end',0,c.dur,0.1,c.end,fmtx(c.end));
     if(tool==='rot')h=`<h4>回転・反転（今の向き：${c.rot}°${c.flip?'・反転':''}）</h4><div style="display:flex;gap:8px;flex-wrap:wrap"><button data-act="rotL">左に90°</button><button data-act="rotR">右に90°</button><button data-act="flip">左右反転</button><button data-act="rot0">元に戻す</button></div>`;
     if(tool==='adj')h='<h4>画質補正</h4>'+R('明るさ','br',30,200,1,c.br,c.br+'%')+R('コントラスト','ct',30,200,1,c.ct,c.ct+'%')+R('彩度','sa',0,250,1,c.sa,c.sa+'%')+R('周辺減光','vig',0,100,1,c.vig,c.vig+'%')+'<div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button data-act="adj0">補正をリセット</button><button data-act="adjAll">全クリップに適用</button></div>';
     if(tool==='fx')h='<h4>フィルター</h4><div style="display:flex;gap:8px;flex-wrap:wrap">'+Object.entries(PRESETS).map(([k,p])=>`<button data-act="fx:${k}" style="${c.fx===k?'border-color:var(--acc);color:var(--acc)':''}">${p.n}</button>`).join('')+'</div>'+(c.fx!=='none'?R('強さ','fxAmt',0,100,1,c.fxAmt,c.fxAmt+'%'):'');
@@ -455,30 +476,30 @@ function renderPanel(){
       +`<div class="row">後ろの帯<input type="checkbox" data-k="bg" ${t.bg?'checked':''}><span></span></div><div class="row">帯の色<input type="color" data-k="bgColor" value="${t.bgColor||'#000000'}"><span></span></div>`+R('帯の濃さ','bgA',10,100,5,t.bgA??60,(t.bgA??60)+'%');
     if(tool==='tFont')h='<h4>フォント（端末に入っている書体を使う。無い書体はゴシックで表示）</h4><div class="row">書体<select data-k="font">'+Object.entries(TFONTS).map(([k,f])=>`<option value="${k}" ${(t.font||'sans')===k?'selected':''}>${f[0]}</option>`).join('')+`</select><span></span></div><div class="row">太字<input type="checkbox" data-k="bold" ${t.bold!==false?'checked':''}><span></span></div>`;
     if(tool==='tPos')h='<h4>位置</h4>'+R('横','x',0,100,1,t.x,t.x+'%')+R('縦','y',0,100,1,t.y,t.y+'%');
-    if(tool==='tTime')h='<h4>表示時間</h4>'+(isMulti()?'':R('開始','t',0,Math.max(total(),1),0.1,t.t,fmt(t.t)))+R('長さ','d',0.5,30,0.1,t.d,t.d.toFixed(1)+'秒')+R('フェード','fade',0,2,0.1,+t.fade||0,(+t.fade||0).toFixed(1)+'秒');
+    if(tool==='tTime')h='<h4>表示時間</h4>'+(isMulti()?'':R('開始','t',0,Math.max(total(),1),0.1,t.t,fmtx(t.t)))+R('長さ','d',0.5,30,0.1,t.d,secx(t.d))+R('フェード','fade',0,2,0.1,+t.fade||0,secx(+t.fade||0));
   }else if(sel.type==='tr'){const c=clips[sel.i],pc=clips[sel.i-1];
     if(tool==='trEdit'&&c&&pc){const cur=c.tr&&TR_TYPES[c.tr.type]?c.tr.type:'none',mx=Math.floor(Math.min(clen(pc),clen(c))/2*10)/10,D=trD(sel.i);
       h=`<h4>切り替え効果（${esc(pc.name)} → ${esc(c.name)}）</h4><div style="display:flex;gap:6px;flex-wrap:wrap">`+[['none','なし'],...Object.entries(TR_TYPES)].map(([k,n])=>`<button data-tr-type="${k}" style="${cur===k?'border-color:var(--acc);color:var(--acc)':''}">${n}</button>`).join('')+'</div>'
-        +(cur!=='none'?(mx>=0.2?R('長さ','trd',0.2,mx,0.1,Math.min(c.tr.d,mx),D.toFixed(1)+'秒'):'<div style="color:var(--dim);margin-top:6px">クリップが短いため、効果の長さは0.2秒未満になります</div>'):'')
+        +(cur!=='none'?(mx>=0.2?R('長さ','trd',0.2,mx,0.1,Math.min(c.tr.d,mx),secx(D)):'<div style="color:var(--dim);margin-top:6px">クリップが短いため、効果の長さは0.2秒未満になります</div>'):'')
         +'<div style="margin-top:8px;font-size:12px;color:var(--dim)">効果の長さの分だけ前後のクリップが重なり、動画は短くなります</div><div style="margin-top:6px"><button data-tr-all="1">全部の境目に同じ効果</button></div>'}
   }else if(sel.type==='voice'){const n=voices[sel.i];
     if(tool==='vcVol')h='<h4>声の音量</h4>'+R('音量','vol',0,2,0.05,n.vol,Math.round(n.vol*100)+'%');
-    if(tool==='vcRange')h='<h4>声の使う範囲</h4>'+R('開始','off',0,n.dur,0.1,n.off,fmt(n.off))+R('終了','out',0,n.dur,0.1,n.out,fmt(n.out));
-    if(tool==='vcAt')h='<h4>動画のどこで流すか</h4>'+R('開始位置','t',0,Math.max(total(),1),0.1,n.t,fmt(n.t));
+    if(tool==='vcRange')h='<h4>声の使う範囲</h4>'+R('開始','off',0,n.dur,0.1,n.off,fmtx(n.off))+R('終了','out',0,n.dur,0.1,n.out,fmtx(n.out));
+    if(tool==='vcAt')h='<h4>動画のどこで流すか</h4>'+R('開始位置','t',0,Math.max(total(),1),0.1,n.t,fmtx(n.t));
   }else if(sel.type==='bgm'&&bgms[sel.i]){const bgm=bgms[sel.i];
     if(tool==='bVol')h='<h4>BGM音量</h4>'+R('音量','vol',0,1,0.05,bgm.vol,Math.round(bgm.vol*100)+'%')+R('声の間は下げる','duck',0,100,5,bgm.duck??60,(bgm.duck??60)+'%');
     if(tool==='bRange'){
       // トリム：曲全体の波形の上で範囲を選び、「中を捨てる」か「外を捨てる（中だけ残す）」。選ぶ範囲は今使っている範囲の中だけ
       if(sel.wa==null||sel.wa<bgm.off||sel.wb>bgm.out||sel.wa>=sel.wb){const L=bgm.out-bgm.off;sel.wa=Math.round((bgm.off+L/3)*10)/10;sel.wb=Math.round((bgm.off+L*2/3)*10)/10}
-      h=`<h4>トリム（曲 ${fmt(bgm.dur)}・今使っている範囲 ${fmt(bgm.off)}〜${fmt(bgm.out)}）</h4>`
+      h=`<h4>トリム（曲 ${fmtx(bgm.dur)}・今使っている範囲 ${fmtx(bgm.off)}〜${fmtx(bgm.out)}）</h4>`
         +`<canvas id="wave" style="width:100%;height:84px;display:block;background:#0b0d11;border:1px solid var(--rw-line);border-radius:6px;touch-action:none;cursor:crosshair"></canvas>`
-        +'<div style="font-size:12px;color:var(--dim);margin:4px 0">波形をなぞって範囲を選ぶ（細かい調整は下のスライダー）。暗いところは今使っていない部分</div>'
-        +R('範囲の始め','selA',bgm.off,bgm.out,0.1,sel.wa,fmt(sel.wa))+R('範囲の終わり','selB',bgm.off,bgm.out,0.1,sel.wb,fmt(sel.wb))+R('つなぎ目','xfLen',0,1,0.05,bgmXf,bgmXf?bgmXf.toFixed(2)+'秒':'なし')
+        +'<div style="font-size:12px;color:var(--dim);margin:4px 0">波形をなぞって範囲を選ぶ（細かい調整は下の数字を押して入力）。暗いところは今使っていない部分</div>'
+        +R('始め','selA',bgm.off,bgm.out,0.1,sel.wa,fmtx(sel.wa))+R('終わり','selB',bgm.off,bgm.out,0.1,sel.wb,fmtx(sel.wb))+R('つなぎ目','xfLen',0,1,0.05,bgmXf,bgmXf?bgmXf.toFixed(2)+'秒':'なし')
         +`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button data-bt="listen">${bListen?'■ 止める':'▶ 範囲を試聴'}</button><button data-bt="cut">範囲の中を捨てる</button><button data-bt="keep">範囲の外を捨てる（中だけ残す）</button></div>`;
     }
-    if(tool==='bAt')h='<h4>動画のどこから流すか</h4>'+R('開始位置','at',0,Math.max(total(),1),0.1,bgm.at,fmt(bgm.at));
+    if(tool==='bAt')h='<h4>動画のどこから流すか</h4>'+R('開始位置','at',0,Math.max(total(),1),0.1,bgm.at,fmtx(bgm.at));
     if(tool==='bLoop')h=`<h4>ループ（次の BGM が始まるところ、なければ動画の終わりまで繰り返す）</h4><div class="row">繰り返す<input type="checkbox" data-k="loop" ${bgm.loop?'checked':''}><span></span></div>`;
-    if(tool==='bFade')h=`<h4>フェード</h4><div class="row">フェードイン<input type="checkbox" data-k="fadeIn" ${bgm.fadeIn?'checked':''}><span></span></div><div class="row">フェードアウト<input type="checkbox" data-k="fade" ${bgm.fade?'checked':''}><span></span></div>`+R('秒数','fadeLen',0.5,10,0.5,bgm.fadeLen,bgm.fadeLen+'秒');
+    if(tool==='bFade')h=`<h4>フェード</h4><div class="row">フェードイン<input type="checkbox" data-k="fadeIn" ${bgm.fadeIn?'checked':''}><span></span></div><div class="row">フェードアウト<input type="checkbox" data-k="fade" ${bgm.fade?'checked':''}><span></span></div>`+R('秒数','fadeLen',0.5,10,0.5,bgm.fadeLen,secx(bgm.fadeLen));
   }
   if(h&&sel&&sel.type!=='clip'&&isMulti())h=`<div class="mnote">${selIdx().length}個に同じ値を入れます（表示しているのは選んだうちの1つの値）</div>`+h;
   P.innerHTML=h;P.classList.toggle('open',!!h);P.querySelectorAll('input[type=range]').forEach(setP);
@@ -508,10 +529,10 @@ $('panel').addEventListener('input',e=>{
   const k=e.target.dataset.k;if(!k||!sel)return;
   if(sel.type==='bgm'&&k==='xfLen'){bgmXf=+e.target.value;e.target.parentElement.querySelector('output').textContent=bgmXf?bgmXf.toFixed(2)+'秒':'なし';try{localStorage.setItem('reelworks.bgmXf',bgmXf)}catch(_){}return}
   if(sel.type==='bgm'&&(k==='selA'||k==='selB')){const v=+e.target.value;if(k==='selA')sel.wa=Math.min(v,sel.wb-0.2);else sel.wb=Math.max(v,sel.wa+0.2);syncWaveUI();return}
-  if(sel.type==='tr'&&k==='trd'){const c=clips[sel.i];if(!c||!c.tr)return;c.tr={...c.tr,d:+e.target.value};e.target.parentElement.querySelector('output').textContent=trD(sel.i).toFixed(1)+'秒';
+  if(sel.type==='tr'&&k==='trd'){const c=clips[sel.i];if(!c||!c.tr)return;c.tr={...c.tr,d:+e.target.value};e.target.parentElement.querySelector('output').textContent=secx(trD(sel.i));
     ph=starts()[sel.i]+trD(sel.i)/2;renderTimeline();if(!running)seekPreview(ph);return}
   if(sel.type==='clip'&&(k==='cutH'||k==='cutT')){
-    sel[k]=+e.target.value;e.target.parentElement.querySelector('output').textContent=sel[k].toFixed(1)+'秒';
+    sel[k]=+e.target.value;e.target.parentElement.querySelector('output').textContent=secx(sel[k]);
     for(const j of selIdx()){const c=clips[j],b=sel.base&&sel.base[j];if(c.kind==='img'||!b)continue;
       c.start=Math.min(b[0]+sel.cutH,b[1]-0.2);c.end=Math.max(c.start+0.2,b[1]-sel.cutT)}
     renderTimeline();if(!running)seekPreview(ph);return;
@@ -528,16 +549,48 @@ $('panel').addEventListener('input',e=>{
   o[k]=val;if(e.target.type==='range')e.target.value=val;
   if(isMulti()&&!['start','end','t','off','out','at','text'].includes(k)){const A=arrOf(sel.type);for(const j of selIdx())if(j!==sel.i&&A[j])A[j][k]=val}
   const out=e.target.parentElement.querySelector('output');
-  if(out){out.textContent=['br','ct','sa','vig','fxAmt','dkAmt','dkDn','cpx','cpy','cpw','cph','sharp','duck','bgA'].includes(k)?val+'%':['start','end','t','off','out','at'].includes(k)?fmt(val):k==='vol'?Math.round(val*100)+'%':['x','y'].includes(k)?val+'%':k==='d'||k==='fadeLen'||k==='fade'?(+val).toFixed(1)+'秒':val}
+  if(out){out.textContent=['br','ct','sa','vig','fxAmt','dkAmt','dkDn','cpx','cpy','cpw','cph','sharp','duck','bgA'].includes(k)?val+'%':['start','end','t','off','out','at'].includes(k)?fmtx(val):k==='vol'?Math.round(val*100)+'%':['x','y'].includes(k)?val+'%':k==='d'||k==='fadeLen'||k==='fade'?secx(+val):val}
   if(sel.type==='clip'&&['cpw','cph','cpx','cpy','cover','sharp'].includes(k)){for(const j of selIdx()){const q=clips[j];q.cpx=Math.min(q.cpx,100-q.cpw);q.cpy=Math.min(q.cpy,100-q.cph)}const P=$('panel'),ix=P.querySelector('[data-k=cpx]'),iy=P.querySelector('[data-k=cpy]');if(ix){ix.max=100-o.cpw;ix.value=o.cpx;ix.parentElement.querySelector('output').textContent=o.cpx+'%'}if(iy){iy.max=100-o.cph;iy.value=o.cpy;iy.parentElement.querySelector('output').textContent=o.cpy+'%'}if(!running)seekPreview(ph);return}
   if(sel.type==='clip'&&['br','ct','sa','vig','fxAmt','dkAmt','dkDn','dk','dkLv','dkWb'].includes(k)){dkReset();if(k==='dk')renderPanel();if(!running)seekPreview(ph);return}
   if(sel.type==='clip'&&(k==='start'||k==='end')){const acc=starts()[sel.i];ph=acc+(k==='end'?o.end-o.start-0.05:0)}
   renderTimeline();if(!running)seekPreview(ph);
 });
 
+/* ---------- スライダーの数字を押して、数字で入れる（2026-12-26） ----------
+   時刻は 83.45（秒）・1:23.45（分:秒）・1.23.45（電話の数字キーに「:」が無いとき）のどれでもよい。0.01秒まで。％などは今までの刻みに合わせる。
+   入れた値はスライダーを動かしたのと同じ道（input → change）を通すので、範囲の歯止め・まとめて設定・元に戻す もそのまま効く。
+   確定は Enter か欄の外、Esc でやめる。読めない文字は入れずに知らせ、範囲の外は端に合わせて知らせる */
+const TIMEK=new Set(['start','end','t','off','out','at','selA','selB','d','trd','cutH','cutT','xfLen','fade','fadeLen']);
+function parseNum(txt,k){
+  let v=String(txt).replace(/[０-９．：]/g,c=>c==='．'?'.':c==='：'?':':String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[，、,。]/g,'.').replace(/[\s秒%％]/g,'');
+  if(TIMEK.has(k)){const m=v.match(/^(\d+):(\d{1,2}(?:\.\d*)?)$/)||v.match(/^(\d+)\.(\d{1,2}\.\d*)$/);if(m)return +m[2]<60?+m[1]*60+ +m[2]:NaN}
+  if(!/^(\d+\.?\d*|\.\d+)$/.test(v))return NaN;
+  return k==='vol'?+v/100:+v;
+}
+function editNum(out){
+  const row=out.parentElement,r=row&&row.querySelector('input[type=range]');if(!r||running||out.querySelector('input'))return;
+  const k=r.dataset.k,old=out.textContent,inp=document.createElement('input');let done=false;
+  inp.type='text';inp.inputMode='decimal';inp.className='nume';inp.autocomplete='off';inp.setAttribute('aria-label',(r.getAttribute('aria-label')||'')+'を数字で入れる');
+  inp.value=old.replace(/[秒%]/g,'').replace('なし','0');out.textContent='';out.appendChild(inp);inp.focus();inp.select();
+  const end=ok=>{if(done)return;done=true;const txt=inp.value;out.textContent=old;
+    if(!ok||!r.isConnected||running||txt===old.replace(/[秒%]/g,''))return;
+    let v=parseNum(txt,k);if(!isFinite(v)){toast(TIMEK.has(k)?'数字で入れてください（例：83.45 か 1:23.45）':'数字で入れてください');return}
+    const mn=+r.min,mx=+r.max;if(v<mn-0.005||v>mx+0.005)toast('入れられる範囲の端に合わせました');
+    v=Math.max(mn,Math.min(mx,v));
+    const st=r.step;if(TIMEK.has(k)){r.step='any';v=Math.max(mn,Math.min(mx,Math.round(v*100)/100))}
+    r.value=v;r.dispatchEvent(new Event('input',{bubbles:true}));r.dispatchEvent(new Event('change',{bubbles:true}));
+    if(r.isConnected)r.step=st};
+  inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.isComposing)return;if(e.key==='Enter'){e.preventDefault();end(true)}else if(e.key==='Escape'){e.preventDefault();end(false)}});
+  inp.addEventListener('change',e=>e.stopPropagation());inp.addEventListener('input',e=>e.stopPropagation());
+  inp.addEventListener('blur',()=>end(true));
+}
+$('panel').addEventListener('click',e=>{const o=e.target.closest('output');if(o&&!e.target.closest('input'))editNum(o)});
+$('panel').addEventListener('keydown',e=>{if(e.target.tagName==='OUTPUT'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();editNum(e.target)}});
+
 /* ---------- timeline ---------- */
 function renderTimeline(){
-  const T=total(),W=Math.max(T*pps+160,$('scroller').clientWidth);
+  // 横幅は、動画の終わりより先にある帯（BGM・声・テキスト）にもスクロールで届くようにする
+  const T=total(),TE=Math.max(T,0,...bgms.map(b=>b.at+(b.out-b.off)),...voices.map(n=>n.t+(n.out-n.off)),...titles.map(t=>t.t+t.d)),W=Math.max(TE*pps+160,$('scroller').clientWidth);
   $('lanes').style.width=W+'px';
   const step=pps>=250?0.5:pps>=100?1:pps>=40?2:pps>=20?5:pps>=10?10:30;
   let r='';for(let s=0;s*pps<W;s+=step)r+=`<span style="left:${s*pps}px">${step<1?fmt(s):fmt(s).replace(/\.\d$/,'')}</span>`;
@@ -680,7 +733,6 @@ $('zoom').oninput=e=>setZoom(+e.target.value,ph*pps-$('scroller').scrollLeft);
 $('zIn').onclick=()=>setZoom(pps*1.4,ph*pps-$('scroller').scrollLeft);
 $('zOut').onclick=()=>setZoom(pps/1.4,ph*pps-$('scroller').scrollLeft);
 $('zOut2').onclick=$('zOut').onclick;$('zIn2').onclick=$('zIn').onclick;
-$('hdrExport').onclick=()=>{if(!running)$('export').click()};
 /* ピンチ（2本指）で拡大縮小 */
 let pinch=null;
 $('scroller').addEventListener('touchstart',e=>{if(e.touches.length===2){const[a,b]=e.touches,r=$('scroller').getBoundingClientRect();pinch={d:Math.abs(a.clientX-b.clientX)||1,p:pps,x:(a.clientX+b.clientX)/2-r.left};drag=null}},{passive:true});
@@ -801,8 +853,8 @@ async function drawWave(){
 }
 function syncWaveUI(){
   const P=$('panel'),a=P.querySelector('[data-k=selA]'),z=P.querySelector('[data-k=selB]');
-  if(a){a.value=sel.wa;setP(a);a.parentElement.querySelector('output').textContent=fmt(sel.wa)}
-  if(z){z.value=sel.wb;setP(z);z.parentElement.querySelector('output').textContent=fmt(sel.wb)}
+  if(a){a.value=sel.wa;setP(a);a.parentElement.querySelector('output').textContent=fmtx(sel.wa)}
+  if(z){z.value=sel.wb;setP(z);z.parentElement.querySelector('output').textContent=fmtx(sel.wb)}
   drawWave();if(bListen)stopListen(true);
 }
 // 波形をなぞって範囲を選ぶ（パネルは描き直されるので、パネルで受ける）
@@ -827,8 +879,8 @@ $('panel').addEventListener('click',e=>{
   }
   if(z-a<0.2){toast('範囲が短すぎます');return}
   stopListen();
-  if(k==='keep'){ // 外を捨てる：使う範囲を選んだ範囲にする（頭を削った分だけ開始位置も右へ。鳴る時刻は変わらない）
-    b.at=Math.max(0,Math.round((b.at+(a-b.off))*100)/100);b.off=a;b.out=z;sel.wa=null;toast('範囲の外を捨てました');
+  if(k==='keep'){ // 外を捨てる：使う範囲を選んだ範囲にする。帯の始まる位置は動かさない（2026-12-26。前は削った頭の分だけ右へずらしていて、曲の途中を残すと動画の終わりより先へ飛び、消えたように見えた）
+    b.off=a;b.out=z;sel.wa=null;toast('範囲の外を捨てました');
   }else{ // 中を捨てる
     const head=a-b.off>=0.2,tail=b.out-z>=0.2;
     if(!head&&!tail){toast('全部捨てることになるため、やめました（消すときは「削除」）');return}
@@ -840,7 +892,7 @@ $('panel').addEventListener('click',e=>{
       const back={...b,off:z,at:Math.max(0,J-x),fadeIn:false,xin:x,xout:b.xout||0};
       b.out=a;b.fade=false;b.loop=false;b.xout=x;bgms.splice(sel.i+1,0,back);
     }else if(head)b.out=a;
-    else{b.at=Math.round((b.at+(z-b.off))*100)/100;b.off=z} // 頭の側を全部捨てる場合：残りの鳴る時刻は変えない（BGM のつまみと同じ）
+    else b.off=z; // 頭の側を全部捨てる場合も、帯の始まる位置は動かさない
     sel.wa=null;toast('範囲の中を捨てました');
   }
   refresh();commit();
@@ -1185,7 +1237,10 @@ $('export').onclick=async()=>{
   const d=$('dl');d.innerHTML=`<a href="${URL.createObjectURL(blob)}" download="edited.${ext}" data-size="${blob.size}">完成した動画を保存（${ext.toUpperCase()}・${(blob.size/1048576).toFixed(1)}MB）</a> <button id="dlx" style="min-height:32px">閉じる</button>`;
   d.classList.add('open');$('dlx').onclick=closeDl;
 };
-$('addBtn').onclick=e=>{e.stopPropagation();if(running)return;const m=$('addMenu');m.classList.toggle('open');if(m.classList.contains('open'))renderMem()};
+/* ☰ メニュー（2026-12-26：ヘッダーの右端へ。大項目だけ見せて、中は畳んでおく。開くたびに全部畳んだ状態から。1つ開くとほかは閉じる） */
+$('addBtn').onclick=e=>{e.stopPropagation();if(running)return;const m=$('addMenu');m.classList.toggle('open');if(m.classList.contains('open')){m.querySelectorAll('details').forEach(d=>d.open=false);renderMem()}};
+new MutationObserver(()=>$('addBtn').setAttribute('aria-expanded',$('addMenu').classList.contains('open'))).observe($('addMenu'),{attributes:true,attributeFilter:['class']});
+$('addMenu').querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)$('addMenu').querySelectorAll('details').forEach(x=>{if(x!==d)x.open=false})}));
 document.addEventListener('click',e=>{if(!e.target.closest('#addMenu'))$('addMenu').classList.remove('open')});
 $('addMenu').onclick=e=>{if(e.target.id==='export')$('addMenu').classList.remove('open');const b=e.target.closest('[data-add]');if(!b)return;$('addMenu').classList.remove('open');
   const k=b.dataset.add;if(k==='f')saveFrame();else if(k==='p')openProj();else if(k==='r')relinkPick();else if(k==='n')$('fVoice').click();else if(k==='v')$('fVideo').click();else if(k==='m')$('fAudio').click();else if(k==='x'){if(!extracting)$('fExtract').click()}else{addTitle();refresh();commit()}};
@@ -1476,7 +1531,7 @@ document.addEventListener('keydown',e=>{
   else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();redo()}
 });
 commit();
-/* ---------- メモリの目安（⚙メニューを開いたときに計算して出す） ----------
+/* ---------- メモリの目安（☰メニューを開いたときに計算して出す） ----------
    アプリが持っている大きなもの（デコードした声・画像・サムネイル・動画の再生・画面の描画・元に戻すの控えだけが持つ分・書き出した動画）を足した概算。
    ブラウザ自体や、動画ファイルの読み込み（ファイルのまま参照するので多くはない）は含まない。
    重くなる目安は端末のメモリ（navigator.deviceMemory。Android の Chrome などで取れる。8GB 以上は 8 と出る）の 10%で注意・20%で重い。
@@ -1679,7 +1734,7 @@ pOpen().then(async d=>{pdb=d;
 }).catch(()=>{pdb=null});
 /* 書き出した動画の案内を閉じる（作った動画のURLも手放す。長い動画ほどメモリを使うため） */
 function closeDl(){const d=$('dl'),a=d.querySelector('a[href^="blob:"]');if(a)URL.revokeObjectURL(a.href);d.classList.remove('open');d.innerHTML=''}
-/* SIDE-OPS の戻る操作（apps/sideops-theme-bridge.js）：歯車メニュー → 書き出しの案内 → ツール設定パネル の順に1つずつ閉じる。PC は Esc でも同じ */
+/* SIDE-OPS の戻る操作（apps/sideops-theme-bridge.js）：☰メニュー → 書き出しの案内 → ツール設定パネル の順に1つずつ閉じる。PC は Esc でも同じ */
 window.SideOpsBackLayers='#relDlg.open, #projDlg.open, #addMenu.open, #dl.open, #panel.open';
 function closeTopLayer(){
   if($('relDlg').classList.contains('open')){closeRelink();return true}
