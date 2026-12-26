@@ -34,7 +34,7 @@
 html,body{height:100%}
 body{margin:0;color:var(--ink);font:14px/1.45 var(--f-body);font-feature-settings:"palt";
   background:radial-gradient(120% 55% at 50% 12%,#0c1722 0%,#05070a 62%) var(--rw-bg);
-  display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto auto;grid-template-areas:"hdr" "stage" "trans" "tl" "panel" "ribbon";
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto auto auto max-content;grid-template-areas:"hdr" "stage" "trans" "tl" "panel" "ribbon";
   height:100dvh;overflow:hidden;user-select:none;-webkit-user-select:none}
 .num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
 /* 立体のボタン：上に光・下に影・ふちに薄い線 */
@@ -112,12 +112,24 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000;border-radiu
 .hd::after{content:'';width:3px;height:40%;border-radius:2px;background:rgba(255,255,255,.55)}
 .hd.l{left:0}.hd.r{right:0}
 .item.sel{box-shadow:0 0 0 2px var(--acc),0 0 16px rgba(0,240,208,.35),0 2px 6px rgba(0,0,0,.5)}
-.item.sel .hd{background:var(--acc)}.item.sel .hd::after{background:var(--acc-ink);height:30%}
+/* 伸ばす＝黄色と矢印のつまみ／動かす＝青（2026-12-26。前はつまみも枠も同じ緑で、いっぱいに広がるとどちらをつかんだか分からなかった） */
+.item.sel .hd{background:linear-gradient(180deg,#ffc453,#f0a010);width:min(22px,30%)}
+.item.sel .hd::after{width:7px;height:7px;border-radius:0;background:none;border:solid #2a1a00;border-width:0 0 2.5px 2.5px;transform:translateX(2px) rotate(45deg)}
+.item.sel .hd.r::after{transform:translateX(-2px) rotate(225deg)}
+.item.title,.item.voice,.item.music{cursor:grab}
+.item.trimming{box-shadow:0 0 0 2px var(--amb),0 0 18px rgba(255,176,32,.55)}
+.item.moving{cursor:grabbing;box-shadow:0 0 0 2px #4db2ff,0 0 18px rgba(77,178,255,.6)}
+.item.moving .hd{opacity:.25}
+/* 帯のまん中に出す札（動かせる印・つかんでいる間の数字）と、画面の外へ続いている印 */
+#tip{position:absolute;z-index:6;display:none;transform:translate(-50%,-50%);padding:2px 9px;border-radius:7px;background:rgba(6,13,19,.86);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);font:700 11px/1.6 var(--f-body);font-variant-numeric:tabular-nums;color:#dfe9ee;white-space:nowrap;pointer-events:none}
+#tip.trim{color:#ffc453;font-size:13px}#tip.move{color:#8fd0ff;font-size:13px}
+.cont{position:absolute;z-index:4;display:none;width:34px;align-items:center;justify-content:center;color:#fff;font:700 17px/1 var(--f-num);pointer-events:none;text-shadow:0 1px 3px #000}
+#contL{background:linear-gradient(90deg,rgba(5,10,15,.9),transparent)}#contR{background:linear-gradient(270deg,rgba(5,10,15,.9),transparent)}
 .trm{position:absolute;top:50%;margin-top:-11px;transform:translateX(-50%);width:22px;height:22px;min-height:0!important;padding:0!important;z-index:4;border-radius:7px;justify-content:center;border:0;background:linear-gradient(180deg,#1d2b38,#0f1820);color:var(--dim);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(255,255,255,.12),0 2px 6px rgba(0,0,0,.6);touch-action:manipulation}
 .trm svg{width:13px;height:13px}
 .trm.on{color:var(--acc);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(0,240,208,.55),0 2px 6px rgba(0,0,0,.6)}
 .trm.sel{box-shadow:0 0 0 2px #fff,0 0 12px rgba(0,240,208,.6)}
-.item.missing{opacity:.6;box-shadow:inset 0 0 0 1px #ff6b6b}
+.item.missing{opacity:.6}.item.missing:not(.sel){box-shadow:inset 0 0 0 1px #ff6b6b}
 .item small{display:block;opacity:.75}
 .ph{position:absolute;top:0;bottom:0;width:2px;background:linear-gradient(180deg,var(--ph),rgba(255,47,110,.6));box-shadow:0 0 10px rgba(255,47,110,.8);pointer-events:none;z-index:5}
 .knob{position:absolute;top:1px;left:-9px;width:20px;height:18px;border-radius:5px 5px 10px 10px;background:linear-gradient(180deg,#ff6b95,#ff2f6e);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 8px rgba(255,47,110,.6);pointer-events:auto;touch-action:none;cursor:grab}
@@ -146,6 +158,7 @@ canvas{max-width:100%;max-height:100%;display:block;background:#000;border-radiu
 .prow button.warn{color:#ff6b95;box-shadow:var(--btn-sh),inset 0 0 0 1px rgba(255,47,110,.5)}
 /* ツールの設定パネル */
 .panel{grid-area:panel;margin:8px 10px 0;padding:12px 14px 10px;border-radius:16px 16px 0 0;display:none;background:var(--surf);border:1px solid rgba(255,255,255,.04);border-bottom:0;box-shadow:var(--hi);max-height:38dvh;overflow:auto}
+.panel{scrollbar-width:thin;scrollbar-color:#2a3f4a transparent}
 .panel.open{display:block}
 .panel h4{margin:0 0 8px;font-size:13px;font-weight:700;color:var(--ink)}
 .panel button{min-height:36px}
@@ -168,6 +181,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radiu
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 /* 下の道具（ドック） */
 .ribbon{grid-area:ribbon;display:flex;align-items:center;gap:2px;overflow-x:auto;margin:0 10px;padding:6px 4px;padding-bottom:max(8px,env(safe-area-inset-bottom));border-radius:0 0 18px 18px;background:linear-gradient(180deg,#0e161f,#0a1118);border:1px solid rgba(255,255,255,.04);border-top:1px solid rgba(255,255,255,.06);scrollbar-width:none}
+/* 下のメニューバーが横に入りきらないとき、続きがある側に出す矢印（押すとそちらへ送る） */
+.ribm{grid-area:ribbon;align-self:center;justify-self:end;z-index:3;display:none;width:36px;min-height:0;height:calc(100% - 2px);margin:0 11px;padding:0;justify-content:center;border:0;box-shadow:none;color:var(--acc);border-radius:0 0 17px 0;background:linear-gradient(270deg,#0c141c 62%,transparent)}
+#ribL{justify-self:start;border-radius:0 0 0 17px;background:linear-gradient(90deg,#0c141c 62%,transparent)}
+.ribm.on{display:flex}.ribm svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .ribbon button{flex:none;flex-direction:column;justify-content:center;gap:3px;min-width:58px;min-height:54px;padding:4px 6px;border:0;border-radius:13px;background:none;box-shadow:none;font-size:10px;color:var(--dim)}
 .ribbon button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .ribbon button.on{color:var(--acc);background:linear-gradient(180deg,rgba(0,240,208,.16),rgba(0,240,208,.05));box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 0 0 1px rgba(0,240,208,.3)}
@@ -209,7 +226,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 }
 /* ===== PC（横に広い画面）：設定パネルをプレビューの右に。道具はアイコン＋文字を横に並べる ===== */
 @media (min-width:900px) and (min-height:560px){
-  body{grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr) auto auto auto;
+  body{grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr) auto auto max-content;
     grid-template-areas:"hdr hdr" "stage panel" "trans panel" "tl tl" "ribbon ribbon"}
   .hdr{padding:12px 20px 8px}
   .stage{padding:10px 20px 6px}
@@ -227,6 +244,24 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
   .row{grid-template-columns:7em minmax(0,1fr) 4.8em;font-size:13px}
   .row .rl.hasi .ri{display:flex}
 }
+/* ===== 縦が狭い画面（SIDE-OPS の普通の大きさの Stage・横向きのスマホ）：設定パネルを右に出し、上の帯・再生バー・タイムラインを低くする。
+   前は縦に積んだままで、下のメニューバーが押しつぶされ、パネルとプレビューがほとんど見えなかった（2026-12-26） ===== */
+@media (min-width:600px) and (max-height:559px){
+  body{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto auto max-content;
+    grid-template-areas:"hdr hdr" "stage panel" "trans panel" "tl panel" "ribbon ribbon"}
+  .hdr{padding:5px 12px 3px}.hdr .mark{width:28px;height:28px}.hdr #addBtn{height:34px;min-height:0}
+  .stage{padding:3px 12px}
+  .trans{margin:2px 10px 5px;padding:3px 6px;border-radius:13px}
+  .trans .ic{width:36px;height:36px}.trans #play{width:38px;height:38px}.trans .time{padding:3px 10px}.trans .time em{font-size:17px}
+  .tl{height:clamp(118px,36dvh,176px)}
+  .panel{width:min(320px,44vw);margin:3px 10px 5px 0;padding:9px 12px;border-radius:14px;border-bottom:1px solid rgba(255,255,255,.04);max-height:none}
+  .ribbon{padding:3px 4px;border-radius:14px;margin-bottom:max(5px,env(safe-area-inset-bottom))}
+  .ribbon button{flex-direction:row;gap:5px;min-width:42px;min-height:38px;padding:0 9px;font-size:11.5px}
+  .ribbon button svg{width:19px;height:19px}
+}
+@media (min-width:600px) and (max-height:400px){.tl{height:122px}.heads,.lanes{grid-template-rows:20px repeat(4,minmax(0,1fr))}.heads .chip{width:20px;height:20px;border-radius:6px}.heads .chip svg{width:12px;height:12px}.item{top:2px;bottom:2px}}
+/* スマホ（縦長）で設定パネルを出している間は、タイムラインを低くしてプレビューを残す */
+@media (max-width:640px) and (min-height:560px){body:has(.panel.open) .tl{height:clamp(140px,20dvh,176px)}body:has(.panel.open) .panel{max-height:34dvh}}
 </style>
 </head>
 <body>
@@ -291,11 +326,13 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
       <div class="lane" id="laneN"></div>
       <div class="lane" id="laneM"></div>
       <div class="ph" id="ph"><div class="knob"></div></div>
+      <div class="cont" id="contL" aria-hidden="true">«</div><div class="cont" id="contR" aria-hidden="true">»</div><div id="tip" aria-hidden="true"></div>
     </div>
   </div>
 </div>
 <div class="panel" id="panel"></div>
 <div class="ribbon" id="ribbon"></div>
+<button id="ribL" class="ribm" aria-label="メニューの左の続きを見る"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="ribR" class="ribm" aria-label="メニューの右の続きを見る"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
 <input id="fVideo" type="file" accept="video/*,image/*" multiple hidden>
 <input id="fAudio" type="file" accept="audio/*" multiple hidden>
 <input id="fVoice" type="file" accept="audio/*" multiple hidden>
@@ -439,7 +476,15 @@ function renderRibbon(){
   $('ribbon').innerHTML=(d.ctx?`<span class="ctx">${d.ctx}</span><span class="sep"></span>`:'')+
     d.tools.map(([id,ic,lb])=>`<button data-t="${id}" class="${tool===id||(id==='multi'&&multiMode)?'on':''}">${ico(ic)}<span class="t">${lb}</span></button>`).join('')+
     (sel?`<span class="sep"></span><button data-t="desel">${ico('desel')}<span class="t">選択解除</span></button>`:'');
+  const r=$('ribbon'),on=r.querySelector('button.on');
+  if(on){const a=on.offsetLeft-r.offsetLeft,z=a+on.offsetWidth;if(a<r.scrollLeft+36)r.scrollLeft=a-40;else if(z>r.scrollLeft+r.clientWidth-36)r.scrollLeft=z-r.clientWidth+40}
+  ribbonMore();
 }
+// 横に入りきらない分がある側に矢印を出す。選んでいる道具は見えるところまで送る
+function ribbonMore(){const r=$('ribbon'),m=r.scrollWidth-r.clientWidth;$('ribL').classList.toggle('on',r.scrollLeft>4);$('ribR').classList.toggle('on',r.scrollLeft<m-4)}
+$('ribbon').addEventListener('scroll',ribbonMore,{passive:true});
+$('ribL').onclick=()=>$('ribbon').scrollBy({left:-$('ribbon').clientWidth*.7,behavior:'smooth'});
+$('ribR').onclick=()=>$('ribbon').scrollBy({left:$('ribbon').clientWidth*.7,behavior:'smooth'});
 $('ribbon').addEventListener('click',e=>{
   const b=e.target.closest('button[data-t]');if(!b||running)return;
   const t=b.dataset.t;
@@ -607,7 +652,7 @@ function renderTimeline(){
   $('laneN').innerHTML=voices.map((n,i)=>`<div class="item voice ${selHas('voice',i)?'sel':''}${n.missing?' missing':''}" data-type="voice" data-i="${i}" style="left:${n.t*pps}px;width:${Math.max((n.out-n.off)*pps-2,8)}px">${n.buf?waveSvg(bufPeaks(n.buf),n.dur,n.off,n.out-n.off,n.out-n.off,(n.out-n.off)*pps,'rgba(255,120,160,.85)'):''}<span class="tx">${n.missing?'⚠ ':''}${esc(n.name)}</span><i class="hd l" data-e="off"></i><i class="hd r" data-e="out"></i></div>`).join('');
   $('laneM').innerHTML=bgms.map((bgm,i)=>`<div class="item music ${selHas('bgm',i)?'sel':''}${bgm.missing?' missing':''}" data-type="bgm" data-i="${i}" style="left:${bgm.at*pps}px;width:${Math.max(bgmSpan(bgm,T)*pps-2,8)}px;touch-action:none">${waveSvg(bgmPeaks(bgm),bgm.dur,bgm.off,bgm.out-bgm.off,bgmSpan(bgm,T),bgmSpan(bgm,T)*pps,'rgba(120,245,200,.75)')}<span class="tx">${bgm.missing?'⚠':'♪'} ${esc(bgm.name)} ${fmt(bgm.off)}〜${fmt(bgm.out)}${bgm.loop?' ⟳':''}</span><i class="hd l" data-e="off"></i><i class="hd r" data-e="out"></i></div>`).join('');
   $('tAll').textContent=tcParts(T)[0];
-  movePh();
+  movePh();if(!drag||drag.scrub)decor();
 }
 function thumbs(c,d){
   if(c.kind==='img')return `<div style="position:absolute;inset:0;background:url(${c.thumb}) left/auto 100% repeat-x;pointer-events:none"></div>`;
@@ -663,7 +708,7 @@ $('lanes').addEventListener('pointerdown',e=>{
     drag={trim:hd.dataset.e,i,el:it,x0:e.clientX,v0:c[hd.dataset.e],acc};
     hd.setPointerCapture(e.pointerId);return;
   }
-  const it=e.target.closest('.item');
+  let it=e.target.closest('.item');
   if(it){
     const type=it.dataset.type,i=+it.dataset.i;
     if((type==='clip'&&multiMode)||e.ctrlKey||e.metaKey||e.shiftKey||(type!=='clip'&&sel&&sel.type===type&&sel.multi&&sel.lane)){
@@ -672,7 +717,8 @@ $('lanes').addEventListener('pointerdown',e=>{
       sel={type,i:has?m[m.length-1]:i,multi:m.length>1?m:undefined,lane:sel&&sel.lane&&sel.type===type&&m.length>1||undefined};if(tool==='trim'||(m.length<2&&tool))tool=null;refresh();
       ph=xToT(e);movePh();seekPreview(ph);return;
     }
-    if(!sel||sel.type!==type||sel.i!==i||sel.multi){sel={type,i};tool=null;refresh()}
+    if(!sel||sel.type!==type||sel.i!==i||sel.multi){sel={type,i};tool=null;refresh();
+      it=laneItem(type,i)||it} // 描き直しで元の帯は消えるので、新しい帯をつかみ直す（前は、選んでいない声を最初につかんだときだけ見た目が動かなかった）
     if(type==='title'){drag={i,x0:e.clientX,t0:titles[i].t,moved:false};it.setPointerCapture(e.pointerId)}
     else if(type==='voice'){drag={vmove:true,i,el:it,x0:e.clientX,t0:voices[i].t,moved:false,tap:xToT(e)};it.setPointerCapture(e.pointerId)}
     else if(type==='bgm'){drag={mmove:true,i,x0:e.clientX,at0:bgms[i].at,moved:false,tap:xToT(e)};it.setPointerCapture(e.pointerId)}
@@ -719,10 +765,38 @@ $('lanes').addEventListener('pointermove',e=>{
   titles[drag.i].t=Math.max(0,Math.round((drag.t0+dx)*10)/10);
   const el=$('laneT').children[drag.i];if(el)el.style.left=titles[drag.i].t*pps+'px';
 });
-$('lanes').addEventListener('pointerup',()=>{
+const dragEnd=()=>{
   if(drag&&drag.vtrim){drag=null;renderTimeline();renderPanel();return}
   if(drag&&drag.vmove){if(!drag.moved){ph=drag.tap;movePh();seekPreview(ph)}drag=null;renderTimeline();renderPanel();return}
-  if(drag&&(drag.mtrim||drag.mmove)){if(drag.mmove&&!drag.moved){ph=drag.tap;movePh();seekPreview(ph)}drag=null;renderTimeline();renderPanel();return}if(drag&&drag.trim){drag=null;renderTimeline();renderPanel();return}if(drag&&!drag.scrub){ph=titles[drag.i].t;renderTimeline();renderPanel();seekPreview(ph)}drag=null});
+  if(drag&&(drag.mtrim||drag.mmove)){if(drag.mmove&&!drag.moved){ph=drag.tap;movePh();seekPreview(ph)}drag=null;renderTimeline();renderPanel();return}if(drag&&drag.trim){drag=null;renderTimeline();renderPanel();return}if(drag&&!drag.scrub){ph=titles[drag.i].t;renderTimeline();renderPanel();seekPreview(ph)}drag=null};
+// 指を離したとき。途中で取り消されたとき（着信・画面の切り替えなど）も同じように終える（つかんだままにしない）
+for(const ev of ['pointerup','pointercancel'])$('lanes').addEventListener(ev,()=>{dragEnd();decor()});
+/* ---------- 「伸ばす」と「動かす」の見分け（2026-12-26） ----------
+   選んだ帯：両端は黄色と矢印のつまみ（伸ばす／縮める）、動かせる帯のまん中に「✥ 動かす」。
+   つかんでいる間：枠を黄色（長さ）か青（位置）にして、長さ・開始時刻を札に出す。
+   帯が画面の外へ続いているときは、その側に « » を出す（＝そこは端ではない） */
+function laneItem(type,i){return document.querySelector('#lanes .item[data-type="'+type+'"][data-i="'+i+'"]')}
+function decor(){
+  const tip=$('tip'),L=$('contL'),Q=$('contR');tip.style.display=L.style.display=Q.style.display='none';tip.className='';
+  document.querySelectorAll('#lanes .item.trimming,#lanes .item.moving').forEach(x=>x.classList.remove('trimming','moving'));
+  let type,i,mode='';
+  if(drag&&!drag.scrub){i=drag.i;type=drag.trim?'clip':drag.vtrim||drag.vmove?'voice':drag.mtrim||drag.mmove?'bgm':'title';mode=drag.trim||drag.vtrim||drag.mtrim?'trim':'move'}
+  else if(sel&&arrOf(sel.type)&&!isMulti()){type=sel.type;i=sel.i}else return;
+  const it=laneItem(type,i),o=arrOf(type)[i];if(!it||!o)return;
+  const sc=$('scroller'),x0=it.offsetLeft,x1=x0+it.offsetWidth,v0=sc.scrollLeft,v1=v0+sc.clientWidth,a=Math.max(x0,v0),z=Math.min(x1,v1);
+  const top=it.parentElement.offsetTop+it.offsetTop,h=it.offsetHeight;
+  if(z-a>80)for(const [el,on,x] of [[L,x0<v0-1,v0],[Q,x1>v1+1,v1-34]])if(on)Object.assign(el.style,{display:'flex',left:x+'px',top:top+'px',height:h+'px'});
+  if(mode)it.classList.add('sel',mode==='trim'?'trimming':'moving');
+  else if(type==='clip'||z-a<150||running)return; // 動画のクリップは並び順で決まるので、つかんで動かせない
+  const at=type==='bgm'?o.at:o.t,len=type==='clip'?o.end-o.start:type==='title'?o.d:o.out-o.off;
+  tip.textContent=mode==='trim'?'長さ '+secx(len):mode==='move'?'開始 '+fmtx(at):'✥ 動かす';if(mode)tip.className=mode;
+  tip.style.display='block';const w=tip.offsetWidth/2+4;
+  let c=(a+z)/2;if(z<=a)c=x1<=v0?v0:v1;
+  tip.style.left=Math.max(v0+w,Math.min(v1-w,c))+'px';tip.style.top=top+h/2+(mode||h<40?0:4)+'px';
+}
+$('lanes').addEventListener('pointerdown',()=>{if(drag&&!drag.scrub)decor()});
+$('lanes').addEventListener('pointermove',()=>{if(drag&&!drag.scrub)decor()});
+$('scroller').addEventListener('scroll',decor,{passive:true});
 function setZoom(n,anchorX){
   const sc=$('scroller');anchorX=anchorX??sc.clientWidth/2;
   const t=(sc.scrollLeft+anchorX)/pps;
@@ -1273,7 +1347,9 @@ cv.addEventListener('pointerup',()=>{if(pan){pan=null;renderPanel();commit()}});
 $('bgMode').onchange=e=>{bgMode=e.target.value;$('bgColor').style.display=bgMode==='color'?'':'none';$('bgDimRow').style.display=bgMode==='blur'?'':'none';seekPreview(ph);scheduleSave()};
 $('bgDim').oninput=e=>{bgDim=e.target.value/100;seekPreview(ph)};$('bgDim').onchange=scheduleSave;
 $('bgColor').oninput=e=>{bgColor=e.target.value;seekPreview(ph)};$('bgColor').onchange=scheduleSave;
-window.addEventListener('resize',renderTimeline);
+window.addEventListener('resize',()=>{renderTimeline();ribbonMore()});
+// パネルの開け閉めでもタイムラインの幅が変わるので、幅が変わったら描き直す
+{let w=0;new ResizeObserver(()=>{const n=$('scroller').clientWidth;if(n!==w){w=n;if(!drag)renderTimeline()}}).observe($('scroller'))}
 /* ---------- 動画から音声を抜き出す ----------
    選んだ動画ファイルの音声を、ブラウザの音声デコーダ（decodeAudioData）で読み、WAV（16bit・48kHz・最大2ch）にして保存の案内を出す。
    編集中のタイムラインとは関係しない。ファイルはどこにも送らない。
