@@ -5,531 +5,289 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Discotica</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=IBM+Plex+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --bg: #05070a;
-    --bg-alt: #070b10;
-    --panel: #0e1620;
-    --panel-hi: #121d29;
-    --line: #1e3038;
-    --line-soft: #14212a;
-    --cyan: #00f0d0;
-    --cyan-dim: #0a4a44;
-    --magenta: #ff2f6e;
-    --magenta-dim: #4a0f24;
-    --amber: #ffb020;
-    --text: #f5f9fa;
-    --text-dim: #b8c4cc;
-    --text-faint: #5c6b73;
-    --font-display: 'Rajdhani', sans-serif;
-    --font-body: 'IBM Plex Sans JP', sans-serif;
-    /* --- テーマ連携用（本体から上書きされる。単体表示時はこの既定値） --- */
-    --bg-rgb: 5, 7, 10;
-    --panel-rgb: 14, 22, 32;
-    --cyan-rgb: 0, 240, 208;
-    --magenta-rgb: 255, 47, 110;
-    --magenta-dim-rgb: 74, 15, 36;
-    --text-rgb: 245, 249, 250;
-    --scrim-rgb: 0, 0, 0;
-    --shadow-rgb: 0, 0, 0;
-    --on-accent: #000000;
-  }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-body); overflow: hidden; }
-  button, input, textarea { font-family: inherit; color: inherit; }
-  ::selection { background: var(--cyan); color: var(--on-accent); }
-  button { cursor: pointer; }
-  button:disabled { cursor: not-allowed; opacity: .4; }
+/* 舞台照明の見た目なので、本体のテーマに関わらず暗い色で固定する（ブリッジが :root に直に書く色より !important が勝つ）。
+   強調色 --ac は、いま中央にある画像から拾った色（discotica.js の setAc） */
+:root {
+  --bg: #05070a !important; --bg-rgb: 5, 7, 10 !important; --bg-alt: #070b10 !important;
+  --panel: #0e1620 !important; --panel-rgb: 14, 22, 32 !important; --panel-hi: #121d29 !important;
+  --line: #1e3038 !important; --line-soft: #14212a !important;
+  --text: #f5f9fa !important; --text-dim: #b8c4cc !important; --text-faint: #82929b !important;
+  --cyan: #00f0d0 !important; --cyan-dim: #0a4a44 !important; --magenta: #ff7aa2 !important;
+  --scrim-rgb: 0, 0, 0 !important; --shadow-rgb: 0, 0, 0 !important;
+  color-scheme: dark !important;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.22) transparent; }
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 13px 'IBM Plex Sans JP', 'Yu Gothic UI', 'Meiryo', sans-serif; font-feature-settings: "palt"; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+[hidden] { display: none !important; }
+#st { --ac: hsl(170 60% 72%); position: relative; height: 100%; overflow: hidden; background: var(--bg); }
+.layer { position: absolute; inset: 0; }
+.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
 
-  .app-shell { height: 100%; display: flex; flex-direction: column; position: relative; }
+/* ---------- ボタン ---------- */
+.btn { border: 1px solid rgba(255,255,255,.17); border-radius: 10px; padding: 5px 10px; min-height: 32px; background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.025)), rgba(14,22,32,.72); box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 1px 3px rgba(0,0,0,.4); }
+.btn:hover { background: linear-gradient(180deg, rgba(255,255,255,.15), rgba(255,255,255,.05)), rgba(14,22,32,.72); }
+.btn:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 1px 3px rgba(0,0,0,.5); }
+.btn:disabled { opacity: .35; cursor: default; }
+.btn.pri { background: var(--ac); border-color: var(--ac); color: #0a0c10; font-weight: 600; }
+.btn.dl { color: #ff7aa2; border-color: #7a2b46; }
 
-  /* ---- top bar ---- */
-  .app-bar {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 10px 16px; border-bottom: 1px solid var(--line-soft); flex-shrink: 0;
-  }
-  .app-bar .app-title { font-family: var(--font-display); font-size: 13px; color: var(--cyan); letter-spacing: .04em; white-space: nowrap; }
-  .app-bar .app-title span { color: var(--text-faint); font-size: 11px; margin-left: 8px; }
+/* ---------- 回すカード（縦・横とも同じ部品） ---------- */
+.lean, .trk { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+.trk { left: 0; top: 0; transition: transform .42s cubic-bezier(.2,.75,.25,1); }
+.no-anim .trk, .no-anim .cd { transition: none !important; }
+/* 影は中央のカードだけ。まわりのカードの影は、立体の重なりで中央の手前に写り込むので付けない */
+.cd { position: absolute; display: flex; align-items: flex-end; text-align: left; border: 1px solid rgba(255,255,255,.16); border-radius: 12px; background: var(--panel) center/cover no-repeat; backface-visibility: hidden; filter: brightness(.72); transition: opacity .35s, filter .2s, box-shadow .15s, border-color .15s; }
+.cd > span { width: 100%; padding: 16px 10px 7px; border-radius: 0 0 11px 11px; background: linear-gradient(0deg, rgba(5,7,10,.9), transparent); font-weight: 600; overflow-wrap: anywhere; }
+.cd:not(.c):hover { filter: brightness(.95); }
+.cd.c { filter: none; border-color: var(--ac); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 1px var(--ac), 0 0 17px color-mix(in srgb, var(--ac) 48%, transparent), 0 18px 36px rgba(0,0,0,.55); }
+.cd.dm { border-style: dashed; align-items: center; }
+.cd.dm > span { background: none; padding: 0; text-align: center; color: var(--text-faint); letter-spacing: .08em; font-size: 12px; }
+.cd.dm.c { border-color: rgba(255,255,255,.3); box-shadow: 0 18px 36px rgba(0,0,0,.5); }
+.cd.dm.c > span { color: var(--text); letter-spacing: .02em; }
 
-  .btn {
-    font-family: var(--font-body); font-size: 11px; color: var(--text-dim);
-    background: transparent; border: 1px solid var(--line); padding: 6px 12px;
-    flex-shrink: 0;
-  }
-  .btn:hover { border-color: var(--cyan-dim); color: var(--cyan); }
-  .btn.primary { border-color: var(--cyan-dim); color: var(--cyan); }
-  .btn.primary:hover { background: var(--cyan-dim); }
-  .btn.danger { border-color: var(--magenta-dim); color: var(--magenta); }
-  .btn.danger:hover { background: var(--magenta-dim); }
+/* ---------- ① アーティスト ---------- */
+#L1 { touch-action: none; }
+#L1::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(5,7,10,.62), transparent 58%), radial-gradient(120% 90% at 50% 40%, transparent 45%, rgba(0,0,0,.6)); }
+/* 名前と概要の後ろだけ、壁紙を暗く落とす */
+#L1::after { content: ''; position: absolute; z-index: 3; top: 0; right: 0; width: 62%; height: 58%; pointer-events: none; background: radial-gradient(100% 100% at 100% 0, rgba(5,7,10,.72), transparent 72%); }
+.ph #L1::after { width: 100%; height: 36%; }
+/* 消えるときは一斉（.15秒）、止まる少し前から 0.3 秒ほどで全部そろう */
+.wall { position: absolute; inset: -40px; opacity: 0; background-position: center; background-size: cover; filter: saturate(.75) brightness(.5) blur(7px); transition: opacity .15s; }
+.ph .wall { filter: saturate(.75) brightness(.5) blur(5px); }
+#st .wall.col { filter: brightness(1.15); }
+.on > .wall { opacity: 1; transition: opacity .3s; }
+#reel { position: absolute; inset: 0 auto 0 0; width: 56%; perspective: 900px; }
+.ph #reel { width: 100%; }
+#reel .lean { top: 52%; }
+.ph #reel .lean { top: 54%; }
+#reel .cd > span { padding: 34px 14px 11px; font-size: 16px; line-height: 1.3; }
+#reel .cd:not(.c) { filter: brightness(.55); }
+#reel .cd:not(.c):hover { filter: brightness(.8); }
+/* 止まったら名前は大きく出るので、中央のカードの名札は引っ込める */
+.on > #reel .cd.c:not(.dm) > span { opacity: 0; transition: opacity .2s; }
+#spot { position: absolute; z-index: 3; right: -12%; bottom: -22%; width: 74%; height: 112%; pointer-events: none; opacity: 0; transition: opacity .15s; background: radial-gradient(closest-side, color-mix(in srgb, var(--ac) 44%, transparent), transparent); }
+.on > #spot { opacity: .36; transition: opacity .3s .04s; }
+/* 立ち絵：場の色を薄くかぶせ、リール側から縁に光、背後に影（SVG の #grade）。足元は闇に溶かす */
+#fig { box-sizing: content-box; position: absolute; z-index: 4; right: 1%; bottom: -3%; height: var(--fh, 76%); max-width: 58%; padding-left: 80px; pointer-events: none; opacity: 0; transition: opacity .15s; filter: url(#grade) drop-shadow(-22px 12px 22px rgba(0,0,0,.6)); -webkit-mask: linear-gradient(#000 72%, transparent 99%); mask: linear-gradient(#000 72%, transparent 99%); }
+.ph #fig { height: 54%; padding-left: 50px; right: 0; transform: translateX(11%); max-width: 86%; }
+#fl1, #fl2 { flood-color: var(--ac); }
+#haze { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: 34%; pointer-events: none; opacity: 0; transition: opacity .15s; background: linear-gradient(0deg, rgba(5,7,10,.9), rgba(5,7,10,.35) 45%, transparent); }
+.on > #fig, .on > #haze { opacity: 1; transition: opacity .3s .06s; }
+.tools { position: absolute; z-index: 6; left: 14px; top: 14px; display: flex; gap: 8px; }
+#info { position: absolute; z-index: 5; top: 24px; right: 26px; width: 44%; text-align: right; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.on > #info { opacity: 1; transition: opacity .28s .1s; }
+.ph #info { top: 58px; left: 16px; right: 16px; width: auto; }
+#info small { color: var(--ac); font-size: 12px; }
+/* 名前：大きさは JS（fitName）で枠に合わせる。日本語は文節で折り返す */
+#info h1 { margin: 2px 0 6px; font-size: 40px; font-weight: 700; line-height: 1.14; letter-spacing: .01em; word-break: auto-phrase; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 2px 18px rgba(0,0,0,.6); }
+#iBio { max-width: 400px; margin: 6px 0 0 auto; color: #d3dce1; line-height: 1.7; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.ph #iBio { display: none; }
+#info.open #iBio { display: block; white-space: pre-wrap; text-align: left; max-height: 46vh; overflow-y: auto; pointer-events: auto; touch-action: pan-y; padding: 10px 12px; border-radius: 10px; background: rgba(5,7,10,.9); }
+.on > #info button { pointer-events: auto; margin-top: 6px; }
 
-  /* ===================== TOP: アーティスト一覧（縦型カバーフロー） ===================== */
-  .app-body { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; }
+/* ---------- ② アルバムと曲 ---------- */
+#L2 { display: none; z-index: 1; }
+#L2.is-open { display: block; }
+#amb { position: absolute; inset: -60px; background-position: center; background-size: cover; filter: blur(46px) saturate(.9) brightness(.42); opacity: .35; }
+.ph #amb { filter: blur(28px) saturate(.9) brightness(.42); }
+#list { position: absolute; inset: 0; overflow-y: auto; }
+#rows { min-height: calc(100% + 160px); max-width: 980px; margin: 0 auto; padding: 226px 20px 150px; transition: opacity .15s; }
+#rows.out { opacity: 0; }
+.ph #rows { padding: 226px 10px 205px; }
+#head { position: absolute; z-index: 4; top: 0; left: 0; right: 0; height: 216px; overflow: hidden; background: #07090d; box-shadow: 0 10px 26px rgba(0,0,0,.45); touch-action: none; }
+#head::before { content: ''; position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, rgba(5,7,10,.35), transparent 40%, rgba(5,7,10,.5)); pointer-events: none; }
+#head::after { content: ''; position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 1px; opacity: 0; transition: opacity .15s; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ac) 75%, transparent) 50%, transparent); }
+#head.on::after { opacity: 1; transition: opacity .3s; }
+#ring { position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: 216px; perspective: 900px; }
+#ring .cd > span { max-height: 100%; overflow: hidden; }
+#back { position: absolute; z-index: 6; left: 12px; top: 10px; width: 38px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; }
+#hname { position: absolute; z-index: 5; top: 18px; left: 62px; max-width: calc(100% - 260px); color: var(--text-dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#htools { position: absolute; z-index: 5; right: 12px; top: 10px; display: flex; gap: 8px; }
+#strip { position: absolute; z-index: 4; inset: auto 0 0; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 62px; opacity: 0; pointer-events: none; visibility: hidden; }
+#strip .jk { width: 38px; height: 38px; }
+#strip b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+#memo { display: flex; gap: 10px; align-items: flex-start; padding: 14px 6px 18px; line-height: 1.75; color: var(--text-dim); }
+#memo .bx { flex: 1; min-width: 0; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+#memo .tt { white-space: pre-wrap; overflow-wrap: anywhere; }
+#memo .tt.cut { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ph #memo .tt.cut { -webkit-line-clamp: 3; }
+#memo .lk { color: var(--ac); font-size: 12px; padding: 4px 0; }
+#memo .em { width: 100%; padding: 6px 0; text-align: left; color: var(--text-dim); }
+#memo .ac { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }
+.jk { flex-shrink: 0; border-radius: 7px; background: var(--panel) center/cover no-repeat; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1), 0 3px 9px rgba(0,0,0,.45); }
+.rw { margin-bottom: 8px; border: 1px solid rgba(255,255,255,.09); border-radius: 14px; background: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025)), rgba(6,9,13,.5); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 4px 14px rgba(0,0,0,.25); }
+#rows.in .rw { animation: up .25s both; animation-delay: calc(min(var(--i), 8) * 18ms); }
+@keyframes up { from { opacity: 0; translate: 0 8px; } }
+.ln { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 14px; }
+.ln:hover { background: rgba(255,255,255,.045); }
+.pl { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
+.pl .jk { position: relative; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
+.pl .jk i { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; opacity: 0; background: rgba(5,7,10,.7); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
+.pl .jk .ic { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+.rw:not(.nourl) .pl:hover .jk i, .rw.now .jk i { opacity: 1; }
+.no { width: 24px; display: flex; justify-content: flex-end; color: #a3b0b8; font-size: 15px; font-variant-numeric: tabular-nums; }
+.tx { flex: 1; min-width: 0; }
+.tx > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t1 { font-size: 15px; font-weight: 600; }
+.t2 { font-size: 12px; color: #a3b0b8; margin-top: 1px; }
+.t3 { font-size: 12.5px; color: var(--text-dim); margin-top: 2px; }
+.mo { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: var(--text-dim); transition: transform .2s; }
+.mo .ic { width: 20px; height: 20px; }
+.mo[aria-expanded=true] { transform: rotate(180deg); }
+.fx { margin: 0 12px; padding: 12px 4px 16px 104px; border-top: 1px solid rgba(255,255,255,.08); white-space: pre-line; overflow-wrap: anywhere; line-height: 1.8; color: var(--text-dim); }
+.fx b { display: block; margin-top: 6px; color: var(--text-faint); font-weight: 400; font-size: 12px; }
+.fx .btn { display: block; margin-top: 10px; }
+.ph .fx { padding-left: 4px; }
+.ph .pl { gap: 8px; } .ph .pl .jk { width: 56px; height: 56px; } .ph .no { width: 18px; font-size: 13px; }
+.addrow { display: block; width: 100%; margin-top: 12px; padding: 14px; border: 1px dashed rgba(255,255,255,.22); border-radius: 12px; background: rgba(5,7,10,.35); color: var(--text-dim); }
+.addrow:hover { border-color: var(--ac); color: var(--ac); }
+.none { padding: 36px; text-align: center; color: var(--text-faint); line-height: 2; }
+/* 再生中の行：音の波。触れると「止める」に変わる */
+.rw.now { border-color: color-mix(in srgb, var(--ac) 65%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--ac) 26%, transparent), rgba(255,255,255,.03)), rgba(6,9,13,.5); box-shadow: 0 0 24px color-mix(in srgb, var(--ac) 22%, transparent); }
+.rw.now .ln { background: none; }
+.rw.now .t1, .rw.now .no { color: var(--ac); }
+.rw.now .no { font-size: 0; }
+.rw.now .no::before { content: '再生中'; font-size: 11px; writing-mode: vertical-rl; letter-spacing: .1em; }
+.rw.now .jk { box-shadow: 0 0 0 2px var(--ac), 0 0 18px color-mix(in srgb, var(--ac) 45%, transparent); }
+.rw.now .jk i { position: absolute; inset: 0; width: auto; height: auto; border-radius: 7px; background: rgba(5,7,10,.58); box-shadow: none; }
+.rw.now .jk i .ic { display: none; width: 20px; height: 20px; }
+.eq { display: none; align-items: flex-end; gap: 3px; height: 18px; }
+.rw.now .eq, #mini .eq { display: flex; }
+.eq b { width: 4px; height: 100%; border-radius: 2px; background: var(--ac); transform-origin: 50% 100%; animation: eq .9s ease-in-out infinite alternate; }
+.eq b:nth-child(1) { animation-delay: -.3s; } .eq b:nth-child(2) { animation-duration: .62s; animation-delay: -.5s; }
+.eq b:nth-child(3) { animation-duration: .78s; animation-delay: -.1s; } .eq b:nth-child(4) { animation-duration: .55s; animation-delay: -.4s; }
+@keyframes eq { from { transform: scaleY(.22); } to { transform: scaleY(1); } }
+@media (hover: hover) { .rw.now .pl:hover .eq { display: none; } .rw.now .pl:hover .jk i .ic { display: block; } }
 
-  /* 横型リング（3Dカルーセル、2026-09-24）。リングの直径はカード幅の約2.6倍に
-     なるため、左右のボタンがカードに被らないよう枠の最大幅を広げている。
-     見下ろす角度はJS側でトラックに rotateX を掛けて作る（視点位置はずらさない） */
-  .artist-cf-wrap {
-    position: relative; width: 100%; max-width: 860px; height: 100%;
-    display: flex; align-items: center; justify-content: center;
-    perspective: 1000px; perspective-origin: 50% 50%;
-    overflow: hidden;
-  }
-  /* 中央カード連動の背景（2026-09-25）：センターのカバー画像を拡大・減彩して
-     敷く。2枚を交互に使うクロスフェード方式（片方が消えながらもう片方が
-     浮かぶ）で、切り替わりの一瞬にも背景が途切れない。
-     リングのカード（is-centerや.artist-cf-item）より手前に来ないよう、
-     wrap内の一番最初、z-indexも最背面に置く */
-  .artist-bg-layer {
-    position: absolute; inset: -5%; z-index: 0;
-    background-size: cover; background-position: center;
-    filter: saturate(.35) brightness(.4) blur(2px);
-    opacity: 0; transition: opacity .7s ease;
-    pointer-events: none;
-  }
-  .artist-bg-layer.is-visible { opacity: 1; }
-  .artist-cf-track { z-index: 1; }
-  .artist-cf-track {
-    position: relative; width: 100%; height: 100%;
-    transform-style: preserve-3d;
-    transition: transform .6s cubic-bezier(.22, .61, .36, 1);
-  }
-  /* データ読み直し直後など、回転アニメーションを出したくない瞬間だけ付ける */
-  .artist-cf-track.no-anim,
-  .artist-cf-track.no-anim .artist-cf-item { transition: none !important; }
-  .artist-cf-item {
-    /* 幅は画面幅に連動（スマホでも両隣のカードが画面内に収まる大きさ）。
-       リングの半径はJSがこの実際の幅から計算する */
-    position: absolute; top: 50%; left: 50%; width: min(300px, 42vw); aspect-ratio: 16/9;
-    background: var(--panel); border: 1px solid var(--line);
-    display: flex; align-items: flex-end; overflow: hidden;
-    background-size: cover; background-position: center;
-    transition: opacity .35s ease;
-    cursor: pointer;
-  }
-  .artist-cf-item.is-center { border-color: var(--cyan-dim); }
-  /* リングの奥側（背中をこちらに向けているカード）：暗く沈め、鏡文字になる名前は隠す */
-  .artist-cf-item.is-back { opacity: .32; }
-  .artist-cf-item.is-back .artist-name-plate { visibility: hidden; }
-  /* 件数が面数より多いとき、真裏付近で重なるカード */
-  .artist-cf-item.is-hidden { opacity: 0; pointer-events: none; }
-  .artist-cf-item.empty { display: flex; align-items: center; justify-content: center; color: var(--text-faint); font-size: 32px; font-family: var(--font-display); }
-  /* NOW MASTERINGダミーカード（2026-09-24）：リングを常に成立させるための
-     頭数埋め。「＋追加する」と同じクリック導線だが、無地の点滅ラベルのみで
-     実データと見分けがつくようにする */
-  .artist-cf-item.dummy { display: flex; align-items: center; justify-content: center; border-style: dashed; }
-  .artist-name-plate.dummy-plate {
-    position: static; width: auto; padding: 0; background: none;
-    font-size: 11px; letter-spacing: .12em; color: var(--text-faint);
-    animation: dummy-blink 1.8s ease-in-out infinite;
-  }
-  @keyframes dummy-blink { 0%, 100% { opacity: .35; } 50% { opacity: .85; } }
-  .artist-name-plate {
-    width: 100%; padding: 10px 14px 12px;
-    background: linear-gradient(0deg, rgba(var(--bg-rgb),.92), transparent);
-    font-family: var(--font-display); font-size: 15px; letter-spacing: .03em; color: var(--text);
-  }
+/* ---------- 再生の帯 ----------
+   Suno の枠の高さは、中がはみ出さない最小（本物で実測。幅のある画面 100px・スマホ 120px）。
+   たたむときは枠を消さずに隠すだけ（消す・読み直すと曲が止まる） */
+#bar { position: absolute; z-index: 8; left: 10px; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--ac) 50%, transparent); background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.03)), rgba(10,13,18,.94); box-shadow: 0 14px 34px rgba(0,0,0,.65), 0 0 13px color-mix(in srgb, var(--ac) 20%, transparent); }
+#fold { flex: 1; min-width: 0; overflow: hidden; }
+#ply { height: 100px; border-radius: 9px; overflow: hidden; }
+#ply iframe { display: block; width: 100%; height: 100%; border: 0; }
+#ply.file, #ply.link { height: auto; padding: 8px 10px; background: rgba(255,255,255,.05); }
+#ply .nm { font-weight: 600; margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ply audio { display: block; width: 100%; height: 40px; }
+#ply.link p { color: var(--text-dim); line-height: 1.6; }
+#bar .btn { flex: 0 0 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.05); }
+#mini { display: none; align-items: center; gap: 10px; flex: 1; min-width: 0; height: 40px; padding: 0 6px; text-align: left; }
+#mini > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+#mini .eq { height: 16px; }
+#bM .ic { transition: transform .2s; }
+#bar.min #bM .ic { transform: rotate(180deg); }
+#bar.min #fold { position: absolute; width: 0; height: 0; visibility: hidden; }
+#bar.min #mini { display: flex; }
+.ph #bar { flex-wrap: wrap; gap: 6px; padding: 7px; }
+.ph #fold { flex: 0 0 100%; }
+.ph #ply:not(.file):not(.link) { height: 120px; }
+.ph #bar .btn { flex: 1; height: 38px; }
+.ph #bar.min { flex-wrap: nowrap; padding: 5px; }
+.ph #bar.min .btn { flex: 0 0 38px; }
+.ph #bar.min #bO { display: none; }
 
-  /* 横型リング化（2026-09-24）：▲▼の上下配置から◀▶の左右配置に変更 */
-  .cf-nav-btn {
-    position: absolute; top: 50%; transform: translateY(-50%);
-    width: 26px; height: 34px; background: var(--panel); border: 1px solid var(--line);
-    color: var(--text-dim); font-size: 12px; z-index: 20;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .cf-nav-btn:hover { border-color: var(--cyan-dim); color: var(--cyan); }
-  .cf-nav-btn.prev { left: 2%; }
-  .cf-nav-btn.next { right: 2%; }
-
-  /* ===================== モーダル共通（アーティスト詳細／アルバム詳細） ===================== */
-  .view-overlay {
-    position: fixed; inset: 0; background: rgba(var(--scrim-rgb),.88); display: none;
-    align-items: stretch; justify-content: center; z-index: 50;
-  }
-  .view-overlay.is-open { display: flex; }
-  .view-panel {
-    width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden;
-  }
-  .view-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 14px 20px; border-bottom: 1px solid var(--line-soft); flex-shrink: 0;
-  }
-  .view-head .vh-titles { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .view-head .vh-eyebrow { font-size: 10px; color: var(--text-faint); letter-spacing: .06em; }
-  .view-head .vh-title { font-family: var(--font-display); font-size: 18px; color: var(--text); letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .view-head .vh-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-  .view-close {
-    width: 28px; height: 28px; background: transparent; border: 1px solid var(--line); color: var(--text-faint); font-size: 14px;
-  }
-  .view-close:hover { border-color: var(--magenta); color: var(--magenta); }
-
-  .view-body { flex: 1; min-height: 0; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 22px; }
-
-  /* ---- アーティスト概要欄 ---- */
-  .artist-bio-block { display: flex; gap: 18px; align-items: flex-start; }
-  .artist-bio-cover {
-    width: 160px; aspect-ratio: 16/9; flex-shrink: 0; background: var(--panel); border: 1px solid var(--line);
-    background-size: cover; background-position: center;
-  }
-  .artist-bio-cover.can-frame { cursor: pointer; } /* クリックで見え方を調整（2026-10-07） */
-  .artist-bio-text { flex: 1; min-width: 0; }
-  .artist-bio-text textarea {
-    width: 100%; min-height: 90px; background: var(--bg-alt); border: 1px solid var(--line);
-    padding: 10px; font-size: 12px; color: var(--text-dim); line-height: 1.7; outline: none; resize: vertical;
-  }
-  .artist-bio-text textarea:focus { border-color: var(--cyan-dim); }
-  .bio-save-row { display: flex; justify-content: flex-end; margin-top: 6px; }
-  .bio-save-row .btn { font-size: 10px; padding: 4px 10px; }
-
-  .section-label {
-    font-family: var(--font-display); font-size: 12px; color: var(--text-faint); letter-spacing: .08em;
-    padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); margin-bottom: 4px;
-  }
-
-  /* ===================== Discography / 楽曲 共通カバーフロー（横型グリッド流し） ===================== */
-  .h-cf-wrap { position: relative; }
-  .h-cf-track {
-    display: flex; gap: 14px; overflow-x: auto; padding: 6px 2px 14px;
-    scroll-behavior: smooth;
-  }
-  .h-cf-track::-webkit-scrollbar { height: 6px; }
-  .h-cf-track::-webkit-scrollbar-thumb { background: var(--line); }
-  .h-cf-track::-webkit-scrollbar-track { background: transparent; }
-
-  .album-card, .track-card {
-    position: relative; flex: 0 0 200px; aspect-ratio: 16/9; background: var(--panel);
-    border: 1px solid var(--line); overflow: hidden; cursor: pointer;
-    background-size: cover; background-position: center;
-  }
-  .album-card.add-card, .track-card.add-card {
-    display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6px;
-    color: var(--text-faint); font-size: 11px; border-style: dashed;
-  }
-  .album-card.add-card:hover, .track-card.add-card:hover { border-color: var(--cyan-dim); color: var(--cyan); }
-  .add-card .plus-icon { font-family: var(--font-display); font-size: 22px; line-height: 1; }
-
-  .album-title-plate, .track-title-plate {
-    position: absolute; bottom: 0; left: 0; right: 0; padding: 8px 10px 9px;
-    background: linear-gradient(0deg, rgba(var(--bg-rgb),.9), transparent);
-    font-size: 11.5px; font-weight: 600; color: var(--text); line-height: 1.3;
-    pointer-events: none;
-  }
-
-  /* ---- アルバムホバー：収録曲ポップアップ ---- */
-  .album-pop {
-    position: absolute; inset: 0; background: rgba(var(--bg-rgb),.85);
-    display: flex; flex-direction: column; padding: 10px; gap: 4px;
-    opacity: 0; pointer-events: none; transition: opacity .15s ease; overflow-y: auto;
-  }
-  .album-card:hover .album-pop { opacity: 1; }
-  .album-pop .ap-label { font-family: var(--font-display); font-size: 9px; letter-spacing: .06em; color: var(--text-faint); margin-bottom: 4px; }
-  .album-pop .ap-track { font-size: 10.5px; color: var(--text-dim); padding: 2px 0; line-height: 1.4; }
-  .album-pop .ap-empty { font-size: 10px; color: var(--text-faint); font-style: italic; }
-
-  /* ---- 楽曲ホバー：歌詞・説明ポップアップ ---- */
-  .track-pop {
-    position: absolute; inset: 0; background: rgba(var(--bg-rgb),.88);
-    display: flex; flex-direction: column; padding: 10px; gap: 6px;
-    opacity: 0; pointer-events: none; transition: opacity .15s ease; overflow-y: auto;
-  }
-  .track-card:hover .track-pop { opacity: 1; }
-  .track-pop .tp-label { font-family: var(--font-display); font-size: 9px; letter-spacing: .06em; color: var(--text-faint); }
-  .track-pop .tp-text { font-size: 10px; line-height: 1.5; color: var(--text-dim); white-space: pre-wrap; word-break: break-word; }
-  .track-pop .tp-empty { font-size: 9.5px; color: var(--text-faint); font-style: italic; }
-
-  /* ---- 再生状態インジケータ ---- */
-  .track-card.is-playing { border-color: var(--cyan); }
-  .track-play-badge {
-    position: absolute; top: 6px; right: 6px; width: 22px; height: 22px;
-    background: rgba(var(--bg-rgb),.75); border: 1px solid var(--cyan); color: var(--cyan);
-    display: none; align-items: center; justify-content: center; font-size: 10px; z-index: 2;
-  }
-  .track-card.is-playing .track-play-badge { display: flex; }
-  .track-card:not(.add-card):hover .track-play-badge { display: flex; }
-
-  /* ---- 削除ボタン（各カード左上、ホバー時のみ） ---- */
-  .card-del-btn {
-    position: absolute; top: 6px; left: 6px; width: 22px; height: 22px; z-index: 3;
-    background: rgba(var(--bg-rgb),.75); border: 1px solid var(--line); color: var(--text-dim);
-    font-size: 11px; display: none; align-items: center; justify-content: center;
-  }
-  .album-card:hover .card-del-btn, .track-card:hover .card-del-btn { display: flex; }
-  .card-del-btn:hover { border-color: var(--magenta); color: var(--magenta); background: var(--magenta-dim); }
-
-  /* ---- ミニプレイヤーバー（アルバム詳細画面内） ---- */
-  .mini-player {
-    display: none; align-items: center; gap: 12px; padding: 10px 14px;
-    background: var(--panel-hi); border: 1px solid var(--cyan-dim); flex-shrink: 0;
-  }
-  .mini-player.is-active { display: flex; }
-  .mini-player .mp-info { flex: 1; min-width: 0; }
-  .mini-player .mp-track { font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mini-player .mp-artist { font-size: 10px; color: var(--text-faint); }
-  .mini-player .mp-stop { font-size: 10px; padding: 5px 10px; }
-
-  /* ===================== 登録/編集モーダル（アーティスト・アルバム・楽曲共通シェル） ===================== */
-  .modal-overlay {
-    position: fixed; inset: 0; background: rgba(var(--scrim-rgb),.6); display: none;
-    align-items: center; justify-content: center; z-index: 80; padding: 20px;
-  }
-  .modal-overlay.is-open { display: flex; }
-  .modal {
-    width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto;
-    background: var(--panel); border: 1px solid var(--line); padding: 18px 20px 20px;
-  }
-  .modal-head {
-    display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
-    padding-bottom: 10px; border-bottom: 1px solid var(--line-soft);
-  }
-  .modal-head .modal-title { font-family: var(--font-display); font-size: 13px; color: var(--text); letter-spacing: .04em; }
-  .modal-close { width: 22px; height: 22px; background: transparent; border: 1px solid var(--line); color: var(--text-faint); font-size: 12px; }
-  .modal-close:hover { border-color: var(--magenta); color: var(--magenta); }
-  .field { margin-bottom: 12px; }
-  .field label { display: block; font-size: 10px; color: var(--text-faint); letter-spacing: .04em; margin-bottom: 5px; }
-  .field input[type="text"], .field input[type="url"], .field textarea {
-    width: 100%; background: var(--bg-alt); border: 1px solid var(--line); padding: 8px 9px;
-    font-size: 12px; color: var(--text); outline: none; resize: vertical;
-  }
-  .field input:focus, .field textarea:focus { border-color: var(--cyan-dim); }
-  .field textarea { min-height: 60px; line-height: 1.5; }
-  .field-hint { font-size: 9.5px; color: var(--text-faint); margin-top: 4px; line-height: 1.5; }
-  .field-radio-row { display: flex; gap: 14px; margin-bottom: 8px; }
-  .field-radio-row label { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-dim); margin-bottom: 0; cursor: pointer; }
-  .field-radio-row input[type="radio"] { accent-color: var(--cyan); }
-
-  .image-drop {
-    border: 1px dashed var(--line); padding: 14px; text-align: center; cursor: pointer;
-    color: var(--text-faint); font-size: 11px; position: relative; overflow: hidden;
-    min-height: 70px; display: flex; align-items: center; justify-content: center;
-  }
-  .image-drop:hover { border-color: var(--cyan-dim); }
-  .image-drop.has-image { padding: 0; }
-  .image-drop img { width: 100%; max-height: 160px; object-fit: contain; display: block; }
-  .image-drop input[type="file"] { display: none; }
-
-  .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-
-  .toast {
-    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(8px);
-    background: var(--panel); border: 1px solid var(--cyan-dim); color: var(--cyan);
-    font-size: 11px; padding: 8px 16px; opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease;
-    z-index: 90;
-  }
-  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-  /* ---- confirm dialog ---- */
-  .confirm-overlay {
-    position: fixed; inset: 0; background: rgba(var(--scrim-rgb),.6); display: none;
-    align-items: center; justify-content: center; z-index: 95; padding: 20px;
-  }
-  .confirm-overlay.is-open { display: flex; }
-  .confirm-box {
-    width: 100%; max-width: 320px; background: var(--panel); border: 1px solid var(--magenta-dim); padding: 16px 18px;
-  }
-  .confirm-box .cf-msg { font-size: 12px; color: var(--text-dim); line-height: 1.6; margin-bottom: 14px; }
-  .confirm-box .cf-actions { display: flex; justify-content: flex-end; gap: 8px; }
-
-  .empty-state {
-    text-align: center; color: var(--text-faint); padding: 30px 20px; font-size: 11.5px; line-height: 1.8;
-  }
+/* ---------- 登録・編集 ---------- */
+.modal-overlay, .confirm-overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.65); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.modal-overlay { z-index: 80; } .confirm-overlay { z-index: 95; }
+.modal-overlay.is-open, .confirm-overlay.is-open { display: flex; }
+#fm { width: 100%; max-width: 680px; max-height: 100%; display: flex; flex-direction: column; overflow: hidden; border: 1px solid rgba(255,255,255,.16); border-radius: 16px; background: linear-gradient(180deg, rgba(255,255,255,.05), transparent 130px), var(--panel); box-shadow: 0 18px 48px rgba(0,0,0,.6); }
+#fm header, #fm footer { display: flex; align-items: center; gap: 8px; padding: 12px 16px; flex-shrink: 0; }
+#fm header { justify-content: space-between; border-bottom: 1px solid var(--line); }
+#fm header b { font-size: 15px; font-weight: 600; }
+#fm footer { flex-wrap: wrap; border-top: 1px solid var(--line); }
+#fm .bd { padding: 16px; overflow-y: auto; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; }
+#fm .w { grid-column: 1 / -1; }
+.ph #mo { padding: 0; } .ph #fm { height: 100%; border-radius: 0; }
+.ph #fm .bd { grid-template-columns: minmax(0,1fr); flex: 1; align-content: start; }
+#fm .fl { min-width: 0; }
+#fm .fl > label, #fm .lb { display: block; margin-bottom: 5px; font-size: 12px; color: var(--text-dim); }
+#fm em { font-style: normal; color: #ff7aa2; margin-left: 6px; }
+#fm input[type=text], #fm textarea, #memo textarea { width: 100%; padding: 9px 10px; border: 1px solid #33484f; border-radius: 10px; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; box-shadow: inset 0 1px 3px rgba(0,0,0,.45); }
+#fm textarea, #memo textarea { min-height: 96px; resize: vertical; line-height: 1.7; }
+#fm input:focus, #fm textarea:focus, #memo textarea:focus { outline: none; border-color: var(--ac); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ac) 20%, transparent); }
+#fm .hp { margin-top: 5px; font-size: 12px; line-height: 1.6; color: var(--text-faint); overflow-wrap: anywhere; }
+#fm .hp.ok { color: var(--ac); } #fm .hp.ng { color: #ff7aa2; }
+.pic { display: flex; gap: 12px; align-items: center; }
+.pic .bx { height: 96px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px dashed #3a525d; border-radius: 10px; color: var(--text-faint); font-size: 12px; background: center/cover no-repeat; }
+.pic .bx.ck { background-color: #3a4148; background-size: contain; }
+.pic input { display: none; }
+.pic .sd { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; }
+.pic label.btn { display: inline-flex; align-items: center; }
+/* 名前を改行する位置を選ぶ */
+#brk { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 2px; margin-top: 6px; }
+#brk button { min-width: 26px; height: 32px; padding: 0 4px; font-size: 16px; border-radius: 5px; background: rgba(255,255,255,.05); }
+#brk button:hover { background: rgba(255,255,255,.14); }
+#brk button.on { box-shadow: -3px 0 0 var(--ac); }
+#brk .bk { flex-basis: 100%; height: 0; }
+/* 立ち絵の背景を消す */
+.cut { display: grid; gap: 8px; margin-top: 10px; padding: 10px; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; font-size: 12px; color: var(--text-dim); }
+.cut [data-op] { display: grid; gap: 8px; }
+.cut label { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.cut input { accent-color: var(--ac); } .cut input[type=range] { flex: 1; min-width: 0; }
+.cut select { padding: 5px; border: 1px solid #33484f; border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+/* 確認 */
+.confirm-box { width: 100%; max-width: 360px; padding: 18px; border: 1px solid rgba(255,255,255,.16); border-radius: 16px; background: linear-gradient(180deg, rgba(255,255,255,.05), transparent 130px), var(--panel); box-shadow: 0 18px 48px rgba(0,0,0,.6); }
+.cf-msg { margin-bottom: 16px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cf-actions { display: flex; justify-content: flex-end; gap: 8px; }
+#toast { position: fixed; z-index: 99; left: 16px; right: 16px; top: 70px; width: fit-content; margin: 0 auto; padding: 8px 16px; border: 1px solid var(--ac); border-radius: 18px; background: var(--panel-hi); box-shadow: 0 8px 24px rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .2s; }
+#toast.show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #rows.in .rw, .eq b { animation: none; } .eq b:nth-child(odd) { transform: scaleY(.55); } * { transition-duration: .01s !important; } }
 </style>
-<link rel="stylesheet" href="sideops-look.css">
 <script src="sideops-theme-bridge.js"></script>
 </head>
 <body>
-<div class="app-shell">
-
-  <div class="app-bar">
-    <span class="app-title">Discotica<span>音楽プロジェクト・アーカイブ</span></span>
+<div id="st">
+  <!-- ① アーティスト：左に縦のリール、止まったら壁紙と立ち絵 -->
+  <div class="layer" id="L1">
+    <div class="wall"></div>
+    <div id="reel" aria-label="アーティストのリール。上下の矢印キーで回す"></div>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="grade" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+      <feColorMatrix in="SourceGraphic" type="saturate" values=".86" result="s"/>
+      <feFlood id="fl1" flood-opacity=".24" result="c"/><feComposite in="c" in2="SourceAlpha" operator="in" result="ci"/><feBlend in="ci" in2="s" mode="multiply" result="t"/>
+      <feOffset in="SourceAlpha" dx="5" dy="4" result="o"/><feComposite in="SourceAlpha" in2="o" operator="out" result="e"/><feGaussianBlur in="e" stdDeviation="1.6" result="eb"/>
+      <feFlood id="fl2" flood-opacity=".95" result="c2"/><feComposite in="c2" in2="eb" operator="in" result="r0"/><feComposite in="r0" in2="SourceAlpha" operator="in" result="r1"/>
+      <feMerge><feMergeNode in="t"/><feMergeNode in="r1"/></feMerge></filter></svg>
+    <div id="spot"></div>
+    <svg id="fig" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"></svg>
+    <div id="haze"></div>
+    <div class="tools"><button class="btn" id="aAdd">＋ アーティスト</button><button class="btn" id="aEd">編集</button></div>
+    <div id="info"><small id="iCnt"></small><h1 id="iNm"></h1><p id="iBio"></p><button class="btn" id="bioBtn" aria-expanded="false">概要</button></div>
   </div>
 
-  <!-- ① Top: アーティスト一覧（横型リング・2026-09-24変更。旧：縦型カバーフロー） -->
-  <div class="app-body">
-    <div class="artist-cf-wrap">
-      <div class="artist-bg-layer" id="artistBgLayerA"></div>
-      <div class="artist-bg-layer" id="artistBgLayerB"></div>
-      <button class="cf-nav-btn prev" id="artistPrevBtn">◀</button>
-      <div class="artist-cf-track" id="artistTrack"></div>
-      <button class="cf-nav-btn next" id="artistNextBtn">▶</button>
+  <!-- ② アルバムと曲：上に横のリール、下に1列の曲（.view-overlay＝戻るボタンで①へ戻る） -->
+  <div class="layer view-overlay" id="L2">
+    <div id="amb"></div>
+    <div id="list"><div id="rows"></div></div>
+    <div id="head">
+      <div class="wall"></div><div id="hname"></div>
+      <div id="htools"><button class="btn" id="lAdd">＋ アルバム</button><button class="btn" id="lEd">編集</button></div>
+      <div id="ring" aria-label="アルバムのリール。左右の矢印キーで回す"></div>
+      <div id="strip"><div class="jk"></div><b></b><button class="btn" data-go="-1" aria-label="前のアルバム"></button><button class="btn" data-go="1" aria-label="次のアルバム"></button></div>
+      <button class="btn" id="back" aria-label="アーティスト一覧へ戻る"></button>
     </div>
   </div>
 
-  <!-- ② アーティスト詳細モーダル -->
-  <div class="view-overlay" id="artistViewOverlay">
-    <div class="view-panel">
-      <div class="view-head">
-        <div class="vh-titles">
-          <span class="vh-eyebrow">ARTIST</span>
-          <span class="vh-title" id="artistViewTitle"></span>
-        </div>
-        <div class="vh-actions">
-          <button class="btn danger" id="artistDeleteBtn">アーティストを削除</button>
-          <button class="view-close" id="artistViewCloseBtn">✕</button>
-        </div>
-      </div>
-      <div class="view-body">
-        <div class="artist-bio-block">
-          <div class="artist-bio-cover" id="artistBioCover"></div>
-          <div class="artist-bio-text">
-            <textarea id="artistBioInput" placeholder="アーティストの概要・コンセプトなど"></textarea>
-            <div class="bio-save-row"><button class="btn" id="artistBioSaveBtn">概要を保存</button></div>
-          </div>
-        </div>
-        <div>
-          <div class="section-label">DISCOGRAPHY</div>
-          <div class="h-cf-wrap">
-            <div class="h-cf-track" id="albumTrack"></div>
-          </div>
-        </div>
-      </div>
-    </div>
+  <!-- 再生の帯 -->
+  <div id="bar" hidden>
+    <button id="mini" aria-label="プレーヤーを開く"><span class="eq"><b></b><b></b><b></b><b></b></span><b id="mT"></b></button>
+    <div id="fold"><div id="ply"></div></div>
+    <button class="btn" id="bP" aria-label="前の曲"></button><button class="btn" id="bN" aria-label="次の曲"></button><button class="btn" id="bO" aria-label="曲のページを開く"></button><button class="btn" id="bM" aria-label="プレーヤーをたたむ・開く"></button><button class="btn" id="bX" aria-label="閉じて止める"></button>
   </div>
 
-  <!-- ③ アルバム詳細モーダル -->
-  <div class="view-overlay" id="albumViewOverlay">
-    <div class="view-panel">
-      <div class="view-head">
-        <div class="vh-titles">
-          <span class="vh-eyebrow" id="albumViewEyebrow">ALBUM</span>
-          <span class="vh-title" id="albumViewTitle"></span>
-        </div>
-        <div class="vh-actions">
-          <button class="btn danger" id="albumDeleteBtn">アルバムを削除</button>
-          <button class="view-close" id="albumViewCloseBtn">✕</button>
-        </div>
-      </div>
-      <div class="view-body">
-        <div class="mini-player" id="miniPlayer">
-          <div class="mp-info">
-            <div class="mp-track" id="mpTrackName"></div>
-            <div class="mp-artist" id="mpArtistName"></div>
-          </div>
-          <button class="btn mp-stop" id="mpStopBtn">■ 停止</button>
-        </div>
-        <div class="h-cf-wrap">
-          <div class="h-cf-track" id="trackTrack"></div>
-        </div>
-      </div>
-    </div>
-  </div>
+  <div class="modal-overlay" id="mo"><form id="fm" autocomplete="off" role="dialog" aria-modal="true"></form></div>
 
-  <!-- 登録/編集モーダル：アーティスト -->
-  <div class="modal-overlay" id="artistModalOverlay">
-    <div class="modal">
-      <div class="modal-head">
-        <span class="modal-title">アーティストを追加</span>
-        <button class="modal-close" id="artistModalCloseBtn">✕</button>
-      </div>
-      <div class="field">
-        <label>アーティスト画像（任意）</label>
-        <div class="image-drop" id="artistImageDrop">
-          <span id="artistImageDropText">クリックして画像を選択</span>
-          <input type="file" id="artistImageInput" accept="image/*">
-        </div>
-      </div>
-      <div class="field">
-        <label>アーティスト名</label>
-        <input type="text" id="artistNameInput" maxlength="60" placeholder="アーティスト名を入力">
-      </div>
-      <div class="field">
-        <label>概要（任意・後からでも編集可）</label>
-        <textarea id="artistBioModalInput" placeholder="コンセプトや説明など"></textarea>
-      </div>
-      <div class="modal-footer">
-        <button class="btn" id="artistModalCancelBtn">キャンセル</button>
-        <button class="btn primary" id="artistModalSaveBtn">保存</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 登録/編集モーダル：アルバム -->
-  <div class="modal-overlay" id="albumModalOverlay">
-    <div class="modal">
-      <div class="modal-head">
-        <span class="modal-title" id="albumModalTitle">アルバムを追加</span>
-        <button class="modal-close" id="albumModalCloseBtn">✕</button>
-      </div>
-      <div class="field">
-        <label>ジャケ写（16:9）</label>
-        <div class="image-drop" id="albumImageDrop">
-          <span id="albumImageDropText">クリックして画像を選択</span>
-          <input type="file" id="albumImageInput" accept="image/*">
-        </div>
-        <div class="field-hint">16:9の画像を推奨します（それ以外の比率の場合は中央でトリミング表示されます）。</div>
-      </div>
-      <div class="field">
-        <label>アルバムタイトル</label>
-        <input type="text" id="albumTitleInput" maxlength="60" placeholder="例：紅蓮のワルツ">
-      </div>
-      <div class="field-hint" style="margin-bottom:12px;">収録曲は保存後、アルバム詳細画面から追加できます。</div>
-      <div class="modal-footer">
-        <button class="btn" id="albumModalCancelBtn">キャンセル</button>
-        <button class="btn primary" id="albumModalSaveBtn">保存</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 登録/編集モーダル：楽曲 -->
-  <div class="modal-overlay" id="trackModalOverlay">
-    <div class="modal">
-      <div class="modal-head">
-        <span class="modal-title" id="trackModalTitle">楽曲を追加</span>
-        <button class="modal-close" id="trackModalCloseBtn">✕</button>
-      </div>
-      <div class="field">
-        <label>楽曲タイトル</label>
-        <input type="text" id="trackTitleInput" maxlength="80" placeholder="例：紅蓮のワルツ（Track 1）">
-      </div>
-      <div class="field">
-        <label>音源</label>
-        <div class="field-radio-row">
-          <label><input type="radio" name="audioType" value="url" checked> 外部URL</label>
-          <label><input type="radio" name="audioType" value="file" disabled> ファイルアップロード（準備中）</label>
-        </div>
-        <input type="url" id="trackAudioUrlInput" placeholder="https://example.com/track.mp3">
-        <div class="field-hint">現バージョンでは外部URLのみ対応しています。ファイルアップロードは今後追加予定です。</div>
-      </div>
-      <div class="field">
-        <label>歌詞（任意）</label>
-        <textarea id="trackLyricsInput" placeholder="歌詞を入力（ホバー時にポップアップ表示されます）"></textarea>
-      </div>
-      <div class="field">
-        <label>説明（任意）</label>
-        <textarea id="trackDescInput" placeholder="制作背景・楽曲説明など"></textarea>
-      </div>
-      <div class="modal-footer">
-        <button class="btn" id="trackModalCancelBtn">キャンセル</button>
-        <button class="btn primary" id="trackModalSaveBtn">保存</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 削除確認 -->
-  <div class="confirm-overlay" id="confirmOverlay">
-    <div class="confirm-box">
-      <div class="cf-msg" id="confirmMsg"></div>
-      <div class="cf-actions">
-        <button class="btn" id="confirmCancelBtn">キャンセル</button>
-        <button class="btn danger" id="confirmDeleteBtn">削除する</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 同じアーティストをまとめるかの確認（2026-10-08） -->
-  <div class="confirm-overlay" id="dupOverlay">
-    <div class="confirm-box">
-      <div class="cf-msg" id="dupMsg" style="white-space: pre-wrap;"></div>
-      <div class="cf-actions">
-        <button class="btn" id="dupLaterBtn" type="button">あとで</button>
-        <button class="btn primary" id="dupMergeBtn" type="button">まとめる</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="toast" id="toast"></div>
+  <div class="confirm-overlay" id="confirmOverlay"><div class="confirm-box" role="alertdialog" aria-modal="true"><div class="cf-msg" id="confirmMsg"></div>
+    <div class="cf-actions"><button class="btn" id="confirmCancelBtn">キャンセル</button><button class="btn dl" id="confirmDeleteBtn">削除する</button></div></div></div>
+  <div class="confirm-overlay" id="dupOverlay"><div class="confirm-box" role="alertdialog" aria-modal="true"><div class="cf-msg" id="dupMsg"></div>
+    <div class="cf-actions"><button class="btn" id="dupLaterBtn">あとで</button><button class="btn pri" id="dupMergeBtn">まとめる</button></div></div></div>
+  <div id="toast" role="status"></div>
 </div>
-
 <script src="sideops-frame.js"></script>
+<script src="sideops-cutout.js"></script>
 <script src="discotica.js"></script>
 </body>
 </html>

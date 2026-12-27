@@ -106,6 +106,10 @@ PASTEUPは、文字をキャンバスに描くため、書体（M PLUS Rounded 1
 ### PASTEUP → STAMPWORKS の透過の処理（写し）（2026-11-20〜）
 PASTEUP の「背景を透過する」は、STAMPWORKS の `detectKey`・`keyAlpha`・`floodRestrict`・`despill`・`erodeAlpha`・`dilateMask`・`ycc` を中身を変えずに写したもの。STAMPWORKS 側を直したら、PASTEUP の写しも直すか確かめる（逆も）。ほかのアプリとはデータをやりとりしない（`apps/claude_アプリ_PASTEUP_仕様書.md`）
 
+### Discotica → PASTEUP の透過の処理（写し）・Suno の埋め込み（2026-12-27〜）
+`apps/sideops-cutout.js` は、PASTEUP（元は STAMPWORKS）の透過の計算を中身を変えずに写したもの。どれかを直したら、ほかも直すか確かめる。
+曲の再生は `https://suno.com/embed/<曲のID>` を iframe で出す。埋め込みの可否・見た目・自動再生は Suno 側の変更で変わりうる。鳴らなくなったら、まずこのアドレスを直接開いて確かめる（`apps/claude_アプリ_Discotica_仕様書.md`）
+
 ### 同期 ⇄ ランチャー・Discotica（2つずつになったものをまとめる）
 同期は「IDが違えば別のもの」として合流するので、別々の端末で作った同じものは両方残る。まとめるのは各アプリの側（開いたときに確認を出す）。残すものを「作った日時がいちばん古いもの」で決めているので、`createdAt`を書き換える処理を足すと、端末ごとに違うものを残して食い違う恐れがある
 
