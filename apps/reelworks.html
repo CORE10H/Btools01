@@ -271,7 +271,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
   <div class="nm"><b>Reelworks</b><span id="hdrProj">新しいプロジェクト</span></div>
   <button id="hdrMissing" class="warnchip hidden" title="つながっていない素材をつなぎ直す"></button>
   <span class="sp"></span>
-  <nav id="phases" aria-label="工程"><button data-ph="plan">構想</button><button data-ph="make">素材</button><button data-ph="edit" aria-current="true">編集</button></nav>
+  <nav id="phases" aria-label="工程"><button data-ph="plan">構想</button><button data-ph="make">素材</button><button data-ph="edit" aria-current="true">編集</button><button data-ph="pub">公開</button></nav>
   <button id="addBtn" title="メニュー" aria-label="メニュー" aria-haspopup="true" aria-expanded="false" aria-controls="addMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
 <div id="addMenu">
@@ -1320,7 +1320,7 @@ $('export').onclick=async()=>{
   const ext=(rec.mimeType||mime).includes('mp4')?'mp4':'webm';
   const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'});rec=null;
   const d=$('dl');d.innerHTML=`<a href="${URL.createObjectURL(blob)}" download="edited.${ext}" data-size="${blob.size}">完成した動画を保存（${ext.toUpperCase()}・${(blob.size/1048576).toFixed(1)}MB）</a> <button id="dlx" style="min-height:32px">閉じる</button>`;
-  d.classList.add('open');$('dlx').onclick=closeDl;
+  d.classList.add('open');$('dlx').onclick=closeDl;if(ph>=total()-.05)RWPlan.exported();
 };
 /* ☰ メニュー（2026-12-26：ヘッダーの右端へ。大項目だけ見せて、中は畳んでおく。開くたびに全部畳んだ状態から。1つ開くとほかは閉じる） */
 $('addBtn').onclick=e=>{e.stopPropagation();if(running)return;const m=$('addMenu');m.classList.toggle('open');if(m.classList.contains('open')){m.querySelectorAll('details').forEach(d=>d.open=false);renderMem()}};
@@ -1526,7 +1526,7 @@ async function fastExport(){
     const blob=new Blob(mp4Mux({video:v,audio:aud}),{type:'video/mp4'});
     const sec=(performance.now()-t0)/1000;
     const d=$('dl');d.innerHTML=`<a href="${URL.createObjectURL(blob)}" download="edited.mp4" data-size="${blob.size}">完成した動画を保存（MP4・${(blob.size/1048576).toFixed(1)}MB・${sec.toFixed(0)}秒で書き出し）</a> <button id="dlx" style="min-height:32px">閉じる</button>`;
-    d.classList.add('open');$('dlx').onclick=closeDl;result='done';return result;
+    d.classList.add('open');$('dlx').onclick=closeDl;result='done';RWPlan.exported();return result;
   }catch(e){toast('書き出せませんでした：'+(e&&e.message||e));return result}
   finally{try{if(enc.state!=='closed')enc.close()}catch(_){}
     if(result==='cancel')toast('書き出しをやめました');
@@ -1675,7 +1675,11 @@ function putLyrics({items,style,song,t0,keep}){
   titles=titles.filter(t=>!t.lid).concat(out);sel=null;tool=null;multiMode=false;commit();return{n:out.length,cut}}
 /* 構想・素材（reelworks-plan.js）とのつなぎ目。保存は同じプロジェクトの data.plan に入れる */
 /* 基準画像の実体は settings に 'ref:<印>' で1枚ずつ置く（プロジェクトに入れると、1文字直すたびに画像まで書き直すため） */
-RWPlan.init({toast,save:scheduleSave,fonts:TFONTS,wrap:wrapText,putLyrics,lyrCount:()=>titles.filter(t=>t.lid).length,/* 構想で選んだファイルと同じ（名前と大きさが同じ）素材が、編集でつながっていなければ、一緒につなぐ */
+/* 公開（reelworks-plan.js）から呼ぶもの */
+const editSig=()=>{const x=JSON.stringify([clips,titles,bgms,voices],(k,v)=>NOSAVE.has(k)?undefined:v)+$('ratio').value+bgMode+bgColor+bgDim;let a=0x811c9dc5,b=5381;for(let i=0;i<x.length;i++){const c=x.charCodeAt(i);a=Math.imul(a^c,16777619)>>>0;b=(Math.imul(b,33)+c)>>>0}return a.toString(36)+b.toString(36)};
+/* 時刻 g の場面（テキストなし）を1枚の絵にする。素材がつながっていなければ null */
+async function grabFrame(g){if(running||!clips.length)return null;g=Math.max(0,Math.min(g,total()-.01));for(let i=0;seeking&&i<200;i++)await new Promise(z=>setTimeout(z,20));const a=clipAt(g);if(!a||clips[a.i].missing||clips[a.i].hold)return null;await seekPreview(g);const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const k=titles;titles=[];try{draw(g)}finally{titles=k}c.getContext('2d').drawImage(cv,0,0);return c}
+RWPlan.init({editSig,setP,frame:grabFrame,marks:()=>{const S=starts(),T=total();return{total:clips.length?T:0,at:clips.map((c,i)=>+((S[i]+(i+1<clips.length?S[i+1]:T))/2).toFixed(2))}},pubState:()=>({n:clips.length,hold:clips.filter(c=>c.hold).length,lyr:titles.filter(t=>t.lid).length}),export:()=>$('export').click(),toast,save:scheduleSave,fonts:TFONTS,wrap:wrapText,putLyrics,lyrCount:()=>titles.filter(t=>t.lid).length,/* 構想で選んだファイルと同じ（名前と大きさが同じ）素材が、編集でつながっていなければ、一緒につなぐ */
   async relink(type,f){const k=keyStr(mkey(f)),A=type==='bgm'?bgms:clips;if(running||!A.some(o=>o.missing&&!o.imk&&keyStr(o.src)===k))return;try{if(await relinkOne({k,type,src:mkey(f)},f))await relinkFinish(0)}catch(_){}},
   img:storeImg,probe:probeVid,arrange:arrangeCuts,linked:f=>!!linkedClip(keyStr(f)),linkedBgm:f=>bgms.some(b=>b.url&&keyStr(b.src)===keyStr(f)),clipInfo:()=>({n:clips.length,cids:new Set(clips.map(c=>c.cid).filter(Boolean))}),busy:()=>running,showEdit(){refresh();seekPreview(ph)},
   addBgm(f){if(bgms.some(b=>b.src&&b.src.name===f.name&&b.src.size===f.size)){toast('もう編集の BGM に入っています');return}const t=new DataTransfer();t.items.add(f);bgmReplace=-1;$('fAudio').files=t.files;$('fAudio').dispatchEvent(new Event('change'));toast('編集の BGM に入れました')}});
@@ -1889,6 +1893,7 @@ pOpen().then(async d=>{pdb=d;
 async function sweepImgs(){
   const keys=(await pReq('settings','readonly',st=>st.getAllKeys(IDBKeyRange.bound('ref:','ref:\uffff')))).filter(k=>Date.now()-parseInt(k.slice(4),36)>864e5);if(!keys.length)return;
   const used=new Set();for(const r of await pReq('projects','readonly',st=>st.getAll()))for(const x of r.data&&r.data.plan&&r.data.plan.refs||[])used.add(x.img);
+  for(const r of await pReq('projects','readonly',st=>st.getAll())){const h=r.data&&r.data.plan&&r.data.plan.pub&&r.data.plan.pub.th;if(h&&h.img)used.add(h.img)}used.add(RWPlan.data().pub.th.img);
   for(const r of await pReq('projects','readonly',st=>st.getAll()))for(const c of r.data&&r.data.clips||[])if(c&&c.imk)used.add(c.imk);
   for(const x of RWPlan.data().refs)used.add(x.img);for(const h of[{clips},...hist])for(const c of h.clips)if(c.imk)used.add(c.imk);
   for(const k of keys)if(!used.has(k))await pReq('settings','readwrite',st=>st.delete(k))}
