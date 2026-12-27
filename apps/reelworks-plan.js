@@ -5,6 +5,7 @@
    - 曲：BPM と小節の頭を決め、区間（Verse・Chorus など）を付ける。小節の時刻はすべて grid() から取る（自動は計算、手動は叩いた時刻）
    - 基準画像：人物・場所・小物・画風の見本。文は P.refs、画像の実体は別の記録（H.img）に置き、P.refs には印（img）だけ持つ
    - コンテ／素材：カットは「何小節ぶんか（n）」の並びで持つ。位置は前から足して出すので、すき間も重なりも起きない
+   - 歌詞テロップ：歌詞の1行ごとに、曲の中の始まり（s）と消える時刻（e。null＝次の行まで）を持つ（P.tel）。編集へはテキストとして入れる（H.putLyrics）
    - 並べる：カットごとに付けた動画（cut.file＝名前・大きさ・長さ・使い始め）を、小節の時刻で編集に並べる（H.arrange）
    曲のファイルは保存しない（編集の素材と同じ）。波形の粗い形（pk）だけ保存し、開き直しても見えるようにする */
 (()=>{
@@ -14,7 +15,8 @@ const TC=Object.fromEntries(TAGS.map(t=>[t[0],t[2]])),TN=Object.fromEntries(TAGS
 const ST=['未生成','生成済み','採用','撮り直し'],PR=100,CUT_MAX=15,BYTES_MAX=200*1048576,DUR_MAX=1200;
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`,PLAY=svg('<path d="M8 5.8v12.4a1 1 0 001.5.86l10-6.2a1 1 0 000-1.72l-10-6.2A1 1 0 008 5.8z"/>'),STOP=svg('<rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/>');
-const blank=()=>({v:1,brief:{one:'',kind:'MV',look:'',feel:'',who:'',place:'',memo:'',lyrics:''},music:{svc:'suno',idea:'',voice:'',tempo:'',lang:'日本語',len:'',form:['Intro','Verse','Pre-Chorus','Chorus','Verse','Pre-Chorus','Chorus','Bridge','Chorus','Outro'],title:'',style:'',neg:''},src:null,srcOff:[],refs:[],song:null,cuts:[]});
+const LOOK={y:85,size:7,color:'#ffffff',font:'sans',stroke:true,bg:false,fade:.2};
+const blank=()=>({v:1,brief:{one:'',kind:'MV',look:'',feel:'',who:'',place:'',memo:'',lyrics:''},music:{svc:'suno',idea:'',voice:'',tempo:'',lang:'日本語',len:'',form:['Intro','Verse','Pre-Chorus','Chorus','Verse','Pre-Chorus','Chorus','Bridge','Chorus','Outro'],title:'',style:'',neg:''},src:null,srcOff:[],refs:[],song:null,cuts:[],tel:{lines:[],...LOOK}});
 /* 音楽 AI ごとの入力欄と字数の上限（2026-12-27 に調べた値。変わることがあるので、超えても止めずに知らせるだけ）。0＝公式の上限が分からない */
 const SVC={
   suno:{n:'Suno',url:'https://suno.com/create',f:[['title','タイトル（Song Title）',80],['style','スタイル（Style of Music）',1000],['neg','入れたくない音（Exclude Styles）',1000],['lyrics','歌詞（Lyrics）',5000]],inst:'Suno の画面で Instrumental をオンにしてください'},
@@ -55,7 +57,9 @@ function load(d){
     for(const k in d.vth||{})if(typeof d.vth[k]==='string'&&/^data:image\/jpeg;base64,[\w+/=]+$/.test(d.vth[k]))vth.set(k,d.vth[k]);
   }
   sub=d&&['brief','music','song','conte'].includes(d.sub)?d.sub:'brief';
-  mk=d&&d.mk==='gen'?'gen':'ref';
+  const te=d&&d.tel;if(te&&typeof te==='object'){const T=P.tel,z=x=>typeof x==='number'&&isFinite(x)&&x>=0?x:null;if(isN(te.y,0,100))T.y=te.y;if(isN(te.size,2,20))T.size=te.size;if(/^#[0-9a-f]{6}$/i.test(te.color))T.color=te.color;if(H.fonts[te.font])T.font=te.font;for(const k of['stroke','bg'])if(typeof te[k]==='boolean')T[k]=te[k];if(isN(te.fade,0,2))T.fade=te.fade;
+    T.lines=(Array.isArray(te.lines)?te.lines:[]).filter(l=>l&&typeof l.x==='string').slice(0,LY_MAX).map(l=>({id:typeof l.id==='string'&&l.id?l.id.slice(0,40):uid(),x:l.x.slice(0,200),k:+l.k||0,tag:TC[l.tag]?l.tag:'',s:z(l.s),e:z(l.e),h:!!l.h}))}
+  selL=0;mk=d&&['ref','gen','lyr'].includes(d.mk)?d.mk:'ref';
   hist=[{j:json(),pk:P.song&&P.song.pk,src:P.src}];hp=0;
   setPhase(d?(['plan','make'].includes(d.ph)?d.ph:'edit'):'edit',true);
 }
@@ -251,7 +255,7 @@ function sched(){
   const p=playing;if(!p||!p.s)return;const el=ctx.currentTime-p.t0,lim=el+.15;if(p.next<el-.1)p.next=el; // 裏に回っていた間の分は飛ばす
   const B=grid().beats;
   while(p.next<lim){const t=loopT(p.from+p.next),end=p.lp?loop.b-t:1e9,seg=Math.min(lim-p.next,end),a=t-2e-6,z=t+seg-2e-6;
-    if(click&&!rec){let i=0,j=B.length;while(i<j){const m=(i+j)>>1;if(B[m].t<a)i=m+1;else j=m}for(;i<B.length&&B[i].t<z;i++)tick(p.t0+p.next+B[i].t-t,B[i].h)}
+    if(click&&!rec&&!(phase==='make'&&mk==='lyr')){let i=0,j=B.length;while(i<j){const m=(i+j)>>1;if(B[m].t<a)i=m+1;else j=m}for(;i<B.length&&B[i].t<z;i++)tick(p.t0+p.next+B[i].t-t,B[i].h)}
     p.next+=seg===end?Math.max(seg,0)+1e-6:seg} // ループの終わりは必ず越えて進める（丸め誤差で終わらなくなるのを防ぐ）
   if(!p.lp&&p.from+el>=P.song.dur){halt();cur=0;if(rec)recEnd();else paint()}}
 function tick(t,h){const o=ctx.createOscillator(),g=ctx.createGain(),s=playing.ck;t=Math.max(t,ctx.currentTime);o.frequency.value=h?1760:1100;g.gain.setValueAtTime(h?.6:.36,t);g.gain.exponentialRampToValueAtTime(.0005,t+.05);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.06);s.add(o);o.onended=()=>s.delete(o)}
@@ -264,7 +268,7 @@ function frame(){cancelAnimationFrame(raf);if(!playing)return;paint();raf=reques
 const view={a:0,w:12};let drag=null,lastBar=-9,lastSec=null,userAt=0;
 const cvs=c=>{const d=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return[g,w,h]};
 function pkMax(a,b){const p=P.song.pk;let m=0;for(let i=Math.max(0,a*PR|0),e=Math.max(i+1,b*PR|0);i<e&&i<p.length;i++)if(p[i]>m)m=p[i];return m/255}
-function paint(){if(phase==='edit'||!P.song)return;const t=heardT();if($('pnWave'))paintSong(t);else if($('pnHead'))paintSpine(t)}
+function paint(){if(phase==='edit'||!P.song)return;const t=heardT();if($('pnWave'))paintSong(t);else if($('pnLyr'))paintLyr(t);else if($('pnHead'))paintSpine(t)}
 function beatNow(t){const B=grid().beats;let i=0,j=B.length;while(i<j){const m=(i+j)>>1;if(B[m].t<=t+1e-4)i=m+1;else j=m}return i?{b:B[i-1],k:Math.exp(-(t-B[i-1].t)*9)}:null}
 function paintSong(t){
   const s=P.song,B=grid().bars,bi=barAt(t),inB=bi>=0&&bi<B.length,bt=inB?beatNow(t):null,pulse=playing&&bt?bt.k:0,S=secs(),[uf,ul]=span();
@@ -368,9 +372,9 @@ async function copy(t,ok){let r=true;try{await navigator.clipboard.writeText(t)}
 /* ---------- 画面 ---------- */
 const opt=(v,o)=>o.map(x=>{const[k,n]=Array.isArray(x)?x:[x,x];return`<option value="${esc(k)}" ${String(k)===String(v)?'selected':''}>${esc(n)}</option>`}).join('');
 function render(){
-  const R=$('plan');if(!R||phase==='edit')return;lastBar=-9;lastSec=null;const vk=phase+sub+mk,oy=R.dataset.v===vk&&R.querySelector('.pnc')?R.querySelector('.pnc').scrollTop:0;R.dataset.v=vk;const keep=$('pnTbl')?$('pnTbl').scrollTop:0,sx=$('pnSpine')?$('pnSpine').scrollLeft:null,hx=R.querySelector('.rshelf')?R.querySelector('.rshelf').scrollLeft:0;
-  R.innerHTML=`<div class="pnsub">${phase==='plan'?[['brief','企画'],['music','曲を作る'],['song','曲と小節'],['conte','コンテ']].map(x=>`<button data-sub="${x[0]}" aria-current="${sub===x[0]}">${x[1]}</button>`).join(''):[['ref','基準画像'],['gen','カットの生成']].map(x=>`<button data-mk="${x[0]}" aria-current="${mk===x[0]}">${x[1]}</button>`).join('')}<i class="sp"></i><button id="pnUndo" class="ub" aria-label="元に戻す" title="元に戻す（Ctrl+Z）">${svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/>')}</button><button id="pnRedo" class="ub" aria-label="やり直す" title="やり直す（Ctrl+Y）">${svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/>')}</button></div>
-  <div class="pnc">${phase==='plan'&&sub==='brief'?vBrief():phase==='plan'&&sub==='music'?vMusic():phase==='plan'&&sub==='song'?vSong():phase==='make'&&mk==='ref'?vRefs():vCut()}</div>`;
+  const R=$('plan');if(!R||phase==='edit')return;lastBar=-9;lastSec=null;lastL=null;const vk=phase+sub+mk,oy=R.dataset.v===vk&&R.querySelector('.pnc')?R.querySelector('.pnc').scrollTop:0;R.dataset.v=vk;const keep=$('pnTbl')?$('pnTbl').scrollTop:0,sx=$('pnSpine')?$('pnSpine').scrollLeft:null,hx=R.querySelector('.rshelf')?R.querySelector('.rshelf').scrollLeft:0;
+  R.innerHTML=`<div class="pnsub">${phase==='plan'?[['brief','企画'],['music','曲を作る'],['song','曲と小節'],['conte','コンテ']].map(x=>`<button data-sub="${x[0]}" aria-current="${sub===x[0]}">${x[1]}</button>`).join(''):[['ref','基準画像'],['gen','カットの生成'],['lyr','歌詞テロップ']].map(x=>`<button data-mk="${x[0]}" aria-current="${mk===x[0]}">${x[1]}</button>`).join('')}<i class="sp"></i><button id="pnUndo" class="ub" aria-label="元に戻す" title="元に戻す（Ctrl+Z）">${svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/>')}</button><button id="pnRedo" class="ub" aria-label="やり直す" title="やり直す（Ctrl+Y）">${svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/>')}</button></div>
+  <div class="pnc">${phase==='plan'&&sub==='brief'?vBrief():phase==='plan'&&sub==='music'?vMusic():phase==='plan'&&sub==='song'?vSong():phase==='make'&&mk==='ref'?vRefs():phase==='make'&&mk==='lyr'?vLyr():vCut()}</div>`;
   R.querySelector('.pnc').scrollTop=oy;updUndo();playUI();if($('pnTbl'))$('pnTbl').scrollTop=keep;if($('pnSpine')&&sx!=null)$('pnSpine').scrollLeft=sx;if($('pnWave'))ro.observe($('pnWave'));fillImgs();paint();
   const sh=R.querySelector('.rshelf'),st=sh&&sh.querySelector('[aria-pressed=true]');if(st){const a=st.offsetLeft-sh.offsetLeft-12,b=a+st.offsetWidth+24-sh.clientWidth;sh.scrollLeft=Math.max(b,Math.min(a,hx))}}
 const fld=(l,h,w)=>`<label class="${w?'w':''}">${l}${h}</label>`;
@@ -470,9 +474,9 @@ function tagNow(t,safe){const B=grid().bars,x=curT(),i=clamp(barAt(x),0,B.length
 /* 手動の頭拍 */
 function recStart(){halt();loop=null;rec={taps:[]};low='tool';const s=P.song;cur=s.use?Math.max(0,s.use[0]-2):0;render()}
 function recTap(e){if(!rec)return;if(!playing){play(cur).then(()=>{if(rec)recUI()});return}if(!playing.s)return;
-  const lag=e&&e.timeStamp?clamp((performance.now()-e.timeStamp)/1000,0,.2):0,t=+Math.max(0,heardT()-lag).toFixed(3),L=rec.taps;if(L.length&&t-L[L.length-1]<.12)return;L.push(t);recUI();const b=$('pnTap');if(b){b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),110)}}
-function recUI(){const e=document.querySelector('#plan .pntool');if(e&&rec)e.innerHTML=vRec();paint()}
-function recEnd(){recUI();toast('曲の終わりです。「この小節を使う」で表にします')}
+  const lag=e&&e.timeStamp?clamp((performance.now()-e.timeStamp)/1000,0,.2):0,t=+Math.max(0,heardT()-lag).toFixed(3),L=rec.taps;if(rec.ly){lyTap(t);return}if(L.length&&t-L[L.length-1]<.12)return;L.push(t);recUI();const b=$('pnTap');if(b){b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),110)}}
+function recUI(){if(rec&&rec.ly){lyUI();return}const e=document.querySelector('#plan .pntool');if(e&&rec)e.innerHTML=vRec();paint()}
+function recEnd(){recUI();if(rec.ly){toast('曲の終わりです。「ここまでを使う」で決まります');return}toast('曲の終わりです。「この小節を使う」で表にします')}
 function recOk(){const h=rec.taps.slice();rec=null;halt();remap(()=>{const s=P.song;s.mode='manual';s.heads=h;s.ok=false});cur=h[0];view.a=cur-view.w*.1;low='tbl';mark();render();toast('クリック音で確かめてください。ずれた小節は「合わせる」で直せます')}
 function headEdit(k){const s=P.song,t=curT(),i=clamp(barAt(t),0,s.heads.length-1),h=s.heads.slice();
   if(k==='add'){if(h.some(x=>Math.abs(x-t)<.12)){toast('近くに小節の頭があります');return}h.push(+t.toFixed(3));h.sort((a,b)=>a-b)}
@@ -480,7 +484,65 @@ function headEdit(k){const s=P.song,t=curT(),i=clamp(barAt(t),0,s.heads.length-1
   else{const j=k==='here'?h.reduce((m,x,q)=>Math.abs(x-t)<Math.abs(h[m]-t)?q:m,0):i,v=k==='here'?t:h[j]+ +k;if(v<0||v>s.dur||j&&v<h[j-1]+.1||h[j+1]!=null&&v>h[j+1]-.1){toast('となりの小節に近すぎます');return}h[j]=+v.toFixed(3);if(k!=='here'&&!playing)cur=h[j]}
   if(k==='add'||k==='del')timing(()=>remap(()=>{s.heads=h}));else timing(()=>{s.heads=h})}
 function useSet(k){const s=P.song,t=curT();let u=s.use||[0,s.dur];if(k==='x')u=null;else{u=k==='a'?[t,u[1]]:[u[0],t];if(u[1]-u[0]<1){toast('範囲が短すぎます（始まりより後ろに）');return}u=u.map(x=>+x.toFixed(3));if(u[0]<.01&&u[1]>s.dur-.01)u=null}s.use=u;mark();render()}
+/* ---------- 歌詞テロップ ---------- */
+const LY_MAX=400;let selL=0,lastL=null;
+function lyParse(){const o=[];let k=0,tag='',any=false;for(const raw of P.brief.lyrics.split('\n')){const t=raw.trim(),m=t.match(/^\[([^\]]{1,60})\]$/);if(m){k++;any=true;tag=normTag(m[1].split(/[:：,|]/)[0]);continue}const x=t.replace(/\[[^\]]*\]/g,'').replace(/\\n/g,' ').trim();if(x&&o.length<LY_MAX)o.push({x:x.slice(0,200),k,tag})}return o}
+const lySame=()=>{const a=lyParse(),b=P.tel.lines;return a.length===b.length&&a.every((l,i)=>l.x===b[i].x&&l.tag===b[i].tag)};
+/* 歌詞を読み直す：同じ文の行は、決めた時刻を引き継ぐ */
+function lyRead(){const old=P.tel.lines;let j=0;P.tel.lines=lyParse().map(l=>{const i=old.findIndex((q,n)=>n>=j&&q.x===l.x);if(i<0)return{id:uid(),s:null,e:null,h:false,...l};j=i+1;return{...old[i],k:l.k,tag:l.tag}});selL=0;return P.tel.lines.filter(l=>l.s==null).length}
+/* 小節から自動で割る：[Verse] などの印と、曲の区間を順に組にして、その中で行を等分する。区間が付いていない曲は、使う範囲の全体に広げる */
+function lyAuto(){const B=grid().bars,[f,l]=span(),S=secs().filter(x=>x.b>=f&&x.a<=l),L=P.tel.lines;if(l<f)return 0;const G=[];for(const q of L){const g=G[G.length-1];if(g&&g[0].k===q.k)g.push(q);else G.push([q])}
+  const put=(g,a,b)=>{a=Math.max(a,f);b=Math.min(b,l);const m=b-a+1,n=g.length,T0=B[a][0],T1=B[b][1],bt=grid().beats;g.forEach((q,i)=>{let t=m>=n?B[a+Math.floor(i*m/n)][0]:T0+(T1-T0)*i/n;if(m<n)t=bt.reduce((x,y)=>Math.abs(y.t-t)<Math.abs(x-t)?y.t:x,T0);q.s=+t.toFixed(3);q.e=null});for(let i=1;i<n;i++)if(g[i].s<=g[i-1].s)g[i].s=+(T0+(T1-T0)*i/n).toFixed(3);g[n-1].e=+T1.toFixed(3)};
+  for(const q of L)q.s=q.e=null;if(!S.some(x=>x.tag)){if(L.length)put(L,f,l);return 0}
+  let p=0;for(const g of G){const q=S.findIndex((x,i)=>i>=p&&x.tag===g[0].tag);if(q<0||!g[0].tag)continue;put(g,S[q].a,S[q].b);p=q+1}return L.filter(q=>q.s==null).length}
+const lyShown=()=>P.tel.lines.filter(l=>l.s!=null&&!l.h).sort((a,b)=>a.s-b.s);
+function lyItems(){const L=lyShown(),D=P.song.dur;return L.map((l,i)=>{const n=L[i+1];return{id:l.id,x:l.x,s:l.s,e:Math.min(l.e!=null&&l.e>l.s?l.e:l.s+10,n?n.s:D,D),l}}).filter(x=>x.e-x.s>=.1)}
+const lyBg=t=>{const B=grid().bars,o=placed().find(o=>B[o.a]&&t>=B[o.a][0]&&t<B[Math.min(o.b,B.length-1)][1]);return o&&o.c.file&&vth.get(fkey(o.c.file))||''};
+function vLyr(){const s=P.song,T=P.tel,n=lyParse().length;if(!s)return`<div class="pnempty"><h3>先に曲と小節を決めます</h3><button class="pri" data-sub="song">曲と小節へ</button></div>`;
+  if(!n&&!T.lines.length)return`<div class="pnempty"><h3>歌詞がまだありません</h3><p class="dim">「曲を作る」の歌詞の欄に入れると、1行ずつテロップになります</p><button class="pri" data-sub="music">曲を作るへ</button></div>`;
+  if(!T.lines.length)return`<div class="pnempty"><h3>歌詞 ${n}行を、曲に合わせます</h3><p class="dim" style="max-width:430px">まず区間と小節から大まかに割り、そのあと歌を聴きながら叩いて合わせます</p><button class="pri" data-act="lynew">歌詞を並べる</button></div>`;
+  const [w,h]=$('ratio').value.split('x').map(Number),done=T.lines.filter(l=>l.s!=null).length;selL=clamp(selL,0,T.lines.length-1);
+  if(rec)return`<div class="lyrec" id="pnLyr"><div id="pnLyU">${vLyRec()}</div></div>`;
+  return`<div class="lywrap" id="pnLyr"><div class="pnhd pnrow"><button id="pnPlay" class="pnplay" data-act="play" ${s.kind==='none'?'disabled':''}></button><span class="num" id="pnLyT" style="min-width:64px"></span><button class="pri" data-act="lyrec" ${s.kind==='none'?'disabled':''}>歌に合わせて叩く</button><button data-act="lyauto">小節から割り直す</button><button data-act="lyput">編集に入れる</button><span class="${done<T.lines.length?'warn':'dim'}">${done} / ${T.lines.length}行</span></div>
+  ${lySame()?'':'<div class="pnhd pnrow warn">「曲を作る」の歌詞が変わっています<button data-act="lyread">読み直す（同じ行の時刻は残す）</button></div>'}
+  <div class="lybody"><div class="lyl"><div class="lystage" id="pnStage" style="aspect-ratio:${w}/${h};--w:${w/h}"><p id="pnLyX"></p></div>
+  <div class="pncard lytool"><div id="pnLySel">${vLySel()}</div>
+  <div class="pnrow"><span class="dim">全部の行を</span><button data-lya="-0.1">0.1秒 早く</button><button data-lya="0.1">0.1秒 遅く</button></div>
+  <details class="srcv"><summary>見た目</summary><div class="lylook" style="max-height:none"><div class="pnseg">${[[15,'上'],[50,'中央'],[85,'下']].map(x=>`<button data-lyy="${x[0]}" aria-pressed="${T.y===x[0]}">${x[1]}</button>`).join('')}</div>
+  <label class="pnf">大きさ<select data-t="size">${opt(T.size,[[5,'小'],[7,'中'],[9,'大'],[12,'特大']])}</select></label><label class="pnf">書体<select data-t="font">${opt(T.font,Object.entries(H.fonts).map(([k,f])=>[k,f[0]]))}</select></label><label class="pnf">出方<select data-t="fade">${opt(T.fade,[[0,'すぐ出す'],[.2,'ふわっと'],[.5,'ゆっくり']])}</select></label><label class="pnf">色<input type="color" data-t="color" value="${T.color}"></label><label class="ck"><input type="checkbox" data-t="stroke" ${T.stroke?'checked':''}>縁取り</label><label class="ck"><input type="checkbox" data-t="bg" ${T.bg?'checked':''}>後ろの帯</label></div></details></div></div>
+  <div class="lyt" id="pnLyL">${T.lines.map((l,i)=>`<button class="lyr" data-ly="${i}" aria-pressed="${i===selL}" style="--k:${TC[l.tag]||NOC}">${lyRow(l,i)}</button>`).join('')}</div></div></div>`}
+const lyRow=(l,i)=>`${!i||P.tel.lines[i-1].k!==l.k?`<i>${TN[l.tag]||'—'}</i>`:'<i></i>'}<span class="num">${l.s==null?'--:--':fmt(l.s)}</span><b class="${l.h?'off':''}">${esc(l.x)}</b>`;
+function vLySel(){const l=P.tel.lines[selL];if(!l)return'';return`<p class="lyx">${esc(l.x)}</p><div class="pnrow" style="margin:8px 0"><button data-lyn="-0.1" ${l.s==null?'disabled':''}>−0.1</button><button data-lyn="0.1" ${l.s==null?'disabled':''}>＋0.1</button><button data-act="lyhere">今の位置から出す</button><button data-act="lyend" ${l.s==null?'disabled':''}>今の位置で消す</button>${l.e!=null?'<button data-act="lyopen">次の行まで出す</button>':''}<button data-act="lyhide">${l.h?'出す':'この行は出さない'}</button></div>`}
+function lySel(){document.querySelectorAll('#pnLyL [data-ly]').forEach((e,i)=>{e.setAttribute('aria-pressed',i===selL)});const e=$('pnLySel');if(e)e.innerHTML=vLySel()}
+function lyRef(){const L=$('pnLyL');if(L)[...L.children].forEach((e,i)=>e.innerHTML=lyRow(P.tel.lines[i],i));lySel();lastL=null;paint()}
+/* 前後の行を追い越すような直しは受けない（順番が入れ替わると、叩いた記録と合わなくなるため） */
+function lySet(t){const L=P.tel.lines,l=L[selL],a=L.slice(0,selL).reverse().find(x=>x.s!=null),b=L.slice(selL+1).find(x=>x.s!=null);t=+clamp(t,0,P.song.dur-.1).toFixed(3);if(a&&t<a.s+.1||b&&t>b.s-.1){toast('前後の行を追い越します。先に前後の行を直してください');return false}const d=l.s==null?0:t-l.s;l.s=t;if(l.e!=null){l.e=+(l.e+d).toFixed(3);if(l.e<=l.s+.1)l.e=null}mark();lyRef();return true}
+const lyNudge=d=>{const l=P.tel.lines[selL];if(lySet(l.s+d)&&!playing)seek(l.s)};
+function lyShift(d){const L=P.tel.lines.filter(l=>l.s!=null);if(!L.length)return;if(L.some(l=>l.s+d<0||l.s+d>P.song.dur-.1)){toast('これ以上ずらせません');return}for(const l of L){l.s=+(l.s+d).toFixed(3);if(l.e!=null)l.e=+Math.min(P.song.dur,l.e+d).toFixed(3)}mark();lyRef();toast('全部の行を '+Math.abs(d)+'秒 '+(d<0?'早く':'遅く')+'しました')}
+/* 叩いて合わせる：叩くと次の行が出る。X で今の行を消す（間奏の前など） */
+function lyTap(t){const L=P.tel.lines,p=rec.log[rec.log.length-1];if(p&&t-p.t<.12||rec.i>=L.length)return;rec.log.push({i:rec.i,t});rec.i++;lyUI();const b=$('pnTap');if(b){b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),110)}}
+function lyOff(){if(!rec||!playing||!playing.s)return;const t=+heardT().toFixed(3),p=rec.log[rec.log.length-1];if(!p||p.off||t-p.t<.12)return;rec.log.push({i:p.i,t,off:true});lyUI()}
+function vLyRec(){const L=P.tel.lines,i=rec.i,p=rec.log[rec.log.length-1],n=rec.log.filter(x=>!x.off).length;
+  return`<div class="kara"><p class="kp">${p&&!p.off?esc(L[p.i].x):'　'}</p><p class="kn">${i<L.length?esc(L[i].x):'全部の行が終わりました'}</p><p class="kf">${L.slice(i+1,i+3).map(l=>esc(l.x)).join('<br>')||'　'}</p><span class="num" id="pnLyT"></span></div>
+  <button id="pnTap">${!playing?'始める':i<L.length?'この行が始まったら叩く':'終わり'}<span class="num" style="font-size:24px;margin-left:10px">${i} / ${L.length}</span></button><p class="dim">スペースキー・T キーでも叩けます。間奏の前などで文字を消すときは X キー</p>
+  <div class="pnrow"><button data-act="lyoff" ${p&&!p.off?'':'disabled'}>今の行を消す</button><button data-act="lyundo" ${rec.log.length?'':'disabled'}>1つ取り消す</button><button data-act="recx">やめる</button><button class="pri" data-act="lyok" ${n?'':'disabled'}>ここまでを使う</button></div>`}
+function lyUI(){const e=$('pnLyU');if(e&&rec)e.innerHTML=vLyRec();paint()}
+function lyOk(){const L=P.tel.lines,G=rec.log,a=rec.from,on=G.filter(x=>!x.off);rec=null;halt();const last=G[G.length-1].t;for(const g of on)Object.assign(L[g.i],{s:g.t,e:null});for(const g of G)if(g.off)L[g.i].e=g.t;
+  let lost=0;L.forEach((l,i)=>{if(i<a&&l.s!=null){if(l.s>on[0].t-.1){l.s=l.e=null;lost++}else if(l.e!=null&&l.e>on[0].t)l.e=null}if(i>on[on.length-1].i&&l.s!=null&&l.s<last+.1){l.s=l.e=null;lost++}});
+  selL=a;cur=Math.max(0,on[0].t-1);mark();render();toast(on.length+'行を合わせました'+(lost?'。順番が合わなくなった '+lost+'行は、時刻を空にしました':''))}
+function paintLyr(t){const T=$('pnLyT');if(T)T.textContent=fmt(t);if(rec||!$('pnStage'))return;const I=lyItems(),c=I.find(x=>t>=x.s&&t<x.e),id=c?c.id:'',bg=lyBg(t),S=$('pnStage'),K=P.tel;
+  if(S.dataset.bg!==bg.slice(-40)){S.dataset.bg=bg.slice(-40);S.style.backgroundImage=bg?`url(${bg})`:''}
+  if(lastL===id)return;lastL=id;const X=$('pnLyX');X.innerHTML=c?H.wrap(c.x,K).map(esc).join('<br>'):'';X.className=(K.stroke?'st ':'')+(K.bg&&c?'bg ':'')+(c&&playing?'pop':'');X.style.cssText=`top:${K.y}%;color:${K.color};font-size:${K.size}cqmin;font-family:${H.fonts[K.font][1].replace(/"/g,"'")}`;
+  const L=$('pnLyL'),i=c?P.tel.lines.indexOf(c.l):-1;[...L.children].forEach((e,n)=>e.classList.toggle('on',n===i));
+  if(i>=0&&playing&&Date.now()-userAt>3000){const e=L.children[i];L.scrollTo({top:e.offsetTop-L.clientHeight*.38,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}}
 const ACT={
+  lynew(){lyRead();const n=lyAuto();mark();render();toast(n?n+'行は合う区間がなく、時刻が空です。叩いて合わせられます':'大まかに割りました。「歌に合わせて叩く」で仕上げてください')},
+  lyread(){const n=lyRead();mark();render();toast(n?'読み直しました。時刻が空の行が '+n+'行あります':'読み直しました')},
+  lyauto(b){if(!twice(b,'もう一度押すと割り直す'))return;const n=lyAuto();mark();render();toast(n?n+'行は合う区間がありません':'小節から割り直しました（元に戻せます）')},
+  lyrec(){halt();loop=null;const L=P.tel.lines,i=clamp(selL,0,L.length-1),s=L[i].s,pv=L.slice(0,i).reverse().find(l=>l.s!=null);cur=Math.max(0,s!=null?s-3:pv?pv.s:P.song.use?P.song.use[0]-1:0);if(i===0)cur=P.song.use?Math.max(0,P.song.use[0]-1):0;rec={ly:true,taps:[],log:[],i,from:i};render()},
+  lyoff:lyOff,lyundo(){const p=rec.log.pop();if(p&&!p.off)rec.i=p.i;lyUI()},lyok:lyOk,
+  lyhere(){const l=P.tel.lines[selL];lySet(curT())},lyend(){const l=P.tel.lines[selL],t=+curT().toFixed(3);if(t<l.s+.1){toast('出る時刻より後ろで押してください');return}l.e=t;mark();lyRef()},lyopen(){P.tel.lines[selL].e=null;mark();lyRef()},lyhide(){const l=P.tel.lines[selL];l.h=!l.h;mark();lyRef()},
+  lyput(){halt();const I=lyItems();if(!I.length){toast('時刻の入った行がありません');return}const n=H.clipInfo().n,k=H.lyrCount();if(!n){toast('先に「カットの生成」の「編集に並べる」で動画を並べてください');return}if(k){$('pnTelB').innerHTML=`<p>編集に入っている歌詞 ${k}個を、今の ${I.length}行に入れ替えます。ほかのテキストはそのままです。</p><label class="ck"><input type="checkbox" id="pnTelK" checked>編集で直した見た目と文字は残す</label>`;$('pnTel').classList.add('open')}else lyGo(false)},
   src:openSrc,srcx(){P.src=null;P.srcOff=[];mark();render();toast('外しました（元に戻せます）')},
   mask(){copy(musicPrompt(),'頼む文をコピーしました。AI に貼り付けてください')},mpaste(){openDlg('music')},nxt(){const t=nextTag();if(t)tagNow(t,true)},
   mall(){copy(SVC[P.music.svc].f.filter(f=>fval(f[0]).trim()&&!(isInst()&&f[0]==='lyrics')).map(f=>'【'+f[1]+'】\n'+fval(f[0]).trim()).join('\n\n'),'全部まとめてコピーしました')},
@@ -514,11 +576,12 @@ function check(){const t=$('pnTxt').value,e=$('pnRes'),b=$('pnUse');if(!t.trim()
   if(dlg==='music'){const r=parseMusic(t);b.disabled=!!r.er.length;e.className=r.er.length?'ng':'ok';e.textContent=r.er.length?'直す所があります\n'+r.er.join('\n'):[r.o.title?'「'+r.o.title+'」':'','スタイル '+[...r.o.style].length+'字',r.o.lyrics?'歌詞 '+[...r.o.lyrics].length+'字':''].filter(Boolean).join('・')+(P.music.style.trim()||P.brief.lyrics.trim()?'\n今の内容と置き換わります（元に戻せます）':'')+(r.wa.length?'\n'+r.wa.join('\n'):'');return r}
   if(dlg==='ref'){const r=parseRefs(t);b.disabled=!!r.er.length;e.className=r.er.length?'ng':'ok';e.textContent=r.er.length?'直す所があります\n'+r.er.join('\n'):r.L.length+'個を足します：'+r.L.map(x=>x.name).join('、')+(r.wa.length?'\n'+r.wa.join('\n'):'');return r}
   const r=parseConte(t);b.disabled=!!r.er.length;e.className=r.er.length?'ng':'ok';e.textContent=r.er.length?'直す所があります\n'+r.er.slice(0,8).join('\n'):`${r.cuts.length}カット。抜けも重なりもありません`+(P.cuts.some(c=>c.file)?'\n小節か文が変わるカットは、付けた動画が外れます（元に戻せます）':'')+(r.wa.length?'\n'+r.wa.slice(0,6).join('\n'):'');return r}
-function closeDlg(){const y=$('pnLay');if(y.classList.contains('open')){y.classList.remove('open');return true}const x=$('pnSrc');if(x.classList.contains('open')){x.classList.remove('open');msAll=null;$('pnSrcB').innerHTML='';return true}const d=$('pnDlg');if(!d.classList.contains('open'))return false;d.classList.remove('open');return true}
+function lyGo(keep){const y=layout(),K=P.tel,s=P.song;closeDlg();const r=H.putLyrics({items:lyItems(),style:{size:K.size,color:K.color,stroke:K.stroke,x:50,y:K.y,font:K.font,bg:K.bg,fade:K.fade},song:s.kind==='file'?s:null,t0:y?y.t0:0,keep});if(!r){toast('入れられませんでした');return}if(setPhase('edit'))toast('歌詞 '+r.n+'行を入れました'+(r.cut?'。動画の外になる '+r.cut+'行は入れていません':''))}
+function closeDlg(){const w=$('pnTel');if(w.classList.contains('open')){w.classList.remove('open');return true}const y=$('pnLay');if(y.classList.contains('open')){y.classList.remove('open');return true}const x=$('pnSrc');if(x.classList.contains('open')){x.classList.remove('open');msAll=null;$('pnSrcB').innerHTML='';return true}const d=$('pnDlg');if(!d.classList.contains('open'))return false;d.classList.remove('open');return true}
 function zoom(k,at){if(!P.song)return;const w=clamp(view.w*k,1,P.song.dur),t=curT(),c=at!=null?at:t>=view.a&&t<=view.a+view.w?(t-view.a)/view.w:.5;view.a+=(view.w-w)*c;view.w=w;paint()}
 function setPhase(p,quiet){
   if(!quiet&&H.busy()){toast('再生・書き出しを止めてから切り替えてください');return false}
-  if(rec&&p!==phase){toast('頭拍の記録を終えてから切り替えてください');return false}
+  if(rec&&p!==phase){toast('記録を終えてから切り替えてください');return false}
   if(p==='edit'){halt();buf=null}phase=p;document.body.classList.toggle('planv',p!=='edit');
   document.querySelectorAll('#phases [data-ph]').forEach(b=>b.setAttribute('aria-current',b.dataset.ph===p));
   if(p==='edit'){$('plan').innerHTML='';H.showEdit()}else render();if(!quiet)H.save();return true}
@@ -527,10 +590,11 @@ function bind(){
   R.addEventListener('click',e=>{
     const b=e.target.closest('button,[data-seek]'),d=b&&b.dataset;
     if(b&&b.id==='pnUndo')undo();else if(b&&b.id==='pnRedo')redo();
-    else if(d&&d.sub){if(rec){toast('頭拍の記録を終えてから切り替えてください');return}halt();sub=d.sub;if(phase!=='plan')setPhase('plan');else{render();H.save()}}
-    else if(d&&d.mk){halt();mk=d.mk;if(phase!=='make')setPhase('make');else{render();H.save()}}
+    else if(d&&d.sub){if(rec){toast('記録を終えてから切り替えてください');return}halt();sub=d.sub;if(phase!=='plan')setPhase('plan');else{render();H.save()}}
+    else if(d&&d.mk){if(rec){toast('記録を終えてから切り替えてください');return}halt();mk=d.mk;if(phase!=='make')setPhase('make');else{render();H.save()}}
     else if(d&&d.radd){const x=addRef({kind:d.radd});if(x){mark();render();const n=R.querySelector('[data-r=name]');if(n)n.focus()}}else if(d&&d.rlore)addLore(d.rlore);else if(d&&d.ref){selR=d.ref;render()}
     else if(d&&d.con||d&&d.coff){const c=P.cuts[selC],L=cutRefs(c).map(x=>x.id);c.refs=d.con?[...L,d.con]:L.filter(x=>x!==d.coff);mark();render()}else if(d&&d.cimg)copyImg(refBy(d.cimg));
+    else if(d&&d.ly){selL=+d.ly;const l=P.tel.lines[selL];if(l.s!=null)seek(l.s);lySel()}else if(d&&d.lyn){lyNudge(+d.lyn)}else if(d&&d.lya){lyShift(+d.lya)}else if(d&&d.lyy){P.tel.y=+d.lyy;mark();render()}
     else if(d&&d.part){P.srcOff=srcOn(d.part)?[...P.srcOff,d.part]:P.srcOff.filter(x=>x!==d.part);mark();render()}
     else if(d&&d.svc){P.music.svc=d.svc;mark();render()}else if(d&&d.fdel){P.music.form.splice(+d.fdel,1);mark();render()}else if(d&&d.fadd){if(P.music.form.length>=30){toast('構成は30個までです');return}P.music.form.push(d.fadd);mark();render()}
     else if(d&&d.ins)insTag(d.ins);else if(d&&d.cp){const v=fval(d.cp).trim();if(!v){toast('まだ空です');return}const f=SVC[P.music.svc].f.find(x=>x[0]===d.cp),ov=f[2]&&[...v].length>f[2];copy(v,ov?f[2].toLocaleString()+'字を超えています。コピーはしました':f[1]+'をコピーしました');b.classList.add('done');b.textContent='✓ コピー済み'}
@@ -553,11 +617,12 @@ function bind(){
     else{e.preventDefault();if(e.ctrlKey)zoom(e.deltaY>0?1.2:1/1.2,(e.clientX-wv.getBoundingClientRect().left)/wv.clientWidth);else if(!playing){view.a+=d/wv.clientWidth*view.w;paint()}}},{passive:false});
   R.addEventListener('touchmove',()=>userAt=Date.now(),{passive:true});
   R.addEventListener('input',e=>{const d=e.target.dataset;if(d.b){P.brief[d.b]=e.target.value;if(d.b==='lyrics')cntUpd('lyrics')}else if(d.m){P.music[d.m]=e.target.value;cntUpd(d.m)}else if('off'in d&&P.cuts[selC]&&P.cuts[selC].file){const f=P.cuts[selC].file,v=$('pnVid');f.off=+(+e.target.value).toFixed(3);$('pnOffV').textContent=$('pnOffV').textContent.replace(/^[\d.]+/,f.off.toFixed(1));if(v){v.pause();v.currentTime=f.off}}else if(d.r&&refBy(selR)){const x=refBy(selR);x[d.r]=e.target.value;if(d.r!=='prompt'&&!x.prompt)$('pnRP').value=refPromptOf(x);if(d.r==='name'){const t=R.querySelector('.rtile[aria-pressed=true] b');if(t)t.textContent=refName(x)}}else if(d.c&&P.cuts[selC])P.cuts[selC][d.c]=e.target.value;else return;H.save()});
-  R.addEventListener('change',e=>{const x=e.target,d=x.dataset;if(d.b)mark();else if(d.m){mark();if(d.m==='voice')render()}else if(d.c){mark();const s=$('pnSpine')&&$('pnSpine').querySelector(`[data-cut="${selC}"] span`);if(s)s.textContent=P.cuts[selC].text}else if(d.r||'off'in d)mark();else if('rk'in d){refBy(selR).kind=x.value;mark();render()}else if(d.tag)setTag(+d.tag,x.value);else if('cst'in d){P.cuts[selC].st=+x.value;mark();render()}
+  R.addEventListener('change',e=>{const x=e.target,d=x.dataset;if(d.b)mark();else if(d.m){mark();if(d.m==='voice')render()}else if(d.c){mark();const s=$('pnSpine')&&$('pnSpine').querySelector(`[data-cut="${selC}"] span`);if(s)s.textContent=P.cuts[selC].text}else if(d.t){const T=P.tel;T[d.t]=x.type==='checkbox'?x.checked:d.t==='size'||d.t==='fade'?+x.value:x.value;mark();lastL=null;paint()}else if(d.r||'off'in d)mark();else if('rk'in d){refBy(selR).kind=x.value;mark();render()}else if(d.tag)setTag(+d.tag,x.value);else if('cst'in d){P.cuts[selC].st=+x.value;mark();render()}
     else if(x.id==='pnRatio'){$('ratio').value=x.value;$('ratio').dispatchEvent(new Event('change'))}else if(x.id==='pnBpm')setBpm(+x.value);else if(x.id==='pnBeats')timing(()=>P.song.beats=+x.value);else if(x.id==='pnSplit')split=+x.value;
     else if(x.id==='pnLen'){const v=clamp(Math.round(+x.value)||30,4,1200);P.song.dur=v;gkey='';mark();render()}});
   $('pnFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openSong(f)};
   $('pnVids').onchange=e=>{const L=[...e.target.files],one=e.target.dataset.one;e.target.value='';if(L.length)takeVids(L,one)};
+  $('pnTelX').onclick=closeDlg;$('pnTelGo').onclick=()=>lyGo($('pnTelK').checked);$('pnTel').addEventListener('click',e=>{if(e.target.id==='pnTel')closeDlg()});
   $('pnLayX').onclick=closeDlg;$('pnLayGo').onclick=()=>doLay('all');$('pnLaySwap').onclick=()=>doLay('swap');$('pnLay').addEventListener('click',e=>{if(e.target.id==='pnLay')closeDlg()});
   $('pnImg').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f&&selR)setImg(selR,f)};
   const onRef=()=>phase==='make'&&mk==='ref';
@@ -572,7 +637,8 @@ function bind(){
   document.addEventListener('keydown',e=>{if(phase==='edit'||document.querySelector('.pndlg.open,#projDlg.open,#relDlg.open'))return;const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName),k=e.key.toLowerCase();
     if((e.ctrlKey||e.metaKey)&&!e.altKey){if(typing)return;if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}else if(k==='y'||k==='z'){e.preventDefault();redo()}return}
     if(typing||e.altKey)return;
-    if(rec&&(k===' '||k==='t')){e.preventDefault();if(!e.repeat)recTap(e)}
+    if(rec&&rec.ly&&k==='x'){e.preventDefault();if(!e.repeat)lyOff()}
+    else if(rec&&(k===' '||k==='t')){e.preventDefault();if(!e.repeat)recTap(e)}
     else if(k===' '&&P.song&&$('pnPlay')&&(e.target===document.body||e.target.id==='pnPlay')){e.preventDefault();if(!e.repeat)ACT.play()}
     else if(!rec&&!e.repeat&&$('pnNext')&&k==='n')ACT.nxt();
     else if(!rec&&!e.repeat&&$('pnWave')&&/^[1-7]$/.test(k))tagNow(TAGS[k-1][0])});

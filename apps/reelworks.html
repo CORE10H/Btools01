@@ -358,6 +358,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 <video id="v2" playsinline webkit-playsinline preload="auto" style="display:none"></video>
 <input id="pnVids" type="file" accept="video/*" hidden><input id="pnImg" type="file" accept="image/*" hidden><input id="pnFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden>
 <div id="pnSrc" class="pndlg" role="dialog" aria-labelledby="pnSrcT"><div class="pbox"><h4 id="pnSrcT">小説から取り込む</h4><div id="pnSrcB"></div><div class="rfoot"><button id="pnSrcBack">やめる</button><button id="pnSrcGo" class="pri hidden">取り込む</button></div></div></div>
+<div id="pnTel" class="pndlg" role="dialog" aria-labelledby="pnTelT"><div class="pbox"><h4 id="pnTelT">歌詞を編集に入れる</h4><div id="pnTelB"></div><div class="rfoot"><button id="pnTelX">やめる</button><button id="pnTelGo" class="pri">入れ替える</button></div></div></div>
 <div id="pnLay" class="pndlg" role="dialog" aria-labelledby="pnLayT"><div class="pbox"><h4 id="pnLayT">編集に並べる</h4><div id="pnLayB"></div><div class="rfoot"><button id="pnLayX">やめる</button><button id="pnLaySwap">変わった動画だけ入れ替える</button><button id="pnLayGo" class="pri">全部並べる</button></div></div></div>
 <div id="pnDlg" class="pndlg" role="dialog" aria-labelledby="pnDlgT"><div class="pbox"><h4 id="pnDlgT">AI の返事を貼り付ける</h4><textarea id="pnTxt" rows="10" placeholder="1-4 | 誰もいない駅のホーム&#10;5-8 | …"></textarea><div id="pnRes" role="status"></div><div class="rfoot"><button id="pnCancel">やめる</button><button id="pnUse" class="pri" disabled>このコンテにする</button></div></div></div>
 <div id="toast"></div><div id="dl"></div>
@@ -1660,9 +1661,21 @@ async function loadStored(){const id=curId;for(const k of new Set(clips.filter(c
     while(running)await new Promise(z=>setTimeout(z,300));if(curId!==id)return;
     const fix=c=>{if(c.imk!==k||!c.missing)return;if(pt)Object.assign(c,pt,{missing:false});else delete c.imk};clips.forEach(fix);for(const h of hist){h.clips.forEach(fix);h.sig=sigOf(h)}
     refresh();seekPreview(ph)}}
+/* ---------- 歌詞テロップ（構想・素材から呼ぶ） ----------
+   テキストに、どの行か（t.lid）と元の歌詞（t.lx）を付ける。入れ直すときは、この印のあるものだけを入れ替える。時刻は、編集に入っている曲（BGM）の位置に合わせる */
+const LOOKS=['size','color','stroke','x','y','bg','bgColor','bgA','font','bold','fade'];
+/* 画面の幅の9割に収まるように折り返す。空白があればそこで、なければ字数を等分（行の頭に「、」や小さい字が来ないようにする） */
+function wrapText(text,st){const W=cv.width,g=wrapText.g||(wrapText.g=document.createElement('canvas').getContext('2d')),fs=Math.round(Math.min(W,cv.height)*st.size/100);g.font=`${st.bold===false?'':'bold '}${fs}px ${(TFONTS[st.font]||TFONTS.sans)[1]}`;const w=x=>g.measureText(x).width,mx=W*.9;
+  const go=(x,d)=>{x=x.trim();const c=[...x];if(w(x)<=mx||c.length<2||d>4)return[x];const n=Math.ceil(w(x)/mx),aim=c.length/n;let best=-1,bs=1e9;for(let i=1;i<c.length;i++){const sp=/\s/.test(c[i]),jp=!/[a-z0-9'’]/i.test(c[i])||!/[a-z0-9'’]/i.test(c[i-1]);if(!sp&&(!jp||/[、。，．・！？!?,.)」』ー〜ぁぃぅぇぉっゃゅょァィゥェォッャュョ]/.test(c[i])||/[「『(]/.test(c[i-1])))continue;const v=Math.abs(i-aim)-(sp?aim*.45:/[ぁ-んー、。]/.test(c[i-1])&&/[一-龠々ァ-ヶ]/.test(c[i])?aim*.3:0)+(w(c.slice(0,i).join(''))>mx?1e6:0);if(v<bs){bs=v;best=i}}
+    if(best<0)best=Math.max(1,Math.floor(aim));return[c.slice(0,best).join('').trim(),...go(c.slice(best).join(''),d+1)]};return go(text,0)}
+function putLyrics({items,style,song,t0,keep}){
+  if(running||!clips.length)return null;const b=song&&bgms.find(x=>keyStr(x.src)===keyStr(song)),sh=b?b.at-b.off:-t0,lo=b?b.at:0,hi=Math.min(total(),b?b.at+(b.out-b.off):1e9),old=new Map(titles.filter(t=>t.lid).map(t=>[t.lid,t])),out=[];let cut=0;
+  for(const x of items){const s=Math.max(lo,x.s+sh),e=Math.min(hi,x.e+sh);if(e-s<.1){cut++;continue}const o=keep&&old.get(x.id),lk=o?Object.fromEntries(LOOKS.filter(k=>k in o).map(k=>[k,o[k]])):style;
+    out.push({...lk,text:o&&o.lx===x.x&&o.lt!==o.text?o.text:wrapText(x.x,lk).join('\\n'),t:Math.round(s*1000)/1000,d:Math.round((e-s)*1000)/1000,lid:x.id,lx:x.x});const q=out[out.length-1];q.lt=o&&q.text===o.text&&o.lt!==o.text?o.lt:q.text}
+  titles=titles.filter(t=>!t.lid).concat(out);sel=null;tool=null;multiMode=false;commit();return{n:out.length,cut}}
 /* 構想・素材（reelworks-plan.js）とのつなぎ目。保存は同じプロジェクトの data.plan に入れる */
 /* 基準画像の実体は settings に 'ref:<印>' で1枚ずつ置く（プロジェクトに入れると、1文字直すたびに画像まで書き直すため） */
-RWPlan.init({toast,save:scheduleSave,/* 構想で選んだファイルと同じ（名前と大きさが同じ）素材が、編集でつながっていなければ、一緒につなぐ */
+RWPlan.init({toast,save:scheduleSave,fonts:TFONTS,wrap:wrapText,putLyrics,lyrCount:()=>titles.filter(t=>t.lid).length,/* 構想で選んだファイルと同じ（名前と大きさが同じ）素材が、編集でつながっていなければ、一緒につなぐ */
   async relink(type,f){const k=keyStr(mkey(f)),A=type==='bgm'?bgms:clips;if(running||!A.some(o=>o.missing&&!o.imk&&keyStr(o.src)===k))return;try{if(await relinkOne({k,type,src:mkey(f)},f))await relinkFinish(0)}catch(_){}},
   img:storeImg,probe:probeVid,arrange:arrangeCuts,linked:f=>!!linkedClip(keyStr(f)),linkedBgm:f=>bgms.some(b=>b.url&&keyStr(b.src)===keyStr(f)),clipInfo:()=>({n:clips.length,cids:new Set(clips.map(c=>c.cid).filter(Boolean))}),busy:()=>running,showEdit(){refresh();seekPreview(ph)},
   addBgm(f){if(bgms.some(b=>b.src&&b.src.name===f.name&&b.src.size===f.size)){toast('もう編集の BGM に入っています');return}const t=new DataTransfer();t.items.add(f);bgmReplace=-1;$('fAudio').files=t.files;$('fAudio').dispatchEvent(new Event('change'));toast('編集の BGM に入れました')}});
@@ -1882,7 +1895,7 @@ async function sweepImgs(){
 /* 書き出した動画の案内を閉じる（作った動画のURLも手放す。長い動画ほどメモリを使うため） */
 function closeDl(){const d=$('dl'),a=d.querySelector('a[href^="blob:"]');if(a)URL.revokeObjectURL(a.href);d.classList.remove('open');d.innerHTML=''}
 /* SIDE-OPS の戻る操作（apps/sideops-theme-bridge.js）：☰メニュー → 書き出しの案内 → ツール設定パネル の順に1つずつ閉じる。PC は Esc でも同じ */
-window.SideOpsBackLayers='#pnLay.open, #pnSrc.open, #pnDlg.open, #pnTap, #relDlg.open, #projDlg.open, #addMenu.open, #dl.open, #panel.open';
+window.SideOpsBackLayers='#pnTel.open, #pnLay.open, #pnSrc.open, #pnDlg.open, #pnTap, #relDlg.open, #projDlg.open, #addMenu.open, #dl.open, #panel.open';
 function closeTopLayer(){
   if(!$('relDlg').classList.contains('open')&&!$('projDlg').classList.contains('open')&&!$('addMenu').classList.contains('open')&&RWPlan.back())return true;
   if($('relDlg').classList.contains('open')){closeRelink();return true}
