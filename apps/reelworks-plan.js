@@ -1,6 +1,7 @@
 /* REELWORKS の構想・素材（2026-12-27）。編集（reelworks.html）とは window.RWPlan だけでつながる。
    仕様は docs/apps/claude_アプリ_REELWORKS_仕様書.md「構想・素材」。
    - 企画：どんな作品にするかを書く
+   - 曲を作る：歌詞とスタイルを決め、音楽 AI（Suno など）の入力欄ごとにコピーする
    - 曲：BPM と小節の頭を決め、区間（Verse・Chorus など）を付ける。小節の時刻はすべて grid() から取る（自動は計算、手動は叩いた時刻）
    - コンテ／素材：カットは「何小節ぶんか（n）」の並びで持つ。位置は前から足して出すので、すき間も重なりも起きない
    曲のファイルは保存しない（編集の素材と同じ）。波形の粗い形（pk）だけ保存し、開き直しても見えるようにする */
@@ -11,7 +12,13 @@ const TC=Object.fromEntries(TAGS.map(t=>[t[0],t[2]])),TN=Object.fromEntries(TAGS
 const ST=['未生成','生成済み','採用','撮り直し'],PR=100,CUT_MAX=15,BYTES_MAX=200*1048576,DUR_MAX=1200;
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`,PLAY=svg('<path d="M8 5.8v12.4a1 1 0 001.5.86l10-6.2a1 1 0 000-1.72l-10-6.2A1 1 0 008 5.8z"/>'),STOP=svg('<rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/>');
-const blank=()=>({v:1,brief:{one:'',kind:'MV',look:'',feel:'',who:'',place:'',memo:'',lyrics:''},song:null,cuts:[]});
+const blank=()=>({v:1,brief:{one:'',kind:'MV',look:'',feel:'',who:'',place:'',memo:'',lyrics:''},music:{svc:'suno',idea:'',voice:'',tempo:'',lang:'日本語',len:'',form:['Intro','Verse','Pre-Chorus','Chorus','Verse','Pre-Chorus','Chorus','Bridge','Chorus','Outro'],title:'',style:'',neg:''},song:null,cuts:[]});
+/* 音楽 AI ごとの入力欄と字数の上限（2026-12-27 に調べた値。変わることがあるので、超えても止めずに知らせるだけ）。0＝公式の上限が分からない */
+const SVC={
+  suno:{n:'Suno',url:'https://suno.com/create',f:[['title','タイトル（Song Title）',80],['style','スタイル（Style of Music）',1000],['neg','入れたくない音（Exclude Styles）',1000],['lyrics','歌詞（Lyrics）',5000]],inst:'Suno の画面で Instrumental をオンにしてください'},
+  udio:{n:'Udio',url:'https://www.udio.com/',f:[['title','タイトル',0],['style','プロンプト',0],['lyrics','歌詞（Custom Lyrics）',0]],inst:'Udio の画面で Instrumental を選んでください'},
+  other:{n:'そのほか',url:'',f:[['title','タイトル',0],['style','スタイル',0],['neg','入れたくない音',0],['lyrics','歌詞',0]],inst:''}};
+const VOICE=['女性','男性','男女のデュエット','合唱','なし（インスト）'],TEMPO=['ゆっくり（60〜80 BPM）','ふつう（90〜110 BPM）','速め（120〜140 BPM）','とても速い（150 BPM〜）'],LANG=['日本語','英語','日本語と英語'],LEN=['1分くらい','2分くらい','3分くらい','4分くらい'];
 let H=null,P=blank(),phase='edit',sub='brief',selC=0,low='tbl',split=4,gen=0,busy='';
 let hist=[],hp=-1;const files=new Map();
 const fkey=s=>s?s.name+'|'+s.size:'';
@@ -25,13 +32,14 @@ function go(n){if(n<0||n>=hist.length||rec)return;hp=n;const pos=curT();halt();P
 function undo(){if(hp>0&&!rec){go(hp-1);toast('元に戻しました')}}
 function redo(){if(hp<hist.length-1&&!rec){go(hp+1);toast('やり直しました')}}
 function updUndo(){const u=$('pnUndo'),r=$('pnRedo');if(u)u.disabled=hp<=0;if(r)r.disabled=hp>=hist.length-1}
-const has=()=>!!(P.song||P.cuts.length||Object.entries(P.brief).some(([k,v])=>k!=='kind'&&String(v).trim()));
+const has=()=>!!(P.song||P.cuts.length||['idea','title','style','neg'].some(k=>P.music[k].trim())||Object.entries(P.brief).some(([k,v])=>k!=='kind'&&String(v).trim()));
 const isN=(x,a,b)=>typeof x==='number'&&isFinite(x)&&x>=a&&x<=b;
 /* 読み込み：形の合わない項目は初期値に戻す */
 function load(d){
   gen++;halt();buf=null;rec=null;busy='';cur=0;loop=null;gkey='';selC=0;view.w=12;P=blank();
   if(d&&typeof d==='object'){
     for(const k in P.brief)if(d.brief&&typeof d.brief[k]==='string')P.brief[k]=d.brief[k].slice(0,20000);
+    const mu=d.music;if(mu&&typeof mu==='object'){for(const k in P.music)if(k!=='form'&&typeof mu[k]==='string')P.music[k]=mu[k].slice(0,20000);if(!SVC[P.music.svc])P.music.svc='suno';if(Array.isArray(mu.form))P.music.form=mu.form.filter(t=>TC[t]).slice(0,30)}
     const s=d.song;
     if(s&&typeof s.name==='string'&&isN(s.dur,.5,DUR_MAX+1)&&isN(s.bpm,20,400)){
       const heads=(Array.isArray(s.heads)?s.heads:[]).filter(x=>isN(x,0,s.dur+.01)).sort((a,b)=>a-b),tags={};
@@ -39,7 +47,7 @@ function load(d){
       P.song={name:s.name,size:+s.size||0,kind:['file','sample','none'].includes(s.kind)?s.kind:'file',dur:s.dur,bpm:s.bpm,off:isN(s.off,0,s.dur)?s.off:0,beats:isN(s.beats,2,7)?Math.round(s.beats):4,mode:s.mode==='manual'&&heads.length>1?'manual':'auto',heads,tags,cand:(Array.isArray(s.cand)?s.cand:[]).filter(x=>isN(x,20,400)).slice(0,3),use:Array.isArray(s.use)&&isN(s.use[0],0,s.dur)&&isN(s.use[1],0,s.dur)&&s.use[1]>s.use[0]?s.use.slice(0,2):null,ok:!!s.ok,pk:s.pk instanceof Uint8Array?s.pk:null}}
     P.cuts=(Array.isArray(d.cuts)?d.cuts:[]).filter(c=>c&&isN(c.n,1,9999)).map(c=>({n:Math.round(c.n),text:String(c.text||''),prompt:String(c.prompt||''),st:isN(c.st,0,3)?Math.round(c.st):0}));
   }
-  sub=d&&['brief','song','conte'].includes(d.sub)?d.sub:'brief';
+  sub=d&&['brief','music','song','conte'].includes(d.sub)?d.sub:'brief';
   hist=[{j:json(),pk:P.song&&P.song.pk}];hp=0;
   setPhase(d?(['plan','make'].includes(d.ph)?d.ph:'edit'):'edit',true);
 }
@@ -87,7 +95,7 @@ function analyze(m,sr){return new Promise(res=>{const local=()=>setTimeout(()=>{
 async function openSong(f){
   if(rec||busy)return;const g=++gen,same=P.song&&P.song.kind==='file'&&P.song.name===f.name&&P.song.size===f.size&&P.song.pk;
   if(f.size>BYTES_MAX){toast('ファイルが大きすぎます（200MB まで）');return}
-  halt();files.set(f.name+'|'+f.size,f);if(same){buf=null;render();toast('曲をつなぎました');return}
+  halt();files.set(f.name+'|'+f.size,f);if(phase==='plan'&&sub==='music')sub='song';if(same){buf=null;render();toast('曲をつなぎました');return}
   busy='曲を読み込んでいます…';render();
   try{const b=await audio().decodeAudioData(await f.arrayBuffer());if(g!==gen)return;
     if(b.duration>DUR_MAX)throw new Error('long');await newSong({name:f.name,size:f.size,kind:'file'},toMono(b),b.sampleRate,b,g)}
@@ -154,6 +162,7 @@ function paintSong(t){
   [g,w,h]=cvs($('pnOver'));if(s.pk)for(let x=0;x<w;x+=2){const a=x/w*s.dur,v=pkMax(a,(x+2)/w*s.dur)*(h/2-2);g.globalAlpha=a<=t?1:.4;g.fillStyle=col(a);g.fillRect(x,h/2-v,1.5,v*2)}
   g.globalAlpha=1;g.fillStyle='rgba(255,255,255,.14)';g.fillRect(view.a/s.dur*w,0,Math.max(3,view.w/s.dur*w),h);g.fillStyle='#ff5c8d';g.fillRect(t/s.dur*w-1,0,2,h);
   $('pnDeck').style.setProperty('--pulse',pulse.toFixed(2));$('pnPos').innerHTML=(inB?(bi+1)+'小節 '+(bt.b.j+1)+'拍':bi<0?'1小節目の前':'おわり')+'<small>'+fmt(t)+' / '+fmt(s.dur)+'</small>';
+  const nx=$('pnNext');if(nx){const q=nextTag();if(nx.dataset.q!==q){nx.dataset.q=q;nx.textContent=q?'次は '+TN[q]:'区間は全部付きました';nx.disabled=!q;nx.style.setProperty('--k',TC[q]||NOC)}}
   const L=$('pnLamps').children;for(let i=0;i<L.length;i++)L[i].classList.toggle('on',!!(playing&&inB&&bt.b.j===i&&bt.k>.12));
   const sc=inB?secAt(bi):null,sn=sc?sc.tag:'',id=sc?sc.a+sn:'';if(id!==lastSec){lastSec=id;const e=$('pnSec');e.textContent=TN[sn]||'';$('pnDeck').style.setProperty('--sc',TC[sn]||NOC);e.classList.remove('pop');if(playing&&sn){void e.offsetWidth;e.classList.add('pop')}}
   const row=$('pnRows')&&$('pnRows').children[bi],box=$('pnTbl');
@@ -173,7 +182,7 @@ const ratio=()=>{const r=$('ratio');return r.options[r.selectedIndex].text};
 function contePrompt(){
   const b=P.brief,s=P.song,B=grid().bars,[f,l]=span(),L=[];const add=(k,v)=>{if(String(v||'').trim())L.push('- '+k+'：'+String(v).trim())};
   L.push('あなたは映像監督です。次の企画と曲の構成をもとに、動画のコンテ（字コンテ）を作ってください。','','# 企画');
-  add('ひとことで言うと',b.one);add('種類',b.kind);add('画面の比率',ratio());add('質感・画風',b.look);add('見終わった後の気持ち',b.feel);add('見せる相手・目的',b.who);add('出す場所',b.place);
+  add('ひとことで言うと',b.one);add('種類',b.kind);add('画面の比率',ratio());add('質感・画風',b.look);add('見終わった後の気持ち',b.feel);add('見せる相手・目的',b.who);add('出す場所',b.place);add('曲の雰囲気',P.music.style);
   if(b.memo.trim())L.push('','# 設定・プロット・メモ',b.memo.trim());if(b.lyrics.trim())L.push('','# 歌詞',b.lyrics.trim());
   L.push('','# '+(s.kind==='none'?'時間の区切り':'曲の構成'),s.mode==='manual'?'- テンポは一定ではありません（小節ごとに長さが違います）':'- '+(s.kind==='none'?'1小節＝2秒として扱います':s.bpm+' BPM・'+s.beats+'拍子'));
   for(const x of secs()){const a=Math.max(f,x.a),z=Math.min(l,x.b);if(a<=z)L.push(`- ${a+1}-${z+1}小節：${x.tag||'（区間名なし）'}（${(B[z][1]-B[a][0]).toFixed(1)}秒）`)}
@@ -190,20 +199,60 @@ async function copy(t,ok){let r=true;try{await navigator.clipboard.writeText(t)}
 /* ---------- 画面 ---------- */
 const opt=(v,o)=>o.map(x=>{const[k,n]=Array.isArray(x)?x:[x,x];return`<option value="${esc(k)}" ${String(k)===String(v)?'selected':''}>${esc(n)}</option>`}).join('');
 function render(){
-  const R=$('plan');if(!R||phase==='edit')return;lastBar=-9;lastSec=null;const keep=$('pnTbl')?$('pnTbl').scrollTop:0,sx=$('pnSpine')?$('pnSpine').scrollLeft:null;
-  R.innerHTML=`<div class="pnsub">${phase==='plan'?[['brief','企画'],['song','曲と小節'],['conte','コンテ']].map(x=>`<button data-sub="${x[0]}" aria-current="${sub===x[0]}">${x[1]}</button>`).join(''):'<button aria-current="true">カットの生成</button>'}<i class="sp"></i><button id="pnUndo" class="ub" aria-label="元に戻す" title="元に戻す（Ctrl+Z）">${svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/>')}</button><button id="pnRedo" class="ub" aria-label="やり直す" title="やり直す（Ctrl+Y）">${svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/>')}</button></div>
-  <div class="pnc">${phase==='plan'&&sub==='brief'?vBrief():phase==='plan'&&sub==='song'?vSong():vCut()}</div>`;
-  updUndo();playUI();if($('pnTbl'))$('pnTbl').scrollTop=keep;if($('pnSpine')&&sx!=null)$('pnSpine').scrollLeft=sx;if($('pnWave'))ro.observe($('pnWave'));paint()}
+  const R=$('plan');if(!R||phase==='edit')return;lastBar=-9;lastSec=null;const vk=phase+sub,oy=R.dataset.v===vk&&R.querySelector('.pnc')?R.querySelector('.pnc').scrollTop:0;R.dataset.v=vk;const keep=$('pnTbl')?$('pnTbl').scrollTop:0,sx=$('pnSpine')?$('pnSpine').scrollLeft:null;
+  R.innerHTML=`<div class="pnsub">${phase==='plan'?[['brief','企画'],['music','曲を作る'],['song','曲と小節'],['conte','コンテ']].map(x=>`<button data-sub="${x[0]}" aria-current="${sub===x[0]}">${x[1]}</button>`).join(''):'<button aria-current="true">カットの生成</button>'}<i class="sp"></i><button id="pnUndo" class="ub" aria-label="元に戻す" title="元に戻す（Ctrl+Z）">${svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/>')}</button><button id="pnRedo" class="ub" aria-label="やり直す" title="やり直す（Ctrl+Y）">${svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/>')}</button></div>
+  <div class="pnc">${phase==='plan'&&sub==='brief'?vBrief():phase==='plan'&&sub==='music'?vMusic():phase==='plan'&&sub==='song'?vSong():vCut()}</div>`;
+  R.querySelector('.pnc').scrollTop=oy;updUndo();playUI();if($('pnTbl'))$('pnTbl').scrollTop=keep;if($('pnSpine')&&sx!=null)$('pnSpine').scrollLeft=sx;if($('pnWave'))ro.observe($('pnWave'));paint()}
 const fld=(l,h,w)=>`<label class="${w?'w':''}">${l}${h}</label>`;
 function vBrief(){const b=P.brief,i=(k,ph)=>`<input type="text" data-b="${k}" maxlength="400" value="${esc(b[k])}" placeholder="${ph}">`,rs=$('ratio');
-  return`<div class="pnform">${fld('ひとことで言うと、どんな作品？',i('one','終電を逃した夜が、いちばん好きな朝になる'),1)}${fld('種類',`<select data-b="kind">${opt(b.kind,['MV','ショート','紹介・宣伝','物語','その他'])}</select>`)}${fld('画面の比率（編集と同じ設定）',`<select id="pnRatio">${opt(rs.value,[...rs.options].map(o=>[o.value,o.text]))}</select>`)}${fld('質感・画風',i('look','1980年代のフィルム映画の質感'))}${fld('見終わった後の気持ち',i('feel','少しだけ前を向ける'))}${fld('見せる相手・目的',i('who','夜に一人で聴く人へ'))}${fld('出す場所',i('place','YouTube'))}${fld('設定・プロット・メモ（コンテを頼む文に入ります）',`<textarea data-b="memo" rows="5" maxlength="20000" placeholder="登場人物、場所、話の流れ。小説のプロットや設定集の貼り付けもできます">${esc(b.memo)}</textarea>`,1)}${fld('歌詞（コンテを頼む文に入ります）',`<textarea data-b="lyrics" rows="5" maxlength="20000" placeholder="[Verse]&#10;…">${esc(b.lyrics)}</textarea>`,1)}</div>`}
+  return`<div class="pnform">${fld('ひとことで言うと、どんな作品？',i('one','終電を逃した夜が、いちばん好きな朝になる'),1)}${fld('種類',`<select data-b="kind">${opt(b.kind,['MV','ショート','紹介・宣伝','物語','その他'])}</select>`)}${fld('画面の比率（編集と同じ設定）',`<select id="pnRatio">${opt(rs.value,[...rs.options].map(o=>[o.value,o.text]))}</select>`)}${fld('質感・画風',i('look','1980年代のフィルム映画の質感'))}${fld('見終わった後の気持ち',i('feel','少しだけ前を向ける'))}${fld('見せる相手・目的',i('who','夜に一人で聴く人へ'))}${fld('出す場所',i('place','YouTube'))}${fld('設定・プロット・メモ（コンテを頼む文に入ります）',`<textarea data-b="memo" rows="5" maxlength="20000" placeholder="登場人物、場所、話の流れ。小説のプロットや設定集の貼り付けもできます">${esc(b.memo)}</textarea>`,1)}</div>`}
+/* ---------- 曲を作る ---------- */
+const isInst=()=>P.music.voice===VOICE[4];
+/* 歌詞の中の [Verse] などの印を、アプリの区間名にそろえる（Verse 1・Prechorus・サビ なども読む） */
+function normTag(t){t=t.toLowerCase().replace(/[\s_\-]+/g,'');return/^pre|bメロ|びーめろ/.test(t)?'Pre-Chorus':/chorus|サビ|hook/.test(t)?'Chorus':/verse|aメロ/.test(t)?'Verse':/bridge|cメロ/.test(t)?'Bridge':/intro|イントロ/.test(t)?'Intro':/outro|アウトロ|ending/.test(t)?'Outro':/interlude|間奏|solo|instrumental|break/.test(t)?'Interlude':''}
+function lyricSecs(){const o=[];for(const l of P.brief.lyrics.split('\n')){const m=l.trim().match(/^\[([^\]]{1,60})\]$/);if(m){const t=normTag(m[1].split(/[:：,|]/)[0]);if(t)o.push({t,n:0})}else if(l.trim()&&o.length)o[o.length-1].n++}return o}
+const seqTags=()=>{const l=lyricSecs().map(x=>x.t);return l.length?l:isInst()||P.music.style.trim()?P.music.form:[]};
+const fval=k=>k==='lyrics'?P.brief.lyrics:P.music[k];
+const cnt=(v,m)=>`${[...v].length.toLocaleString()}${m?' / '+m.toLocaleString():''}字`;
+const strip=()=>{const L=lyricSecs();return L.length?L.map(x=>`<span class="sg" style="--k:${TC[x.t]};flex:${Math.max(2,x.n)} 1 auto">${TN[x.t]}</span>`).join(''):'<span class="dim">[Verse] のような印を付けると、ここに構成が出ます</span>'};
+function vMusic(){const m=P.music,S=SVC[m.svc],any=o=>[['','おまかせ'],...o],inst=isInst(),sel=(k,o,l)=>fld(l,`<select data-m="${k}">${opt(m[k],o)}</select>`);
+  return`<div class="pnform mus"><div class="w pnrow"><b>使う音楽 AI</b>${Object.keys(SVC).map(k=>`<button data-svc="${k}" class="sv" aria-pressed="${m.svc===k}">${SVC[k].n}</button>`).join('')}<span class="dim">曲がもうあるなら<button data-sub="song" style="margin-left:6px">曲と小節へ</button></span></div>
+  <section class="w pncard"><h4><i>1</i>どんな曲にする？</h4><div class="png">${fld('ひとことで（ジャンル・楽器・情景など）',`<input type="text" data-m="idea" maxlength="400" value="${esc(m.idea)}" placeholder="雨の夜に合う、切ないシティポップ。サックスが印象的">`,1)}${sel('voice',any(VOICE),'歌声')}${sel('tempo',any(TEMPO),'速さ')}${inst?'':sel('lang',LANG,'歌詞の言葉')}${sel('len',any(LEN),'長さの目安')}
+  <div class="w pnf"><span>構成（押すと外れます）</span><div class="pnrow form">${m.form.map((t,i)=>`<button class="sgb" style="--k:${TC[t]}" data-fdel="${i}" aria-label="${i+1}番目の${TN[t]}を外す">${TN[t]}</button>`).join('')||'<span class="dim">おまかせ</span>'}</div><div class="pnrow" style="margin-top:4px"><span class="dim">足す</span>${TAGS.map(t=>`<button class="tagb" style="--k:${t[2]}" data-fadd="${t[0]}">＋${t[1]}</button>`).join('')}</div></div></div></section>
+  <section class="w pncard"><h4><i>2</i>${inst?'スタイル':'歌詞とスタイル'}を AI に頼む</h4><div class="pnrow"><button class="pri" data-act="mask">頼む文をコピー</button><button data-act="mpaste">返事を貼り付ける</button><span class="dim">自分で書くなら 3 へ</span></div></section>
+  <section class="w pncard"><h4><i>3</i>${S.n==='そのほか'?'音楽 AI':S.n} の入力欄へコピー${S.url?`<a class="opn" href="${S.url}" target="_blank" rel="noopener noreferrer">${S.n} を開く ↗</a>`:''}</h4>
+  ${S.f.filter(f=>!(inst&&f[0]==='lyrics')).map(([k,l,mx])=>{const v=fval(k),a=k==='lyrics'?'data-b="lyrics"':`data-m="${k}"`;return`<div class="mf"><div class="pnrow"><span class="ml">${l}</span><span class="num ct2 ${mx&&[...v].length>mx?'over':''}" data-cnt="${k}" data-max="${mx}">${cnt(v,mx)}</span><button data-cp="${k}">コピー</button></div>${k==='lyrics'?`<div class="lstrip" id="pnStrip">${strip()}</div><div class="pnrow" style="margin:6px 0"><span class="dim">印を入れる</span>${TAGS.map(t=>`<button class="tagb" style="--k:${t[2]}" data-ins="${t[0]}">[${t[0]}]</button>`).join('')}</div>`:''}${k==='title'?`<input type="text" ${a} aria-label="${l}" maxlength="400" value="${esc(v)}">`:`<textarea ${a} aria-label="${l}" id="${k==='lyrics'?'pnLy':'pnF_'+k}" rows="${k==='lyrics'?14:3}" maxlength="20000" placeholder="${k==='style'?'city pop, female vocal, saxophone, 100 BPM':k==='neg'?'heavy metal, screaming':'[Verse]&#10;…'}">${esc(v)}</textarea>`}</div>`}).join('')}
+  ${inst&&S.inst?`<p class="warn">${S.inst}</p>`:''}${m.svc==='other'?'<button data-act="mall">全部まとめてコピー</button>':''}</section>
+  <section class="w pncard pnrow"><span>曲ができたら、音源を保存して読み込みます</span><button class="pri" data-act="open">曲を開く</button></section></div>`}
+function musicPrompt(){const b=P.brief,m=P.music,S=SVC[m.svc],inst=isInst(),L=[],add=(k,v)=>{if(String(v||'').trim())L.push('- '+k+'：'+String(v).trim())},mx=k=>(S.f.find(f=>f[0]===k)||[])[2];
+  L.push(`あなたは作詞家・音楽プロデューサーです。次の企画の動画に使う曲の${inst?'スタイル':'歌詞とスタイル'}を、音楽生成 AI${m.svc==='other'?'':'「'+S.n+'」'}に入れる形で作ってください。`,'','# 動画の企画');
+  add('ひとことで言うと',b.one);add('種類',b.kind);add('質感・画風',b.look);add('見終わった後の気持ち',b.feel);add('見せる相手・目的',b.who);if(L[L.length-1]==='# 動画の企画')L.push('- （おまかせ）');
+  if(b.memo.trim())L.push('','# 設定・プロット・メモ',b.memo.trim());
+  L.push('','# 曲の希望');add('イメージ',m.idea||'（おまかせ）');add('歌声',m.voice||'おまかせ');add('速さ',m.tempo||'おまかせ');if(!inst)add('歌詞の言葉',m.lang);add('長さ',m.len||'おまかせ');add('構成',m.form.length?m.form.map(t=>'['+t+']').join(' → '):'おまかせ');
+  if(!inst&&b.lyrics.trim())L.push('','# 今の歌詞（これをもとに整える）',b.lyrics.trim());
+  L.push('','# 決まり',`- スタイルは英語で、ジャンル・雰囲気・楽器・歌声・BPM をカンマ区切り${mx('style')?'。'+mx('style').toLocaleString()+'字以内':''}`,'- 実在のアーティスト名・曲名は使わない','- テンポは曲の途中で変えない（動画のカットを小節に合わせるため）');
+  if(!inst)L.push('- 歌詞の区間の頭に、[Intro] [Verse] [Pre-Chorus] [Chorus] [Bridge] [Interlude] [Outro] の印だけの行を入れる','- 既存の歌詞をまねない'+(mx('lyrics')?'。歌詞は印も含めて'+mx('lyrics').toLocaleString()+'字以内':''),'- 歌いやすい音の数にそろえ、サビは覚えやすくする');
+  L.push('','# 答え方','次の見出しをこのまま使い、前置きや説明は書かない。','【タイトル】','（曲名）','【スタイル】','（英語のスタイル）','【除外】','（入れたくない音を英語で。なければ「なし」）');if(!inst)L.push('【歌詞】','[Intro]','（歌詞）');
+  return L.join('\n')}
+function parseMusic(txt){const o={},K={'タイトル':'title','曲名':'title','スタイル':'style','除外':'neg','歌詞':'lyrics'};let k='';
+  for(const raw of txt.replace(/\r/g,'').split('\n')){if(/^\s*```/.test(raw))continue;const m=raw.match(/^[\s#*]*【\s*(タイトル|曲名|スタイル|除外|歌詞)[^】]*】[\s*：:]*(.*)$/)||(k!=='lyrics'&&raw.match(/^[\s#*]*(タイトル|曲名|スタイル|除外|歌詞)[\s*]*(?:[：:][\s*]*(.*))?$/));if(m){k=K[m[1]];o[k]=(m[2]||'').trim()}else if(k)o[k]+=(o[k]?'\n':'')+raw.trimEnd()}
+  for(const q in o)o[q]=o[q].trim();if(/^(なし|none|n\/a)[。.]?$/i.test(o.neg||''))o.neg='';
+  const er=[],wa=[],inst=isInst();if(!o.style)er.push('【スタイル】が見つかりません');if(!inst&&!o.lyrics)er.push('【歌詞】が見つかりません');
+  if(inst&&o.lyrics){delete o.lyrics;wa.push('インストなので、歌詞は使いません')}
+  for(const[q,l,mx]of SVC[P.music.svc].f)if(mx&&o[q]&&[...o[q]].length>mx)wa.push(`${l}が${mx.toLocaleString()}字を超えています（${[...o[q]].length.toLocaleString()}字）。短くしてください`);
+  if(o.lyrics&&!/^\s*\[[^\]]+\]\s*$/m.test(o.lyrics))wa.push('歌詞に [Verse] などの印がありません');return{o,er,wa}}
+function cntUpd(k){const e=document.querySelector(`#plan [data-cnt="${k}"]`);if(e){const v=fval(k),mx=+e.dataset.max;e.textContent=cnt(v,mx);e.classList.toggle('over',!!mx&&[...v].length>mx)}if(k==='lyrics'&&$('pnStrip'))$('pnStrip').innerHTML=strip()}
+function insTag(t){const e=$('pnLy'),v=e.value,a=e.selectionStart,pre=v.slice(0,a),x=(pre&&!pre.endsWith('\n')?'\n\n':'')+'['+t+']\n';e.value=pre+x+v.slice(e.selectionEnd);P.brief.lyrics=e.value;e.focus();e.selectionStart=e.selectionEnd=a+x.length;cntUpd('lyrics');mark()}
+/* 小節に区間を付けるときの「次」：歌詞の印の順（なければ構成の順）で、今の位置までに付けた数の次 */
+function nextTag(){if(!P.song||!grid().bars.length)return'';const i=barAt(curT()),n=Object.keys(P.song.tags).filter(k=>+k<=i+1).length;return seqTags()[n]||''}
 const EMPTY=()=>`<div class="pnempty"><h3>${busy||'曲を開くと、ここに波形と小節が出ます'}</h3>${busy?'':`<p class="dim">BPM と小節の頭を自動で調べます。曲は外へ送りません</p><div class="pnrow" style="justify-content:center"><button class="pri" data-act="open">曲を開く</button><button data-act="sample">試しの音で触ってみる</button><button data-act="none">曲なしで作る</button></div>`}</div>`;
 function vSong(){
   const s=P.song;if(busy||!s)return EMPTY();if(s.kind==='none')return`<div class="pnempty"><h3>曲なしで作っています（1小節＝2秒）</h3><label class="pnf">動画の長さ（秒）<input id="pnLen" type="number" inputmode="numeric" min="4" max="1200" value="${Math.round(s.dur)}"></label><div class="pnrow"><button class="pri" data-sub="conte">コンテへ</button><button data-act="open">曲を開く</button></div></div>`;
   return`<div class="pnsong"><div class="pndeck" id="pnDeck"><div class="pnread"><span class="bpm">${s.mode==='manual'?avgBpm():s.bpm}<small>BPM${s.mode==='manual'?'（平均）':''}</small></span><span class="lamps" id="pnLamps">${'<i></i>'.repeat(s.beats)}</span><span class="pos" id="pnPos"></span><span class="sec" id="pnSec"></span></div><canvas id="pnWave"></canvas><canvas id="pnOver"></canvas>
-  <div class="pnbar"><button id="pnPlay" class="pnplay" data-act="play"></button><button data-act="top" aria-label="頭へ" title="頭へ">${svg('<path d="M18 6v12l-9-6zM6 5v14"/>')}</button>${rec?'<span class="warn">頭拍を記録中</span>':`<button id="pnLoop" data-act="loop" aria-pressed="${!!loop}" title="今の区間をくり返す">くり返し</button><button data-act="click" aria-pressed="${click}">クリック音</button><button data-act="zo" aria-label="波形を縮小">−</button><button data-act="zi" aria-label="波形を拡大">＋</button><span class="dim">ここから</span>${TAGS.map((t,i)=>`<button class="tagb" style="--k:${t[2]}" data-tagnow="${t[0]}" title="今の小節から ${t[1]}（${i+1} キー）">${t[1]}</button>`).join('')}`}</div></div>
+  <div class="pnbar"><button id="pnPlay" class="pnplay" data-act="play"></button>${NEXTB()}<button data-act="top" aria-label="頭へ" title="頭へ">${svg('<path d="M18 6v12l-9-6zM6 5v14"/>')}</button>${rec?'<span class="warn">頭拍を記録中</span>':`<button id="pnLoop" data-act="loop" aria-pressed="${!!loop}" title="今の区間をくり返す">くり返し</button><button data-act="click" aria-pressed="${click}">クリック音</button><button data-act="zo" aria-label="波形を縮小">−</button><button data-act="zi" aria-label="波形を拡大">＋</button><span class="dim">ここから</span>${TAGS.map((t,i)=>`<button class="tagb" style="--k:${t[2]}" data-tagnow="${t[0]}" title="今の小節から ${t[1]}（${i+1} キー）">${t[1]}</button>`).join('')}`}</div></div>
   <div class="pnseg pnsw"><button data-low="tbl" aria-pressed="${low==='tbl'}">小節の表</button><button data-low="tool" aria-pressed="${low==='tool'}">合わせる</button></div>
   <div class="pnlow" data-v="${rec?'tool':low}"><div class="pnt" id="pnTbl">${vTable()}</div><div class="pntool">${rec?vRec():vTool()}</div></div></div>`}
+const NEXTB=()=>rec?'':`${seqTags().length?'<button id="pnNext" data-act="nxt" title="歌詞の順で次の区間を付ける（N キー）"></button>':''}`;
 const avgBpm=()=>{const h=P.song.heads;return(60*P.song.beats*(h.length-1)/(h[h.length-1]-h[0])).toFixed(1)};
 /* 間隔のおかしい小節（叩き忘れ・二度押し）。前後の中央値と比べる */
 function odd(h){const d=h.slice(1).map((x,i)=>x-h[i]);return d.map((x,i)=>{const n=d.slice(Math.max(0,i-4),i+5).sort((a,b)=>a-b),m=n[n.length>>1];return d.length<3?'':x>m*1.6?'叩き忘れ？':x<m*.6?'二度押し？':''})}
@@ -247,7 +296,7 @@ function setBpm(v){if(!isN(v,20,400)){toast('BPM は 20〜400 で入れてくだ
 function setOff(v){const s=P.song,b=60/s.bpm;const v0=v;while(v<-.0005)v+=b;if(v0<-.0005&&Math.abs(v-s.off)<.0015){toast('曲の始まりより前にはできません');return}timing(()=>s.off=clamp(+v.toFixed(3),0,Math.max(0,s.dur-.1)))}
 function setTag(n,t){const s=P.song;if(t)s.tags[n]=t;else delete s.tags[n];mark();refTable()}
 function refTable(){const e=$('pnTbl');if(!e)return;const y=e.scrollTop;e.innerHTML=vTable();e.scrollTop=y;lastBar=-9;lastSec=null;paint()}
-function tagNow(t){const B=grid().bars,x=curT(),i=clamp(barAt(x),0,B.length-1),len=B[i][1]-B[i][0],n=playing&&x-B[i][0]>len*.8&&i<B.length-1?i+1:i;setTag(n+1,t);toast((n+1)+'小節目から '+TN[t])}
+function tagNow(t,safe){const B=grid().bars,x=curT(),i=clamp(barAt(x),0,B.length-1),len=B[i][1]-B[i][0],n=playing&&x-B[i][0]>len*.8&&i<B.length-1?i+1:i;if(safe&&P.song.tags[n+1]){toast((n+1)+'小節目にはもう '+TN[P.song.tags[n+1]]+' が付いています');return}setTag(n+1,t);toast((n+1)+'小節目から '+TN[t])}
 /* 手動の頭拍 */
 function recStart(){halt();loop=null;rec={taps:[]};low='tool';const s=P.song;cur=s.use?Math.max(0,s.use[0]-2):0;render()}
 function recTap(e){if(!rec)return;if(!playing){play(cur).then(()=>{if(rec)recUI()});return}if(!playing.s)return;
@@ -262,6 +311,8 @@ function headEdit(k){const s=P.song,t=curT(),i=clamp(barAt(t),0,s.heads.length-1
   if(k==='add'||k==='del')timing(()=>remap(()=>{s.heads=h}));else timing(()=>{s.heads=h})}
 function useSet(k){const s=P.song,t=curT();let u=s.use||[0,s.dur];if(k==='x')u=null;else{u=k==='a'?[t,u[1]]:[u[0],t];if(u[1]-u[0]<1){toast('範囲が短すぎます（始まりより後ろに）');return}u=u.map(x=>+x.toFixed(3));if(u[0]<.01&&u[1]>s.dur-.01)u=null}s.use=u;mark();render()}
 const ACT={
+  mask(){copy(musicPrompt(),'頼む文をコピーしました。AI に貼り付けてください')},mpaste(){openDlg('music')},nxt(){const t=nextTag();if(t)tagNow(t,true)},
+  mall(){copy(SVC[P.music.svc].f.filter(f=>fval(f[0]).trim()&&!(isInst()&&f[0]==='lyrics')).map(f=>'【'+f[1]+'】\n'+fval(f[0]).trim()).join('\n\n'),'全部まとめてコピーしました')},
   open(){$('pnFile').click()},
   async sample(){const g=++gen,m=sample();await newSong({name:'試しの音',size:0,kind:'sample'},m,44100,mkBuf(m,44100),g)},
   none(){P.song={name:'曲なし',size:0,kind:'none',dur:30,bpm:120,off:0,beats:4,mode:'auto',heads:[],tags:{},cand:[],use:null,ok:true,pk:null};gkey='';mark();render()},
@@ -272,7 +323,7 @@ const ACT={
   untap(){rec.taps.pop();recUI()},retap(){recStart()},recx(){rec=null;halt();render()},recok:recOk,
   bgm(){const f=files.get(fkey(P.song));if(P.song.kind!=='file'){toast('試しの音は入れられません');return}if(!f){toast('先に曲のファイルを選んでください');$('pnFile').click();return}halt();H.addBgm(f)},
   ask(){if(!P.song.ok){toast('先に「曲と小節」で小節を確定してください');return}copy(contePrompt(),'コンテを頼む文をコピーしました。AI に貼り付けてください')},
-  paste(){if(!P.song.ok){toast('先に「曲と小節」で小節を確定してください');return}$('pnTxt').value='';check();$('pnDlg').classList.add('open');$('pnTxt').focus()},
+  paste(){if(!P.song.ok){toast('先に「曲と小節」で小節を確定してください');return}openDlg('conte')},
   autocut(b){if(P.cuts.some(c=>c.text||c.prompt)&&!twice(b,'もう一度押すと割り直す'))return;autoCuts()},
   addcut(){const p=placed(),l=span()[1],a=p.length?p[p.length-1].b+1:span()[0];P.cuts.push({n:Math.min(split,l-a+1),text:'',prompt:'',st:0});selC=P.cuts.length-1;mark();render()},
   cm(){const c=P.cuts[selC],n=P.cuts[selC+1];c.n--;if(n)n.n++;mark();render()},cp(){const c=P.cuts[selC],n=P.cuts[selC+1];c.n++;if(n)n.n--;mark();render()},
@@ -283,7 +334,10 @@ const ACT={
 const nmOf=(a,b)=>a===b?a+'小節':a+'〜'+b+'小節';
 let arm=null;function twice(b,t){if(arm===b){arm=null;return true}arm=b;const o=b.textContent;b.textContent=t;setTimeout(()=>{if(arm===b)arm=null;b.textContent=o},3000);return false}
 function showCut(){const e=document.querySelector('#pnSpine [aria-pressed=true]');if(e)e.scrollIntoView({inline:'center',block:'nearest'})}
+let dlg='conte';
+function openDlg(k){dlg=k;const mu=k==='music';$('pnDlgT').textContent=mu?'歌詞とスタイルの返事を貼り付ける':'コンテの返事を貼り付ける';$('pnUse').textContent=mu?'この内容を入れる':'このコンテにする';$('pnTxt').placeholder=mu?'【タイトル】\n…\n【スタイル】\n…\n【歌詞】\n[Verse]\n…':'1-4 | 誰もいない駅のホーム\n5-8 | …';$('pnTxt').value='';check();$('pnDlg').classList.add('open');$('pnTxt').focus()}
 function check(){const t=$('pnTxt').value,e=$('pnRes'),b=$('pnUse');if(!t.trim()){e.className='';e.textContent='AI の返事をそのまま貼り付けてください。抜けや重なりを点検します';b.disabled=true;return null}
+  if(dlg==='music'){const r=parseMusic(t);b.disabled=!!r.er.length;e.className=r.er.length?'ng':'ok';e.textContent=r.er.length?'直す所があります\n'+r.er.join('\n'):[r.o.title?'「'+r.o.title+'」':'','スタイル '+[...r.o.style].length+'字',r.o.lyrics?'歌詞 '+[...r.o.lyrics].length+'字':''].filter(Boolean).join('・')+(P.music.style.trim()||P.brief.lyrics.trim()?'\n今の内容と置き換わります（元に戻せます）':'')+(r.wa.length?'\n'+r.wa.join('\n'):'');return r}
   const r=parseConte(t);b.disabled=!!r.er.length;e.className=r.er.length?'ng':'ok';e.textContent=r.er.length?'直す所があります\n'+r.er.slice(0,8).join('\n'):`${r.cuts.length}カット。抜けも重なりもありません`+(r.wa.length?'\n'+r.wa.slice(0,6).join('\n'):'');return r}
 function closeDlg(){const d=$('pnDlg');if(!d.classList.contains('open'))return false;d.classList.remove('open');return true}
 function zoom(k,at){if(!P.song)return;const w=clamp(view.w*k,1,P.song.dur),t=curT(),c=at!=null?at:t>=view.a&&t<=view.a+view.w?(t-view.a)/view.w:.5;view.a+=(view.w-w)*c;view.w=w;paint()}
@@ -299,6 +353,8 @@ function bind(){
     const b=e.target.closest('button,[data-seek]'),d=b&&b.dataset;
     if(b&&b.id==='pnUndo')undo();else if(b&&b.id==='pnRedo')redo();
     else if(d&&d.sub){if(rec){toast('頭拍の記録を終えてから切り替えてください');return}halt();sub=d.sub;if(phase!=='plan')setPhase('plan');else{render();H.save()}}
+    else if(d&&d.svc){P.music.svc=d.svc;mark();render()}else if(d&&d.fdel){P.music.form.splice(+d.fdel,1);mark();render()}else if(d&&d.fadd){if(P.music.form.length>=30){toast('構成は30個までです');return}P.music.form.push(d.fadd);mark();render()}
+    else if(d&&d.ins)insTag(d.ins);else if(d&&d.cp){const v=fval(d.cp).trim();if(!v){toast('まだ空です');return}const f=SVC[P.music.svc].f.find(x=>x[0]===d.cp),ov=f[2]&&[...v].length>f[2];copy(v,ov?f[2].toLocaleString()+'字を超えています。コピーはしました':f[1]+'をコピーしました');b.classList.add('done');b.textContent='✓ コピー済み'}
     else if(d&&d.act)ACT[d.act](b);else if(d&&d.low){low=d.low;render()}else if(d&&d.tagnow)tagNow(d.tagnow);
     else if(d&&d.seek)seek(grid().bars[+d.seek][0]);
     else if(d&&d.cut){selC=+d.cut;const o=placed()[selC];if(!playing&&grid().bars[o.a])cur=grid().bars[o.a][0];render()}
@@ -317,18 +373,19 @@ function bind(){
     if(sp){if(e.ctrlKey||sp.scrollWidth<=sp.clientWidth)return;e.preventDefault();sp.scrollLeft+=d}
     else{e.preventDefault();if(e.ctrlKey)zoom(e.deltaY>0?1.2:1/1.2,(e.clientX-wv.getBoundingClientRect().left)/wv.clientWidth);else if(!playing){view.a+=d/wv.clientWidth*view.w;paint()}}},{passive:false});
   R.addEventListener('touchmove',()=>userAt=Date.now(),{passive:true});
-  R.addEventListener('input',e=>{const d=e.target.dataset;if(d.b)P.brief[d.b]=e.target.value;else if(d.c&&P.cuts[selC])P.cuts[selC][d.c]=e.target.value;else return;H.save()});
-  R.addEventListener('change',e=>{const x=e.target,d=x.dataset;if(d.b)mark();else if(d.c){mark();const s=$('pnSpine')&&$('pnSpine').querySelector(`[data-cut="${selC}"] span`);if(s)s.textContent=P.cuts[selC].text}else if(d.tag)setTag(+d.tag,x.value);else if('cst'in d){P.cuts[selC].st=+x.value;mark();render()}
+  R.addEventListener('input',e=>{const d=e.target.dataset;if(d.b){P.brief[d.b]=e.target.value;if(d.b==='lyrics')cntUpd('lyrics')}else if(d.m){P.music[d.m]=e.target.value;cntUpd(d.m)}else if(d.c&&P.cuts[selC])P.cuts[selC][d.c]=e.target.value;else return;H.save()});
+  R.addEventListener('change',e=>{const x=e.target,d=x.dataset;if(d.b)mark();else if(d.m){mark();if(d.m==='voice')render()}else if(d.c){mark();const s=$('pnSpine')&&$('pnSpine').querySelector(`[data-cut="${selC}"] span`);if(s)s.textContent=P.cuts[selC].text}else if(d.tag)setTag(+d.tag,x.value);else if('cst'in d){P.cuts[selC].st=+x.value;mark();render()}
     else if(x.id==='pnRatio'){$('ratio').value=x.value;$('ratio').dispatchEvent(new Event('change'))}else if(x.id==='pnBpm')setBpm(+x.value);else if(x.id==='pnBeats')timing(()=>P.song.beats=+x.value);else if(x.id==='pnSplit')split=+x.value;
     else if(x.id==='pnLen'){const v=clamp(Math.round(+x.value)||30,4,1200);P.song.dur=v;gkey='';mark();render()}});
   $('pnFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openSong(f)};
   $('pnTxt').oninput=check;$('pnCancel').onclick=closeDlg;$('pnDlg').addEventListener('click',e=>{if(e.target.id==='pnDlg'&&!$('pnTxt').value.trim())closeDlg()});
-  $('pnUse').onclick=()=>{const r=check();if(!r||r.er.length)return;P.cuts=r.cuts.map(c=>({n:c.b-c.a+1,text:c.text,prompt:'',st:0}));selC=0;closeDlg();mark();render();toast(r.cuts.length+'カットを並べました')};
+  $('pnUse').onclick=()=>{const r=check();if(!r||r.er.length)return;if(dlg==='music'){const{lyrics,...o}=r.o;Object.assign(P.music,o);if(lyrics!=null)P.brief.lyrics=lyrics;closeDlg();mark();render();toast('歌詞とスタイルを入れました');return}P.cuts=r.cuts.map(c=>({n:c.b-c.a+1,text:c.text,prompt:'',st:0}));selC=0;closeDlg();mark();render();toast(r.cuts.length+'カットを並べました')};
   document.addEventListener('keydown',e=>{if(phase==='edit'||$('pnDlg').classList.contains('open')||document.querySelector('#projDlg.open,#relDlg.open'))return;const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName),k=e.key.toLowerCase();
     if((e.ctrlKey||e.metaKey)&&!e.altKey){if(typing)return;if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}else if(k==='y'||k==='z'){e.preventDefault();redo()}return}
     if(typing||e.altKey)return;
     if(rec&&(k===' '||k==='t')){e.preventDefault();if(!e.repeat)recTap(e)}
     else if(k===' '&&P.song&&$('pnPlay')&&(e.target===document.body||e.target.id==='pnPlay')){e.preventDefault();if(!e.repeat)ACT.play()}
+    else if(!rec&&!e.repeat&&$('pnNext')&&k==='n')ACT.nxt();
     else if(!rec&&!e.repeat&&$('pnWave')&&/^[1-7]$/.test(k))tagNow(TAGS[k-1][0])});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec&&playing){halt();recUI()}})}
 window.RWPlan={init(h){H=h;bind()},load,data,has,setPhase,phase:()=>phase,
