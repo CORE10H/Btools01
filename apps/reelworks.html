@@ -356,7 +356,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 <input id="fExtract" type="file" accept="video/*" hidden>
 <video id="v" playsinline webkit-playsinline preload="auto" style="display:none"></video>
 <video id="v2" playsinline webkit-playsinline preload="auto" style="display:none"></video>
-<input id="pnFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden>
+<input id="pnImg" type="file" accept="image/*" hidden><input id="pnFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden>
 <div id="pnSrc" class="pndlg" role="dialog" aria-labelledby="pnSrcT"><div class="pbox"><h4 id="pnSrcT">小説から取り込む</h4><div id="pnSrcB"></div><div class="rfoot"><button id="pnSrcBack">やめる</button><button id="pnSrcGo" class="pri hidden">取り込む</button></div></div></div>
 <div id="pnDlg" class="pndlg" role="dialog" aria-labelledby="pnDlgT"><div class="pbox"><h4 id="pnDlgT">AI の返事を貼り付ける</h4><textarea id="pnTxt" rows="10" placeholder="1-4 | 誰もいない駅のホーム&#10;5-8 | …"></textarea><div id="pnRes" role="status"></div><div class="rfoot"><button id="pnCancel">やめる</button><button id="pnUse" class="pri" disabled>このコンテにする</button></div></div></div>
 <div id="toast"></div><div id="dl"></div>
@@ -1614,7 +1614,8 @@ document.addEventListener('keydown',e=>{
   else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();redo()}
 });
 /* 構想・素材（reelworks-plan.js）とのつなぎ目。保存は同じプロジェクトの data.plan に入れる */
-RWPlan.init({toast,save:scheduleSave,busy:()=>running,showEdit(){refresh();seekPreview(ph)},
+/* 基準画像の実体は settings に 'ref:<印>' で1枚ずつ置く（プロジェクトに入れると、1文字直すたびに画像まで書き直すため） */
+RWPlan.init({toast,save:scheduleSave,img:{async put(key,blob){if(!pdb)throw new Error('db');await pReq('settings','readwrite',st=>st.put({key,blob}))},async get(key){if(!pdb)return null;const r=await pReq('settings','readonly',st=>st.get(key));return r&&r.blob}},busy:()=>running,showEdit(){refresh();seekPreview(ph)},
   addBgm(f){if(bgms.some(b=>b.src&&b.src.name===f.name&&b.src.size===f.size)){toast('もう編集の BGM に入っています');return}const t=new DataTransfer();t.items.add(f);bgmReplace=-1;$('fAudio').files=t.files;$('fAudio').dispatchEvent(new Event('change'));toast('編集の BGM に入れました')}});
 commit();
 /* ---------- メモリの目安（☰メニューを開いたときに計算して出す） ----------
@@ -1819,7 +1820,14 @@ pOpen().then(async d=>{pdb=d;
   try{const last=await pReq('settings','readonly',st=>st.get('last'));
     if(!(last&&last.value)&&!hasContent())RWPlan.setPhase('plan',true);
     if(last&&last.value&&!hasContent()){const rec=await pReq('projects','readonly',st=>st.get(last.value));if(rec)applyProj(rec)}}catch(_){}
+  setTimeout(()=>sweepImgs().catch(()=>{}),8000);
 }).catch(()=>{pdb=null});
+/* どのプロジェクトも使っていない基準画像を消す（起動の後に1回。1日たっていないものは、ほかのタブの「元に戻す」のために残す） */
+async function sweepImgs(){
+  const keys=(await pReq('settings','readonly',st=>st.getAllKeys(IDBKeyRange.bound('ref:','ref:\uffff')))).filter(k=>Date.now()-parseInt(k.slice(4),36)>864e5);if(!keys.length)return;
+  const used=new Set();for(const r of await pReq('projects','readonly',st=>st.getAll()))for(const x of r.data&&r.data.plan&&r.data.plan.refs||[])used.add(x.img);
+  for(const x of RWPlan.data().refs)used.add(x.img);
+  for(const k of keys)if(!used.has(k))await pReq('settings','readwrite',st=>st.delete(k))}
 /* 書き出した動画の案内を閉じる（作った動画のURLも手放す。長い動画ほどメモリを使うため） */
 function closeDl(){const d=$('dl'),a=d.querySelector('a[href^="blob:"]');if(a)URL.revokeObjectURL(a.href);d.classList.remove('open');d.innerHTML=''}
 /* SIDE-OPS の戻る操作（apps/sideops-theme-bridge.js）：☰メニュー → 書き出しの案内 → ツール設定パネル の順に1つずつ閉じる。PC は Esc でも同じ */
