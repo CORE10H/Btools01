@@ -356,8 +356,9 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 <input id="fExtract" type="file" accept="video/*" hidden>
 <video id="v" playsinline webkit-playsinline preload="auto" style="display:none"></video>
 <video id="v2" playsinline webkit-playsinline preload="auto" style="display:none"></video>
-<input id="pnImg" type="file" accept="image/*" hidden><input id="pnFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden>
+<input id="pnVids" type="file" accept="video/*" hidden><input id="pnImg" type="file" accept="image/*" hidden><input id="pnFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden>
 <div id="pnSrc" class="pndlg" role="dialog" aria-labelledby="pnSrcT"><div class="pbox"><h4 id="pnSrcT">小説から取り込む</h4><div id="pnSrcB"></div><div class="rfoot"><button id="pnSrcBack">やめる</button><button id="pnSrcGo" class="pri hidden">取り込む</button></div></div></div>
+<div id="pnLay" class="pndlg" role="dialog" aria-labelledby="pnLayT"><div class="pbox"><h4 id="pnLayT">編集に並べる</h4><div id="pnLayB"></div><div class="rfoot"><button id="pnLayX">やめる</button><button id="pnLaySwap">変わった動画だけ入れ替える</button><button id="pnLayGo" class="pri">全部並べる</button></div></div></div>
 <div id="pnDlg" class="pndlg" role="dialog" aria-labelledby="pnDlgT"><div class="pbox"><h4 id="pnDlgT">AI の返事を貼り付ける</h4><textarea id="pnTxt" rows="10" placeholder="1-4 | 誰もいない駅のホーム&#10;5-8 | …"></textarea><div id="pnRes" role="status"></div><div class="rfoot"><button id="pnCancel">やめる</button><button id="pnUse" class="pri" disabled>このコンテにする</button></div></div></div>
 <div id="toast"></div><div id="dl"></div>
 <script src="bpm-analyze.js"></script><script src="reelworks-plan.js"></script>
@@ -1301,7 +1302,9 @@ $('play').onclick=async()=>{
   if(ph>=total()-0.05)ph=0;
   runFrom(ph);
 };
+let holdAt=0;
 $('export').onclick=async()=>{
+  {const n=clips.filter(c=>c.hold).length;if(n&&Date.now()-holdAt>6000){holdAt=Date.now();toast(`仮の絵のカットが ${n}個あります。このまま書き出すなら、もう一度押してください`);return}holdAt=0}
   if(missingNames().length){{toast('つながっていない素材があります');openRelink()};return}
   if($('exMode').value!=='rt'){const r=await fastExport();if(r!=='fallback')return}
   if(!window.MediaRecorder||!cv.captureStream){toast('このブラウザは書き出しに対応していません');return}
@@ -1613,9 +1616,55 @@ document.addEventListener('keydown',e=>{
   if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}
   else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();redo()}
 });
+/* ---------- コンテどおりに並べる（構想・素材から呼ぶ。2026-12-27） ----------
+   カット1つ＝動画のクリップ＋（足りなければ）最後のコマの絵。動画がまだのカットは仮の絵（hold）。どちらの絵も settings に 'ref:<印>' で置き（c.imk）、開き直すと自動で戻る。
+   クリップには、どのカットか（c.cid）を付ける。「変わった動画だけ入れ替える」は、この印で探し、長さと補正は編集のものを残す。
+   用意（読み込み・絵作り）を全部終えてから、まとめて置き換える（途中で失敗しても、今の編集は壊れない） */
+const storeImg={async put(key,blob){if(!pdb)throw new Error('db');await pReq('settings','readwrite',st=>st.put({key,blob}))},async get(key){if(!pdb)return null;const r=await pReq('settings','readonly',st=>st.get(key));return r&&r.blob}};
+const CLIP0={rot:0,flip:false,br:100,ct:100,sa:100,vig:0,fx:'none',fxAmt:100,dk:false,dkAmt:60,dkLv:true,dkWb:true,dkDn:40,cpx:0,cpy:0,cpw:100,cph:100,cover:false,sharp:0};
+const linkedClip=k=>clips.find(c=>c.kind!=='img'&&c.url&&!c.missing&&keyStr(c.src)===k);
+async function frameAt(src,t,W,q){ // 動画の t 秒のコマを JPEG に。読めなければ null
+  const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';
+  try{return await new Promise((res,rej)=>{const T=setTimeout(rej,10000);v.onerror=rej;v.onloadeddata=()=>{v.onseeked=()=>{const k=Math.min(1,W/v.videoWidth),c=document.createElement('canvas');c.width=Math.max(2,Math.round(v.videoWidth*k));c.height=Math.max(2,Math.round(v.videoHeight*k));c.getContext('2d').drawImage(v,0,0,c.width,c.height);clearTimeout(T);q?res(c.toDataURL('image/jpeg',q)):c.toBlob(b=>res(b),'image/jpeg',.92)};v.currentTime=Math.max(.001,t)};v.src=src})}catch(_){return null}finally{v.onseeked=v.onerror=v.onloadeddata=null;v.removeAttribute('src');v.load()}}
+async function probeVid(f){const u=URL.createObjectURL(f);try{const dur=await probeDuration(u);return dur?{dur,th:await frameAt(u,Math.min(.5,dur/2),240,.6)}:null}finally{URL.revokeObjectURL(u)}}
+function holdCard(label,text){const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const w=c.width,h=c.height,g=c.getContext('2d'),m=Math.min(w,h),l=g.createLinearGradient(0,0,w,h);l.addColorStop(0,'#12303a');l.addColorStop(1,'#070b10');g.fillStyle=l;g.fillRect(0,0,w,h);
+  g.strokeStyle='#00f0d0';g.lineWidth=m*.006;g.setLineDash([m*.03,m*.02]);g.strokeRect(m*.05,m*.05,w-m*.1,h-m*.1);g.textAlign='center';g.fillStyle='#00f0d0';g.font=`700 ${m*.13}px sans-serif`;g.fillText(label,w/2,h*.47);g.fillStyle='#b9c5cd';g.font=`${m*.045}px sans-serif`;
+  const mx=Math.floor(w*.8/(m*.045));[...Array(3)].forEach((_,i)=>g.fillText([...text.replace(/\s+/g,' ')].slice(i*mx,(i+1)*mx).join(''),w/2,h*.47+m*(.1+i*.065)));return new Promise(z=>c.toBlob(z,'image/jpeg',.85))}
+async function stillClip(blob,name,len,adj,o){const pt=blob&&await loadMedia('img',blob);if(!pt)throw new Error('img');const imk='ref:'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);await storeImg.put(imk,blob);return{...CLIP0,...adj,vol:1,kind:'img',name,src:{name,size:0},imk,...pt,dur:3600,start:0,end:len,th:{iv:0,list:[]},tr:null,...o}}
+async function cutClips(x,len,adj,mute,media){
+  if(!x.file)return[await stillClip(await holdCard(x.label,x.text||'まだ動画がありません'),x.label+'（仮）',len,{},{cid:x.cid,hold:true})];
+  const k=keyStr(x.file);if(!media.has(k)){const c=linkedClip(k);let m=c?{url:c.url,dur:c.dur,th:c.th}:null;if(!m&&x.f){const pt=await loadMedia('video',x.f);if(pt)m={...pt,th:{iv:0,list:[]},fresh:true}}media.set(k,m)}
+  const m=media.get(k),dur=m?m.dur:x.file.dur,off=Math.max(0,Math.min(x.file.off,dur-len));let a=Math.min(len,dur-off),rest=len-a;if(rest<.001){a=len;rest=0}else if(rest<.2&&a>.4){rest=.2;a=len-.2}
+  const out=[{...CLIP0,...adj,name:x.file.name,src:{name:x.file.name,size:x.file.size},url:m?m.url:null,dur,start:off,end:off+a,vol:mute?0:1,th:m?m.th:{iv:0,list:[]},tr:null,cid:x.cid,...(m?{}:{missing:true})}];
+  if(rest){const b=m&&await frameAt(m.url,off+a-.04,1920);out.push(b?await stillClip(b,x.label+' の最後のコマ',rest,adj,{cid:x.cid}):await stillClip(await holdCard(x.label,'続きの '+rest.toFixed(1)+'秒'),x.label+' の続き（仮）',rest,{},{cid:x.cid,hold:true}))}
+  return out}
+async function arrangeCuts(y){
+  if(running||!pdb)throw new Error('busy');const id=curId,before=clips,media=new Map(),adjOf=c=>Object.fromEntries(Object.keys(CLIP0).map(k=>[k,c[k]]));let next=[],n=0;
+  if(y.mode==='swap'){const by=new Map(y.items.map(x=>[x.cid,x]));
+    for(let i=0;i<clips.length;){const c=clips[i];let j=i+1;while(c.cid&&j<clips.length&&clips[j].cid===c.cid)j++;const run=clips.slice(i,j),x=c.cid&&by.get(c.cid);i=j;
+      if(!x||!x.file||run.some(q=>q.kind!=='img'&&keyStr(q.src)===keyStr(x.file))){next.push(...run);continue}
+      const nw=await cutClips(x,run.reduce((a,q)=>a+clen(q),0),c.hold?{}:adjOf(c),y.mute,media);nw[0].tr=c.tr;next.push(...nw);n++}
+    if(!n)return{none:true}}
+  else for(const x of y.items){const o=x.file&&clips.find(c=>c.cid===x.cid&&c.kind!=='img'&&keyStr(c.src)===keyStr(x.file));toastBusy(++n,y.items.length);next.push(...await cutClips(x,x.len,o?adjOf(o):{},y.mute,media))}
+  let bg=null;const s=y.song,bi=s?bgms.findIndex(b=>keyStr(b.src)===keyStr(s)):-1;
+  if(s&&y.mode==='all'){const set={off:s.off,out:s.out,at:0,loop:false,fadeIn:false,fade:s.fade,fadeLen:2,xin:0,xout:0};
+    if(bi>=0)bg=b=>({...b,...set,out:Math.min(s.out,b.dur)});else if(bgms.length<BGM_MAX){const pt=s.f&&await loadMedia('bgm',s.f);bg=()=>({name:s.name,src:{name:s.name,size:s.size},url:pt?pt.url:null,dur:pt?pt.dur:s.dur,vol:y.mute?1:.6,duck:60,...set,out:Math.min(s.out,pt?pt.dur:s.dur),...(pt?{}:{missing:true})})}}
+  if(running||curId!==id||clips!==before)throw new Error('changed');
+  clips=next;if(bg){if(bi>=0)bgms[bi]=bg(bgms[bi]);else bgms.push(bg())}
+  sel=null;tool=null;multiMode=false;ph=0;dkReset();commit();for(const c of clips)if(c.kind!=='img'&&c.url&&!c.th.iv&&!c.th.list.length&&[...media.values()].some(m=>m&&m.fresh&&m.th===c.th)){queueThumbs(c);for(const m of media.values())if(m&&m.th===c.th)m.fresh=false}
+  const h=clips.filter(c=>c.hold).length,ms=missingNames().length,ob=bgms.length-(bg||bi>=0?1:0);
+  return{msg:[y.mode==='swap'?n+'カットの動画を入れ替えました':y.items.length+'カットを並べました',h&&'仮の絵 '+h+'個',ms&&'つなぎ直す素材 '+ms+'個（右上の⚠）',bg&&ob>0&&'ほかの BGM が '+ob+'曲あります'].filter(Boolean).join('。')}}
+const toastBusy=(i,n)=>toast('並べています… '+i+' / '+n);
+/* 保存してある絵（仮の絵・最後のコマ）を戻す。見つからなければ、ふつうの「つながっていない素材」として扱う */
+async function loadStored(){const id=curId;for(const k of new Set(clips.filter(c=>c.imk&&c.missing).map(c=>c.imk))){let pt=null;try{const b=await storeImg.get(k);pt=b instanceof Blob?await loadMedia('img',b):null}catch(_){}
+    while(running)await new Promise(z=>setTimeout(z,300));if(curId!==id)return;
+    const fix=c=>{if(c.imk!==k||!c.missing)return;if(pt)Object.assign(c,pt,{missing:false});else delete c.imk};clips.forEach(fix);for(const h of hist){h.clips.forEach(fix);h.sig=sigOf(h)}
+    refresh();seekPreview(ph)}}
 /* 構想・素材（reelworks-plan.js）とのつなぎ目。保存は同じプロジェクトの data.plan に入れる */
 /* 基準画像の実体は settings に 'ref:<印>' で1枚ずつ置く（プロジェクトに入れると、1文字直すたびに画像まで書き直すため） */
-RWPlan.init({toast,save:scheduleSave,img:{async put(key,blob){if(!pdb)throw new Error('db');await pReq('settings','readwrite',st=>st.put({key,blob}))},async get(key){if(!pdb)return null;const r=await pReq('settings','readonly',st=>st.get(key));return r&&r.blob}},busy:()=>running,showEdit(){refresh();seekPreview(ph)},
+RWPlan.init({toast,save:scheduleSave,/* 構想で選んだファイルと同じ（名前と大きさが同じ）素材が、編集でつながっていなければ、一緒につなぐ */
+  async relink(type,f){const k=keyStr(mkey(f)),A=type==='bgm'?bgms:clips;if(running||!A.some(o=>o.missing&&!o.imk&&keyStr(o.src)===k))return;try{if(await relinkOne({k,type,src:mkey(f)},f))await relinkFinish(0)}catch(_){}},
+  img:storeImg,probe:probeVid,arrange:arrangeCuts,linked:f=>!!linkedClip(keyStr(f)),linkedBgm:f=>bgms.some(b=>b.url&&keyStr(b.src)===keyStr(f)),clipInfo:()=>({n:clips.length,cids:new Set(clips.map(c=>c.cid).filter(Boolean))}),busy:()=>running,showEdit(){refresh();seekPreview(ph)},
   addBgm(f){if(bgms.some(b=>b.src&&b.src.name===f.name&&b.src.size===f.size)){toast('もう編集の BGM に入っています');return}const t=new DataTransfer();t.items.add(f);bgmReplace=-1;$('fAudio').files=t.files;$('fAudio').dispatchEvent(new Event('change'));toast('編集の BGM に入れました')}});
 commit();
 /* ---------- メモリの目安（☰メニューを開いたときに計算して出す） ----------
@@ -1705,11 +1754,11 @@ function applyProj(rec){
   curId=rec?rec.id:null;curName=rec?rec.name:'';curCreated=rec?rec.createdAt||Date.now():0;
   sel=null;tool=null;multiMode=false;ph=0;closeDl();
   suppressSave=true;hist=[];hp=-1;commit();suppressSave=false;
-  dkReset();refresh();seekPreview(0);
+  dkReset();refresh();seekPreview(0);loadStored();
   RWPlan.load(d.plan);if(!rec)RWPlan.setPhase('plan',true); // 新しいプロジェクトは構想から。前からあるプロジェクトは編集から
   if(rec&&missingNames().length&&RWPlan.phase()==='edit')showRelink();
 }
-function missingNames(){const m=new Set();for(const c of clips)if(c.missing)m.add(c.src.name);for(const n of voices)if(n.missing)m.add(n.src.name);for(const b of bgms)if(b.missing)m.add(b.src.name);return[...m]}
+function missingNames(){const m=new Set();for(const c of clips)if(c.missing&&!c.imk)m.add(c.src.name);for(const n of voices)if(n.missing)m.add(n.src.name);for(const b of bgms)if(b.missing)m.add(b.src.name);return[...m]}
 /* ---------- 素材をつなぎ直す（2026-12-01 作り直し：前は小さな案内とファイル選びだけで分かりにくかった） ----------
    プロジェクトを開いて素材がつながっていないときは、専用の画面を出す：どの素材が・どこで使われていて・つながったかを一覧にし、
    「選ぶ」で1つずつ（名前が変わっていてもよい）、「まとめて選ぶ」で名前とサイズ（なければ名前）で自動につなぐ。
@@ -1718,7 +1767,7 @@ const RL_TYPE={video:['動画','#00f0d0','video/*'],img:['画像','#00f0d0','ima
 let rlAll=[],rlPick=-1;
 function needList(){
   const m=new Map(),add=(o,type,where)=>{const k=keyStr(o.src);if(!m.has(k))m.set(k,{k,type,src:o.src,uses:{},done:false});const e=m.get(k);e.uses[where]=(e.uses[where]||0)+1};
-  for(const c of clips)if(c.missing)add(c,c.kind==='img'?'img':'video','動画トラック');
+  for(const c of clips)if(c.missing&&!c.imk)add(c,c.kind==='img'?'img':'video','動画トラック');
   for(const n of voices)if(n.missing)add(n,'voice','声トラック');
   for(const b of bgms)if(b.missing)add(b,'bgm','BGMトラック');
   return[...m.values()];
@@ -1747,6 +1796,7 @@ async function relinkOne(e,f){
   for(const c of clips)fix(c);for(const n of voices)fix(n);for(const b of bgms)fix(b);
   for(const h of hist){h.clips.forEach(fix);h.voices.forEach(fix);h.bgms.forEach(fix)}
   if(e.type==='video'){const c=clips.find(x=>keyStr(x.src)===keyStr(nk));if(c)queueThumbs(c)}
+  if(e.type==='video'||e.type==='bgm')RWPlan.relinked(e.type,k,f,pt.dur);
   e.done=true;if(f.name!==e.src.name)e.renamed=f.name;return true;
 }
 async function relinkFinish(n){
@@ -1826,12 +1876,13 @@ pOpen().then(async d=>{pdb=d;
 async function sweepImgs(){
   const keys=(await pReq('settings','readonly',st=>st.getAllKeys(IDBKeyRange.bound('ref:','ref:\uffff')))).filter(k=>Date.now()-parseInt(k.slice(4),36)>864e5);if(!keys.length)return;
   const used=new Set();for(const r of await pReq('projects','readonly',st=>st.getAll()))for(const x of r.data&&r.data.plan&&r.data.plan.refs||[])used.add(x.img);
-  for(const x of RWPlan.data().refs)used.add(x.img);
+  for(const r of await pReq('projects','readonly',st=>st.getAll()))for(const c of r.data&&r.data.clips||[])if(c&&c.imk)used.add(c.imk);
+  for(const x of RWPlan.data().refs)used.add(x.img);for(const h of[{clips},...hist])for(const c of h.clips)if(c.imk)used.add(c.imk);
   for(const k of keys)if(!used.has(k))await pReq('settings','readwrite',st=>st.delete(k))}
 /* 書き出した動画の案内を閉じる（作った動画のURLも手放す。長い動画ほどメモリを使うため） */
 function closeDl(){const d=$('dl'),a=d.querySelector('a[href^="blob:"]');if(a)URL.revokeObjectURL(a.href);d.classList.remove('open');d.innerHTML=''}
 /* SIDE-OPS の戻る操作（apps/sideops-theme-bridge.js）：☰メニュー → 書き出しの案内 → ツール設定パネル の順に1つずつ閉じる。PC は Esc でも同じ */
-window.SideOpsBackLayers='#pnSrc.open, #pnDlg.open, #pnTap, #relDlg.open, #projDlg.open, #addMenu.open, #dl.open, #panel.open';
+window.SideOpsBackLayers='#pnLay.open, #pnSrc.open, #pnDlg.open, #pnTap, #relDlg.open, #projDlg.open, #addMenu.open, #dl.open, #panel.open';
 function closeTopLayer(){
   if(!$('relDlg').classList.contains('open')&&!$('projDlg').classList.contains('open')&&!$('addMenu').classList.contains('open')&&RWPlan.back())return true;
   if($('relDlg').classList.contains('open')){closeRelink();return true}
