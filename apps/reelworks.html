@@ -357,7 +357,8 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 <video id="v" playsinline webkit-playsinline preload="auto" style="display:none"></video>
 <video id="v2" playsinline webkit-playsinline preload="auto" style="display:none"></video>
 <input id="pnFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden>
-<div id="pnDlg" role="dialog" aria-labelledby="pnDlgT"><div class="pbox"><h4 id="pnDlgT">AI の返事を貼り付ける</h4><textarea id="pnTxt" rows="10" placeholder="1-4 | 誰もいない駅のホーム&#10;5-8 | …"></textarea><div id="pnRes" role="status"></div><div class="rfoot"><button id="pnCancel">やめる</button><button id="pnUse" class="pri" disabled>このコンテにする</button></div></div></div>
+<div id="pnSrc" class="pndlg" role="dialog" aria-labelledby="pnSrcT"><div class="pbox"><h4 id="pnSrcT">小説から取り込む</h4><div id="pnSrcB"></div><div class="rfoot"><button id="pnSrcBack">やめる</button><button id="pnSrcGo" class="pri hidden">取り込む</button></div></div></div>
+<div id="pnDlg" class="pndlg" role="dialog" aria-labelledby="pnDlgT"><div class="pbox"><h4 id="pnDlgT">AI の返事を貼り付ける</h4><textarea id="pnTxt" rows="10" placeholder="1-4 | 誰もいない駅のホーム&#10;5-8 | …"></textarea><div id="pnRes" role="status"></div><div class="rfoot"><button id="pnCancel">やめる</button><button id="pnUse" class="pri" disabled>このコンテにする</button></div></div></div>
 <div id="toast"></div><div id="dl"></div>
 <script src="bpm-analyze.js"></script><script src="reelworks-plan.js"></script>
 <script>
@@ -1822,7 +1823,7 @@ pOpen().then(async d=>{pdb=d;
 /* 書き出した動画の案内を閉じる（作った動画のURLも手放す。長い動画ほどメモリを使うため） */
 function closeDl(){const d=$('dl'),a=d.querySelector('a[href^="blob:"]');if(a)URL.revokeObjectURL(a.href);d.classList.remove('open');d.innerHTML=''}
 /* SIDE-OPS の戻る操作（apps/sideops-theme-bridge.js）：☰メニュー → 書き出しの案内 → ツール設定パネル の順に1つずつ閉じる。PC は Esc でも同じ */
-window.SideOpsBackLayers='#pnDlg.open, #pnTap, #relDlg.open, #projDlg.open, #addMenu.open, #dl.open, #panel.open';
+window.SideOpsBackLayers='#pnSrc.open, #pnDlg.open, #pnTap, #relDlg.open, #projDlg.open, #addMenu.open, #dl.open, #panel.open';
 function closeTopLayer(){
   if(!$('relDlg').classList.contains('open')&&!$('projDlg').classList.contains('open')&&!$('addMenu').classList.contains('open')&&RWPlan.back())return true;
   if($('relDlg').classList.contains('open')){closeRelink();return true}
