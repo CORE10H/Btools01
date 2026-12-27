@@ -263,6 +263,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 /* スマホ（縦長）で設定パネルを出している間は、タイムラインを低くしてプレビューを残す */
 @media (max-width:640px) and (min-height:560px){body:has(.panel.open) .tl{height:clamp(140px,20dvh,176px)}body:has(.panel.open) .panel{max-height:34dvh}}
 </style>
+<link rel="stylesheet" href="reelworks-plan.css">
 </head>
 <body>
 <header class="hdr">
@@ -270,6 +271,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
   <div class="nm"><b>Reelworks</b><span id="hdrProj">新しいプロジェクト</span></div>
   <button id="hdrMissing" class="warnchip hidden" title="つながっていない素材をつなぎ直す"></button>
   <span class="sp"></span>
+  <nav id="phases" aria-label="工程"><button data-ph="plan">構想</button><button data-ph="make">素材</button><button data-ph="edit" aria-current="true">編集</button></nav>
   <button id="addBtn" title="メニュー" aria-label="メニュー" aria-haspopup="true" aria-expanded="false" aria-controls="addMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
 <div id="addMenu">
@@ -301,6 +303,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
     <div id="memBox" style="font-size:12px;line-height:1.5"></div>
   </div></details>
 </div>
+<main id="plan"></main>
 <div class="stage" id="stage"><canvas id="cv" width="1280" height="720"></canvas></div>
 <div class="trans">
   <button id="toStart" class="ic" title="先頭へ" aria-label="先頭へ"><svg viewBox="0 0 24 24"><path class="du" d="M18 6.2v11.6a1 1 0 01-1.6.8l-7.6-5.8a1 1 0 010-1.6l7.6-5.8a1 1 0 011.6.8z"/><path d="M18 6.2v11.6a1 1 0 01-1.6.8l-7.6-5.8a1 1 0 010-1.6l7.6-5.8a1 1 0 011.6.8zM6 5v14"/></svg></button>
@@ -353,7 +356,10 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
 <input id="fExtract" type="file" accept="video/*" hidden>
 <video id="v" playsinline webkit-playsinline preload="auto" style="display:none"></video>
 <video id="v2" playsinline webkit-playsinline preload="auto" style="display:none"></video>
+<input id="pnFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" hidden>
+<div id="pnDlg" role="dialog" aria-labelledby="pnDlgT"><div class="pbox"><h4 id="pnDlgT">AI の返事を貼り付ける</h4><textarea id="pnTxt" rows="10" placeholder="1-4 | 誰もいない駅のホーム&#10;5-8 | …"></textarea><div id="pnRes" role="status"></div><div class="rfoot"><button id="pnCancel">やめる</button><button id="pnUse" class="pri" disabled>このコンテにする</button></div></div></div>
 <div id="toast"></div><div id="dl"></div>
+<script src="bpm-analyze.js"></script><script src="reelworks-plan.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -1317,7 +1323,7 @@ new MutationObserver(()=>$('addBtn').setAttribute('aria-expanded',$('addMenu').c
 $('addMenu').querySelectorAll('details').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)$('addMenu').querySelectorAll('details').forEach(x=>{if(x!==d)x.open=false})}));
 document.addEventListener('click',e=>{if(!e.target.closest('#addMenu'))$('addMenu').classList.remove('open')});
 $('addMenu').onclick=e=>{if(e.target.id==='export')$('addMenu').classList.remove('open');const b=e.target.closest('[data-add]');if(!b)return;$('addMenu').classList.remove('open');
-  const k=b.dataset.add;if(k==='f')saveFrame();else if(k==='p')openProj();else if(k==='r')relinkPick();else if(k==='n')$('fVoice').click();else if(k==='v')$('fVideo').click();else if(k==='m')$('fAudio').click();else if(k==='x'){if(!extracting)$('fExtract').click()}else{addTitle();refresh();commit()}};
+  const k=b.dataset.add;if('vtnmf'.includes(k)&&!RWPlan.setPhase('edit'))return;if(k==='f')saveFrame();else if(k==='p')openProj();else if(k==='r')relinkPick();else if(k==='n')$('fVoice').click();else if(k==='v')$('fVideo').click();else if(k==='m')$('fAudio').click();else if(k==='x'){if(!extracting)$('fExtract').click()}else{addTitle();refresh();commit()}};
 const jump=t=>{if(running)running=false;ph=t;const sc=$('scroller');sc.scrollLeft=Math.max(0,t*pps-sc.clientWidth/2);movePh();setTimeout(()=>seekPreview(ph),running?80:0)};
 $('toStart').onclick=()=>jump(0);
 /* タイムライン左端の種類のアイコン：押すとその種類の素材を追加する（再生・書き出しの最中は何もしない） */
@@ -1600,12 +1606,15 @@ $('panel').addEventListener('input',e=>{if(e.target.type==='checkbox')commit()})
 // タイムラインのドラッグ（つまみ・テキスト・BGM）を終えたとき。再生ヘッドを動かしただけなら中身は同じなので控えは増えない
 $('lanes').addEventListener('pointerup',commit);
 document.addEventListener('keydown',e=>{
-  if(!(e.ctrlKey||e.metaKey)||e.altKey)return;
+  if(!(e.ctrlKey||e.metaKey)||e.altKey||RWPlan.phase()!=='edit')return;
   if(e.target.matches&&e.target.matches('input[type=text],textarea'))return; // 文字の入力中はブラウザの元に戻すを使う
   const k=e.key.toLowerCase();
   if(k==='z'&&!e.shiftKey){e.preventDefault();undo()}
   else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();redo()}
 });
+/* 構想・素材（reelworks-plan.js）とのつなぎ目。保存は同じプロジェクトの data.plan に入れる */
+RWPlan.init({toast,save:scheduleSave,busy:()=>running,showEdit(){refresh();seekPreview(ph)},
+  addBgm(f){if(bgms.some(b=>b.src&&b.src.name===f.name&&b.src.size===f.size)){toast('もう編集の BGM に入っています');return}const t=new DataTransfer();t.items.add(f);bgmReplace=-1;$('fAudio').files=t.files;$('fAudio').dispatchEvent(new Event('change'));toast('編集の BGM に入れました')}});
 commit();
 /* ---------- メモリの目安（☰メニューを開いたときに計算して出す） ----------
    アプリが持っている大きなもの（デコードした声・画像・サムネイル・動画の再生・画面の描画・元に戻すの控えだけが持つ分・書き出した動画）を足した概算。
@@ -1662,8 +1671,8 @@ function pOpen(){return new Promise((res,rej)=>{const q=indexedDB.open(PDB,PDB_V
 const pReq=(st,mode,fn)=>new Promise((res,rej)=>{const r=fn(pdb.transaction(st,mode).objectStore(st));r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const NOSAVE=new Set(['url','img','th','thumb','buf','missing']);
 const strip=o=>{const r={};for(const k in o)if(!NOSAVE.has(k))r[k]=o[k];return r};
-const hasContent=()=>clips.length||titles.length||voices.length||bgms.length;
-function projData(){return{v:1,clips:clips.map(strip),titles:titles.map(t=>({...t})),voices:voices.map(strip),bgms:bgms.map(strip),out:{ratio:$('ratio').value,bgMode,bgColor,bgDim}}}
+const hasMedia=()=>clips.length||titles.length||voices.length||bgms.length,hasContent=()=>hasMedia()||RWPlan.has();
+function projData(){return{v:1,clips:clips.map(strip),titles:titles.map(t=>({...t})),voices:voices.map(strip),bgms:bgms.map(strip),out:{ratio:$('ratio').value,bgMode,bgColor,bgDim},plan:RWPlan.data()}}
 function scheduleSave(){if(suppressSave||!pdb)return;clearTimeout(saveT);saveT=setTimeout(saveNow,600)}
 async function saveNow(){
   clearTimeout(saveT);saveT=0;if(!pdb)return;
@@ -1695,7 +1704,8 @@ function applyProj(rec){
   sel=null;tool=null;multiMode=false;ph=0;closeDl();
   suppressSave=true;hist=[];hp=-1;commit();suppressSave=false;
   dkReset();refresh();seekPreview(0);
-  if(rec&&missingNames().length)showRelink();
+  RWPlan.load(d.plan);if(!rec)RWPlan.setPhase('plan',true); // 新しいプロジェクトは構想から。前からあるプロジェクトは編集から
+  if(rec&&missingNames().length&&RWPlan.phase()==='edit')showRelink();
 }
 function missingNames(){const m=new Set();for(const c of clips)if(c.missing)m.add(c.src.name);for(const n of voices)if(n.missing)m.add(n.src.name);for(const b of bgms)if(b.missing)m.add(b.src.name);return[...m]}
 /* ---------- 素材をつなぎ直す（2026-12-01 作り直し：前は小さな案内とファイル選びだけで分かりにくかった） ----------
@@ -1794,7 +1804,7 @@ async function openProj(){
       if(delArm!==r.id){delArm=r.id;db.textContent='もう一度押すと削除';db.classList.add('warn');setTimeout(()=>{if(delArm===r.id){delArm=null;db.textContent='削除';db.classList.remove('warn')}},3000);return}
       delArm=null;try{await pReq('projects','readwrite',st=>st.delete(r.id));row.remove();toast('「'+r.name+'」を削除しました')}catch(_){toast('削除できませんでした')}};
     const sm=document.createElement('small');const t=new Date(r.updatedAt||0);
-    sm.textContent=`${t.getMonth()+1}/${t.getDate()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')} 更新・動画と画像 ${(d.clips||[]).length}・テキスト ${(d.titles||[]).length}・声 ${(d.voices||[]).length}${(d.bgms||(d.bgm?[d.bgm]:[])).length?'・BGM '+(d.bgms||[d.bgm]).length:''}`;
+    sm.textContent=`${t.getMonth()+1}/${t.getDate()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')} 更新・動画と画像 ${(d.clips||[]).length}・テキスト ${(d.titles||[]).length}・声 ${(d.voices||[]).length}${(d.bgms||(d.bgm?[d.bgm]:[])).length?'・BGM '+(d.bgms||[d.bgm]).length:''}${d.plan&&(d.plan.song||(d.plan.cuts||[]).length||(d.plan.brief||{}).one)?'・構想あり':''}`;
     row.append(inp,ob,db,sm);L.append(row);
   }
   $('projDlg').classList.add('open');
@@ -1802,17 +1812,19 @@ async function openProj(){
 function closeProj(){$('projDlg').classList.remove('open');delArm=null}
 $('projClose').onclick=closeProj;
 $('projDlg').addEventListener('click',e=>{if(e.target.id==='projDlg')closeProj()});
-$('projNew').onclick=async()=>{if(saveT)await saveNow();applyProj(null);try{await pReq('settings','readwrite',st=>st.put({key:'last',value:null}))}catch(_){}closeProj();toast('新しいプロジェクト（素材を足すと保存が始まります）')};
+$('projNew').onclick=async()=>{if(saveT)await saveNow();applyProj(null);try{await pReq('settings','readwrite',st=>st.put({key:'last',value:null}))}catch(_){}closeProj();toast('新しいプロジェクト（何か書くか素材を足すと、保存が始まります）')};
 // 起動時：前回のプロジェクトを開く（開く前に素材を足し始めていたら開かない）
 pOpen().then(async d=>{pdb=d;
   try{const last=await pReq('settings','readonly',st=>st.get('last'));
+    if(!(last&&last.value)&&!hasContent())RWPlan.setPhase('plan',true);
     if(last&&last.value&&!hasContent()){const rec=await pReq('projects','readonly',st=>st.get(last.value));if(rec)applyProj(rec)}}catch(_){}
 }).catch(()=>{pdb=null});
 /* 書き出した動画の案内を閉じる（作った動画のURLも手放す。長い動画ほどメモリを使うため） */
 function closeDl(){const d=$('dl'),a=d.querySelector('a[href^="blob:"]');if(a)URL.revokeObjectURL(a.href);d.classList.remove('open');d.innerHTML=''}
 /* SIDE-OPS の戻る操作（apps/sideops-theme-bridge.js）：☰メニュー → 書き出しの案内 → ツール設定パネル の順に1つずつ閉じる。PC は Esc でも同じ */
-window.SideOpsBackLayers='#relDlg.open, #projDlg.open, #addMenu.open, #dl.open, #panel.open';
+window.SideOpsBackLayers='#pnDlg.open, #pnTap, #relDlg.open, #projDlg.open, #addMenu.open, #dl.open, #panel.open';
 function closeTopLayer(){
+  if(!$('relDlg').classList.contains('open')&&!$('projDlg').classList.contains('open')&&!$('addMenu').classList.contains('open')&&RWPlan.back())return true;
   if($('relDlg').classList.contains('open')){closeRelink();return true}
   if($('projDlg').classList.contains('open')){closeProj();return true}
   if($('addMenu').classList.contains('open')){$('addMenu').classList.remove('open');return true}
