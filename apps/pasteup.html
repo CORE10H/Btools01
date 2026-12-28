@@ -485,7 +485,7 @@
   .ed-export { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; font-size: 13px; border-radius: 11px; }
   .ed-tools-scroll { gap: 6px; }
   .ed-main { position: relative; }
-  .ed-dock { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; width: 70px; flex-shrink: 0; background: var(--d-card); border-right: 1px solid var(--d-edge); box-shadow: var(--d-hi); }
+  .ed-dock { display: flex; flex-direction: column;  overflow-y: auto; scrollbar-width: none; align-items: center; gap: 4px; padding: 10px 6px; width: 70px; flex-shrink: 0; background: var(--d-card); border-right: 1px solid var(--d-edge); box-shadow: var(--d-hi); }
   .dk { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 56px; height: 54px; padding: 0; border: 0; border-radius: 14px; background: none; color: var(--text-dim); font: 500 10px var(--font-body); cursor: pointer; }
   .dk svg { width: 22px; height: 22px; }
   .dk:hover { color: var(--text); background: rgba(var(--text-rgb), .05); }
@@ -506,13 +506,67 @@
   .p-more[open] > summary { margin-bottom: 8px; border-style: solid; border-color: var(--d-edge); }
   .p-more[open] > summary::after { content: '▴'; }
   /* ネームの画面のタブ */
-  .nm-steps { position: sticky; top: -18px; z-index: 3; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 4px -4px 12px; padding: 6px 4px;
-    background: var(--panel); border-bottom: 1px solid var(--d-edge); }
-  .nm-steps button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 52px; padding: 6px 2px; border: 0; border-radius: 12px; background: none; color: var(--text-dim); font: 500 11px var(--font-body); cursor: pointer; }
-  .nm-steps button b { width: 22px; height: 22px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font: 700 12px var(--font-display); background: rgba(var(--text-rgb), .07); color: var(--text-dim); }
-  .nm-steps button.is-done b { background: rgba(var(--cyan-rgb), .18); color: var(--cyan); }
-  .nm-steps button.is-on { color: var(--text); background: rgba(var(--cyan-rgb), .1); box-shadow: inset 0 0 0 1px rgba(var(--cyan-rgb), .35); }
-  .nm-steps button.is-on b { background: var(--cyan); color: var(--on-accent); }
+  .nm-steps { display: flex; justify-content: center; gap: 4px; padding: 4px 8px 8px; flex-shrink: 0; border-bottom: 1px solid var(--d-edge); }
+  .nm-steps > * { flex: 1; min-width: 0; max-width: 118px; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 50px; padding: 5px 2px; border: 0; border-radius: 12px; background: none; color: var(--text-dim); font: 500 11.5px var(--font-body); }
+  .nm-steps button { cursor: pointer; }
+  .nm-steps i { font-style: normal; white-space: nowrap; }
+  .nm-steps b { width: 22px; height: 22px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font: 700 12px var(--font-display); background: rgba(var(--text-rgb), .07); color: var(--text-dim); }
+  .nm-steps .is-done b { background: rgba(var(--cyan-rgb), .18); color: var(--cyan); }
+  .nm-steps .is-on { color: var(--text); background: rgba(var(--cyan-rgb), .1); box-shadow: inset 0 0 0 1px rgba(var(--cyan-rgb), .35); }
+  .nm-steps .is-on b { background: var(--cyan); color: var(--on-accent); }
+  /* 1画面1工程の画面（漫画・素材・まとめて当てる。2026-12-29）：上に工程の帯、下に固定の［戻る］［次へ］ */
+  #flow { z-index: 29; } /* 工程の上に編集の画面が開く */
+  #batch { z-index: 31; } /* 編集の画面からも開く */
+  .flow-bar .ed-name { display: block; font-size: 14px; font-weight: 700; }
+  .flow-body { flex: 1; min-height: 0; overflow-y: auto; }
+  .flow-in { max-width: 720px; margin: 0 auto; padding: 18px 16px 32px; }
+  .flow-q { font: 700 18px/1.5 var(--font-body); color: var(--text); margin: 0 0 6px; }
+  .flow-p { font-size: 12.5px; line-height: 1.8; color: var(--text-dim); margin: 0 0 12px; }
+  .flow-in .sub-title { font-size: 12.5px; font-weight: 700; color: var(--text); margin: 20px 0 8px; letter-spacing: 0; }
+  .flow-in .field-check { margin: 8px 0; }
+  .flow-count { font-size: 12.5px; color: var(--text); }
+  .flow-alt { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--d-edge); font-size: 12px; color: var(--text-dim); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .flow-foot { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--d-edge); background: var(--d-card); }
+  .flow-foot .btn { min-height: 44px; padding: 0 16px; font-size: 13px; }
+  .flow-foot .btn.is-locked { opacity: .45; }
+  .flow-why { flex: 1; min-width: 0; text-align: right; font-size: 11.5px; line-height: 1.5; color: var(--text-dim); }
+  .flow-out { display: inline-flex; gap: 8px; }
+  body:has(.flow.is-open) .toast { bottom: 128px; } /* 下の［戻る］［次へ］に重ねない */
+  .ai-steps { list-style: none; margin: 10px 0 14px; padding: 0; }
+  .ai-steps > li { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--d-edge); font-size: 12.5px; line-height: 1.7; color: var(--text); }
+  .ai-steps > li > b { flex-shrink: 0; width: 22px; height: 22px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font: 700 12px var(--font-display); background: rgba(var(--text-rgb), .1); color: var(--text); margin-top: 1px; }
+  .ai-steps > li > div { flex: 1; min-width: 0; }
+  .ai-steps .ai-paste { min-height: 44px; margin-bottom: 6px; }
+  .nm-prompts { max-height: 46vh; overflow-y: auto; margin-bottom: 8px; }
+  .ep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+  .ep-grid .proj-thumb { aspect-ratio: 3 / 4; }
+  .ep-acts { display: flex; gap: 4px; }
+  .ba-grid .pi-img { aspect-ratio: 1; }
+  .mk-side { padding-top: 10px; }
+  .mk-side .flow-q { font-size: 15px; }
+  /* 最初の画面（2026-12-29）：つづきから → 新しく作る → 最近の作品 → 準備と設定 */
+  .home { max-width: 980px; margin: 0 auto; }
+  .home > section { margin-bottom: 28px; }
+  .home-h { font: 700 14px/1.5 var(--font-body); color: var(--text); margin: 0 0 10px; }
+  .home-sub { margin-top: 10px; }
+  .home-note { font-size: 11.5px; line-height: 1.8; color: var(--text-dim); margin-top: 10px; }
+  .cont { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px; text-align: left; cursor: pointer; border-radius: 16px; background: var(--d-card); border: 1px solid rgba(var(--cyan-rgb), .4); box-shadow: var(--d-hi), 0 6px 16px rgba(var(--shadow-rgb), .35); }
+  .cont-img { width: 64px; height: 84px; flex-shrink: 0; border-radius: 8px; overflow: hidden; background: var(--bg-alt); display: flex; align-items: center; justify-content: center; }
+  .cont-img img { max-width: 100%; max-height: 100%; display: block; }
+  .cont-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.6; color: var(--text-dim); }
+  .cont-t b { font-size: 15px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .goal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .goal { display: flex; align-items: center; gap: 14px; min-height: 92px; padding: 14px 16px; text-align: left; cursor: pointer; border-radius: 16px; background: var(--d-btn); border: 1px solid var(--d-edge); box-shadow: var(--d-btn-sh); color: var(--text); }
+  .goal:hover, .cont:hover { border-color: rgba(var(--cyan-rgb), .6); }
+  .goal svg { width: 32px; height: 32px; flex-shrink: 0; color: var(--cyan); }
+  .goal-t { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .goal-t b { font-size: 15px; line-height: 1.4; }
+  .goal-t span { font-size: 11.5px; line-height: 1.6; color: var(--text-dim); }
+  .set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .set-grid .btn { min-height: 44px; white-space: normal; }
+  :is(.goal, .cont, .btn, .ib, .dk, .proj-thumb, .nm-steps button):focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .dk-set { display: contents; }
+  .dk .is-armed { color: var(--magenta); font-weight: 700; }
   /* 話の設計（2026-12-28） */
   .nm-plan { border: 1px solid var(--line-soft); border-left: 3px solid var(--cyan-dim); background: var(--bg-alt); padding: 6px 8px; margin-bottom: 6px; }
   .nm-plan.is-peak { border-left-color: var(--amber); }
@@ -521,14 +575,20 @@
   .nm-state.is-ok { border-left-color: var(--cyan); }
   .nm-core { font-size: 12px; line-height: 1.6; color: var(--text); padding: 2px 8px 6px; }
   .nm-core b { color: var(--amber); font-weight: 600; }
-  .nm-next { display: flex; justify-content: flex-end; margin: 18px 0 4px; }
   /* 説明をしまう（☰「説明を出す」で出す）。id の付いたものは、その時の様子を出す欄なのでしまわない */
   body.hints-off .field-hint:not([id]), body.hints-off .p-hint:not([id]), body.hints-off .note-box:not([id]), body.hints-off .menu-note { display: none !important; }
   @media (max-width: 760px) {
     .ed-bar { padding: 8px 10px; gap: 6px; }
     .ed-bar .btn.ed-export { padding: 0 12px; font-size: 12.5px; }
     .ed-dock { order: 2; flex-direction: row; justify-content: space-between; width: auto; margin: 6px 10px 8px; padding: 4px; border-radius: 18px; border: 1px solid rgba(var(--cyan-rgb), .1); box-shadow: var(--d-hi), 0 8px 20px rgba(var(--shadow-rgb), .45); }
-    .dk { width: auto; flex: 1; height: 52px; }
+    .dk { width: auto; flex: 1 0 44px; height: 52px; }
+    .ed-dock { overflow-x: auto; scrollbar-width: none; }
+    .ed-name.mk-title, .flow-bar .ed-name { display: block; }
+    .goal-grid { grid-template-columns: 1fr; }
+    .goal { min-height: 76px; }
+    .flow-foot { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); flex-wrap: wrap; row-gap: 6px; }
+    .flow-why:not(:empty) { order: -1; flex: 1 0 100%; text-align: center; }
+    .mk-side { height: 44%; }
     .stage-wrap { order: 1; }
     .side { order: 3; border-top: none; border-radius: 22px 22px 0 0; box-shadow: var(--d-hi), 0 -10px 30px rgba(var(--shadow-rgb), .45); }
     .side-tabs { border-bottom-color: var(--d-edge); }
@@ -539,28 +599,39 @@
 <div class="app-shell" id="shell">
   <div class="app-bar">
     <span class="app-title">// PASTEUP</span>
-    <div class="bar-right">
-      <button class="btn" id="newMangaBtn" type="button" title="コマ割りのある漫画のページを作る">＋ 漫画のページ</button>
-      <button class="btn" id="newPackBtn" type="button" title="漫画に貼る効果音・擬音・手書きのセリフなどを作って、素材パックにまとめる">＋ 新しく素材を作る</button>
-      <button class="btn primary" id="newBtn" type="button">＋ 新しく編集する</button>
-      <div class="menu-wrap">
-        <button class="hamburger-btn" id="menuBtn" type="button" title="メニュー" aria-label="メニュー"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ic" d="M5 7h14M5 12h14M5 17h14"/></svg></button>
-        <div class="menu-panel" id="menuPanel">
-          <button class="menu-panel-item" id="miHints" type="button">説明を出す</button>
-          <button class="menu-panel-item" id="miEps" type="button">話（ページをまとめて書き出す）</button>
-          <button class="menu-panel-item" id="miSign" type="button">書き出しの署名</button>
-          <button class="menu-panel-item" id="miPacks" type="button">素材パック（読み込み・書き出し）</button>
-          <button class="menu-panel-item" id="miLib" type="button">素材（よく使う画像）の管理</button>
-          <button class="menu-panel-item" id="miStyles" type="button">テンプレートの管理</button>
-          <button class="menu-panel-item" id="miFonts" type="button">書体の取り込み・管理</button>
-          <div class="menu-sep"></div>
-          <button class="menu-panel-item" id="miUsage" type="button">使っている容量を見る</button>
-          <div class="menu-note">画像はこの端末の中だけに置きます（同期しません）。同期するのは「テンプレート」だけです。</div>
-        </div>
-      </div>
-    </div>
+    <div class="bar-right"><button class="btn" id="homeSetBtn" type="button">準備と設定</button></div>
   </div>
-  <div class="list-body" id="listBody"></div>
+  <div class="list-body" id="listBody"><div class="home">
+    <section id="homeCont" hidden></section>
+    <section>
+      <h2 class="home-h">新しく作る</h2>
+      <div class="goal-grid">
+        <button class="goal" id="goManga" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="du" d="M4 3h16v18H4z"/><path class="ic" d="M4 3h16v18H4zM4 10h16M13 3v7M10 10v11"/></svg><span class="goal-t"><b>漫画を作る</b><span>あらすじから書き出しまで、6つの工程で進めます</span></span></button>
+        <button class="goal" id="newBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="du" x="3" y="3" width="14" height="14" rx="1.5"/><path class="ic" d="M3 3h14v14H3zM21 9v12H9M7 7h6M10 7v6"/></svg><span class="goal-t"><b>1枚に文字や画像を重ねる</b><span>画像を選ぶと、すぐ編集の画面が開きます</span></span></button>
+        <button class="goal" id="newPackBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle class="du" cx="6" cy="18" r="3"/><path class="ic" d="M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM8.5 7.7L20 18M8.5 16.3L20 6"/></svg><span class="goal-t"><b>素材を作る</b><span>画像から切り抜いて、効果音などの素材にします</span></span></button>
+        <button class="goal" id="goBatch" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="du" x="3" y="3" width="8" height="8" rx="1"/><path class="ic" d="M3 3h8v8H3zM14 3h7v8h-7zM3 14h8v7H3zM14 14h7v7h-7z"/></svg><span class="goal-t"><b>同じ配置をまとめて当てる</b><span>ロゴや署名を、何枚もの画像に一度に入れます</span></span></button>
+      </div>
+      <div class="home-sub"><button class="btn small" id="newMangaBtn" type="button">コマ割りのページを1枚だけ作る</button></div>
+    </section>
+    <section id="projSec" hidden>
+      <h2 class="home-h">最近の作品</h2>
+      <div id="projBox"></div>
+      <div class="home-sub"><button class="btn small" id="projMore" type="button" hidden></button></div>
+    </section>
+    <section id="homeSet">
+      <h2 class="home-h">準備と設定</h2>
+      <div class="set-grid">
+        <button class="btn" id="miFonts" type="button">書体</button>
+        <button class="btn" id="miSign" type="button">書き出しの署名</button>
+        <button class="btn" id="miStyles" type="button">文字のテンプレート</button>
+        <button class="btn" id="miPacks" type="button">素材パック</button>
+        <button class="btn" id="miLib" type="button">よく使う画像</button>
+        <button class="btn" id="miUsage" type="button">使っている容量</button>
+        <button class="btn" id="miHints" type="button">説明を出す</button>
+      </div>
+      <p class="home-note">画像と作品はこの端末の中だけに置きます。ほかの端末と同期するのは「文字のテンプレート」だけです。</p>
+    </section>
+  </div></div>
 </div>
 
 <!-- 編集の画面 -->
@@ -592,13 +663,16 @@
     </div>
   </div>
   <div class="ed-main">
-    <nav class="ed-dock" id="edDock" aria-label="足す">
+    <nav class="ed-dock" id="edDock" aria-label="道具">
+      <div class="dk-set" id="dkAdd">
       <button class="dk" id="addImgBtn" type="button" title="画像を重ねる"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="du" x="3" y="5" width="18" height="14" rx="2.5"/><rect class="ic" x="3" y="5" width="18" height="14" rx="2.5"/><path class="ic" d="M3 16l5-5 4 4 3-3 6 6"/><circle class="ic" cx="16" cy="9" r="1.5"/></svg><span>画像</span></button>
       <button class="dk" id="addTextBtn" type="button" title="文字・吹き出しを足す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="du" d="M12 4C7 4 3 7 3 10.5c0 2 1.3 3.8 3.3 5L5 20l4.6-2.6c.8.1 1.6.2 2.4.2 5 0 9-3 9-6.6S17 4 12 4z"/><path class="ic" d="M12 4C7 4 3 7 3 10.5c0 2 1.3 3.8 3.3 5L5 20l4.6-2.6c.8.1 1.6.2 2.4.2 5 0 9-3 9-6.6S17 4 12 4z"/></svg><span>文字</span></button>
       <button class="dk" id="addPanelBtn" type="button" title="コマを足す" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="du" x="3" y="3" width="18" height="18" rx="1.5"/><path class="ic" d="M3 3h18v18H3zM3 11h18M12 11v10"/></svg><span>コマ</span></button>
       <button class="dk" id="addLinesBtn" type="button" title="集中線・スピード線・ベタフラッシュを足す"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ic" d="M12 12L3 5M12 12l9-7M12 12L3 19M12 12l9 7M12 12V3M12 12v9"/></svg><span>効果線</span></button>
       <button class="dk" id="addMosaicBtn" type="button" title="モザイク・ぼかし・塗りつぶし・すりガラス・湯気・光の帯の範囲を足す"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="du" x="4" y="4" width="16" height="16" rx="2"/><path class="ic" d="M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16"/></svg><span>モザイク</span></button>
       <button class="dk" id="brushBtn" type="button" title="消しゴム・ペン（選んでいる画像・文字、選んでいなければ下の画像）"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="du" d="M4 15l8-8 5 5-8 8H4z"/><path class="ic" d="M4 15l8-8 5 5-8 8H4zM14 5l5 5M20 20H11"/></svg><span>消す</span></button>
+      </div>
+      <div class="dk-set" id="dkSel" hidden></div>
     </nav>
     <div class="stage-wrap" id="stageWrap"><canvas id="cv" tabindex="0"></canvas>
       <div class="zoom-ctl" id="zoomCtl"><button class="btn small" id="zoomOut" type="button" title="縮小">－</button><span class="zc-pct" id="zoomPct">100%</span><button class="btn small" id="zoomIn" type="button" title="拡大（2本指・ホイールでも）">＋</button><button class="btn small" id="zoomFit" type="button" title="ページ全体を表示">全体</button></div>
@@ -787,37 +861,41 @@
 </div>
 
 <!-- 素材をつくる（素材パックに入れる画像を、元の画像から切り出して背景を抜く） -->
-<div class="editor-overlay" id="maker">
-  <div class="ed-bar">
-    <button class="btn small" id="mkBack" type="button" title="素材パックの一覧へ">← 戻る</button>
+<div class="editor-overlay flow" id="maker">
+  <div class="ed-bar flow-bar">
+    <button class="ib" id="mkBack" type="button" title="やめて戻る" aria-label="やめて戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ic" d="M15 5l-7 7 7 7"/></svg></button>
     <span class="ed-name mk-title" id="mkTitle"></span>
-    <div class="ed-tools">
-      <button class="btn small primary" id="mkOpen" type="button">元の画像を開く</button>
-    </div>
   </div>
+  <div class="nm-steps" id="mkSteps" aria-label="工程"><span><b>1</b><i>画像</i></span><span><b>2</b><i>囲む</i></span><span><b>3</b><i>抜く</i></span><span><b>4</b><i>保存</i></span></div>
   <div class="ed-main">
     <div class="stage-wrap" id="mkStage"><canvas id="mkCv" tabindex="0"></canvas>
-      <div class="mk-empty" id="mkEmpty">「元の画像を開く」で、画像生成AIで作った画像などを開きます。<br>使う所を囲んで切り出し、背景を抜いて、パックに保存します。<br>1枚の画像から、いくつでも切り出せます。</div>
+      <div class="mk-empty" id="mkEmpty">下の「画像を選ぶ」で、元になる画像を開きます。<br>1枚の画像から、いくつでも切り出せます。</div>
       <div class="zoom-ctl"><button class="btn small" id="mkBgCycle" type="button" title="見る背景を切り替える（消し残しを見つけやすく）">背景</button><button class="btn small" id="mkZoomOut" type="button" title="縮小">－</button><span class="zc-pct" id="mkZoomPct">100%</span><button class="btn small" id="mkZoomIn" type="button" title="拡大（2本指・ホイールでも）">＋</button><button class="btn small" id="mkZoomFit" type="button" title="全体を表示">全体</button></div>
     </div>
     <div class="side mk-side">
       <div class="props-pane">
-        <div id="mkStepCut">
+        <div data-mk="1">
+          <h2 class="flow-q">どの画像から作りますか？</h2>
           <div class="p-sec">
-            <div class="p-sec-title">1. 使う所を囲む</div>
-            <div class="p-row"><span class="seg" id="mkShape"><button class="btn" type="button" data-v="rect">四角</button><button class="btn" type="button" data-v="lasso">なぞる</button></span></div>
-            <div class="p-hint" id="mkCutHint"></div>
-            <div class="p-row"><button class="btn small primary" id="mkCut" type="button" disabled>切り出す</button><button class="btn small" id="mkWhole" type="button">画像全体を使う</button></div>
+            <div class="p-row"><label class="p-lab">入れる先</label><select id="mkPackSel" style="flex:1" aria-label="入れる素材パック"></select><button class="btn small" id="mkPackNew" type="button">＋ 新しいパック</button></div>
           </div>
           <div class="p-sec">
-            <div class="p-sec-title">このパックの素材 <span id="mkCount"></span></div>
+            <div class="p-lab-row">このパックの素材 <span id="mkCount"></span></div>
             <div class="pick-grid mk-grid" id="mkItems"></div>
             <div class="p-hint">押すと、名前・分類を変えたり、パックから外したりできます。</div>
           </div>
         </div>
-        <div id="mkStepFin" hidden>
+        <div data-mk="2" hidden>
+          <h2 class="flow-q">使う所を囲みます</h2>
           <div class="p-sec">
-            <div class="p-sec-title">2. 背景を抜く</div>
+            <div class="p-row"><span class="seg" id="mkShape"><button class="btn" type="button" data-v="rect">四角</button><button class="btn" type="button" data-v="lasso">なぞる</button></span></div>
+            <div class="p-hint" id="mkCutHint"></div>
+            <div class="p-row"><button class="btn small" id="mkWhole" type="button">画像全体を使う</button></div>
+          </div>
+        </div>
+        <div data-mk="3" hidden>
+          <h2 class="flow-q">背景を抜きます</h2>
+          <div class="p-sec">
             <div class="p-row"><label class="p-check"><input type="checkbox" id="mkBgOn" checked> 背景を抜く</label></div>
             <div id="mkBgOpts">
               <div class="p-row"><label class="p-lab">消す色</label>
@@ -830,15 +908,17 @@
             <div class="p-hint" id="mkBgInfo"></div>
           </div>
           <div class="p-sec">
-            <div class="p-sec-title">3. 手で直す</div>
+            <div class="p-lab-row">残った所・消えすぎた所を手で直す</div>
             <div class="p-row"><label class="p-lab">見る背景</label><span class="seg seg-wrap bgv-seg" id="mkBgView"></span></div>
             <div class="p-row"><span class="seg" id="mkBrMode"><button class="btn" type="button" data-v="erase">消す</button><button class="btn" type="button" data-v="restore">戻す</button><button class="btn" type="button" data-v="pan">動かす</button></span></div>
             <div class="p-row"><label class="p-lab">太さ</label><input type="range" id="mkBrSize" min="4" max="120" step="1" value="28"><span class="p-hint" style="margin:0" id="mkBrSizeV"></span></div>
             <div class="p-row"><button class="btn small" id="mkBrUndo" type="button">ひとつ戻す</button><button class="btn small" id="mkBrClear" type="button">手直しを全部なくす</button></div>
             <div class="p-hint">背景が残った所は「消す」、消えすぎた所は「戻す」でなぞります。2本指・ホイールで拡大できます。</div>
           </div>
+        </div>
+        <div data-mk="4" hidden>
+          <h2 class="flow-q">名前を付けて保存します</h2>
           <div class="p-sec">
-            <div class="p-sec-title">4. パックに保存</div>
             <div class="p-row"><label class="p-lab">名前</label><input class="field-input" id="mkName" maxlength="60" style="flex:1;min-width:0"></div>
             <div class="p-row"><label class="p-lab">分類</label><select id="mkCat" style="flex:1"></select></div>
             <div class="p-row"><label class="p-check"><input type="checkbox" id="mkTrim" checked> 透明な余白を詰める</label></div>
@@ -848,11 +928,16 @@
               <div class="p-row"><button class="btn small" id="mkPreview" type="button">拡大の仕上がりを見る</button></div>
             </div>
             <div class="p-hint" id="mkScaleInfo"></div>
-            <div class="p-row"><button class="btn small" id="mkFinBack" type="button">やめて囲み直す</button><button class="btn small primary" id="mkSave" type="button">パックに保存</button></div>
           </div>
         </div>
       </div>
     </div>
+  </div>
+  <div class="flow-foot"><button class="btn" id="mkPrev" type="button"></button><span class="flow-why" id="mkWhy"></span>
+    <button class="btn primary" id="mkOpen" data-mk="1" type="button">画像を選ぶ</button>
+    <button class="btn primary" id="mkCut" data-mk="2" type="button" disabled>次へ：抜く</button>
+    <button class="btn primary" id="mkToSave" data-mk="3" type="button">次へ：保存</button>
+    <button class="btn primary" id="mkSave" data-mk="4" type="button">素材パックに保存</button>
   </div>
 </div>
 
@@ -892,97 +977,56 @@
   </div>
 </div>
 
-<!-- 同じ配置をまとめて当てる（2026-12-02） -->
-<div class="modal-overlay" id="mBatch">
-  <div class="modal">
-    <div class="modal-head"><span class="modal-title">この配置をまとめて当てる</span><button class="modal-close" type="button" data-close>✕</button></div>
-    <div class="note-box">今の作品に重ねたもの（画像・文字・効果線など）を、選んだ画像それぞれに同じように重ねて、画像ごとに新しい作品を作ります。今の作品は変わりません。<br>ロゴ・署名・決まった文字を何枚もの画像に入れるときに。</div>
-    <div class="p-row"><label class="p-lab">置き方</label><span class="seg seg-wrap" id="bMode"><button class="btn" type="button" data-v="edge">近い端からの距離を保つ</button><button class="btn" type="button" data-v="rel">画像の大きさの比で置く</button></span></div>
-    <div class="field-hint" id="bModeHint"></div>
-    <label class="field-check"><input type="checkbox" id="bMosaic"> モザイク・効果も当てる</label>
-    <div class="field-hint">隠したい場所は画像ごとに違うので、ふつうは外しておきます。当てたときは、それぞれの作品で位置を確かめてください。</div>
-    <label class="field-check"><input type="checkbox" id="bFx" checked> フィルター（下の画像・仕上がり全体）も当てる</label>
-    <label class="field-check"><input type="checkbox" id="bEp" checked> 作った作品を新しい「話」にまとめる（話の画面から、まとめて書き出せます）</label>
-    <div class="field-hint" id="bInfo"></div>
-    <div class="modal-footer"><button class="btn primary" id="bPick" type="button">画像を選ぶ（100枚まで）</button></div>
+<!-- 同じ配置をまとめて当てる（2026-12-02。3工程の画面は 2026-12-29） -->
+<div class="editor-overlay flow" id="batch">
+  <div class="ed-bar flow-bar">
+    <button class="ib" id="baBack" type="button" title="やめて戻る" aria-label="やめて戻る"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ic" d="M15 5l-7 7 7 7"/></svg></button>
+    <span class="ed-name mk-title">同じ配置をまとめて当てる</span>
   </div>
+  <div class="nm-steps" id="baSteps" aria-label="工程"><span><b>1</b><i>元の作品</i></span><span><b>2</b><i>画像</i></span><span><b>3</b><i>確かめる</i></span></div>
+  <div class="flow-body" id="baBody"><div class="flow-in">
+    <section data-ba="1">
+      <h2 class="flow-q">どの作品の配置を使いますか？</h2>
+      <p class="flow-p">その作品に重ねた文字・画像・効果線を、ほかの画像にも同じように重ねます。元の作品は変わりません。</p>
+      <div id="baSrc"></div>
+    </section>
+    <section data-ba="2" hidden>
+      <h2 class="flow-q">どの画像に重ねますか？</h2>
+      <div class="p-row"><button class="btn" id="bPick" type="button">画像を選ぶ（100枚まで）</button><span id="baCount" class="flow-count"></span></div>
+      <div class="sub-title">置き方</div>
+      <div class="p-row"><span class="seg seg-wrap" id="bMode"><button class="btn" type="button" data-v="edge">近い端からの距離を保つ</button><button class="btn" type="button" data-v="rel">画像の大きさの比で置く</button></span></div>
+      <div class="field-hint" id="bModeHint"></div>
+      <label class="field-check"><input type="checkbox" id="bFx" checked> フィルター（下の画像・仕上がり全体）も当てる</label>
+      <label class="field-check"><input type="checkbox" id="bMosaic"> モザイク・効果も当てる</label>
+      <div class="field-hint" id="bMosaicHint">隠したい場所は画像ごとに違うので、ふつうは外しておきます。</div>
+      <div class="field-hint" id="bInfo"></div>
+    </section>
+    <section data-ba="3" hidden>
+      <h2 class="flow-q" id="baQ">この仕上がりで作りますか？</h2>
+      <div class="pick-grid ba-grid" id="baPrev3"></div>
+      <div class="field-hint" id="baMore"></div>
+      <div id="baOpt"><label class="field-check"><input type="checkbox" id="bEp" checked> ひとまとめにして、あとでまとめて書き出せるようにする</label></div>
+      <div id="baMsg"></div>
+    </section>
+  </div></div>
+  <div class="flow-foot"><button class="btn" id="baPrev" type="button"></button><span class="flow-why" id="baWhy"></span><button class="btn primary" id="baNext" type="button"></button></div>
 </div>
 
-<!-- 話の一覧 -->
-<div class="modal-overlay" id="mEps">
-  <div class="modal wide">
-    <div class="modal-head"><span class="modal-title">話（ページのまとめ）</span><button class="modal-close" type="button" data-close>✕</button></div>
-    <div class="note-box">漫画のページ（作品）を1話としてまとめ、並べ替えて、ページ番号を付けてまとめて書き出します（ページごとの画像・縦につないだ1枚・PDF）。話から外しても、ページ（作品）は消えません。この端末だけに置きます。</div>
-    <div class="field-group"><button class="btn primary" id="epNew" type="button">＋ 新しい話</button></div>
-    <div id="epList"></div>
+<!-- 漫画を作る（2026-12-29）：話 → 設計 → ネーム → 絵 → 整える → 書き出す の6工程。1画面に1工程
+     前は「話の一覧」「1つの話」「まとめて書き出す」「ネーム」の4つのモーダルに分かれていた -->
+<div class="editor-overlay flow" id="flow">
+  <div class="ed-bar flow-bar">
+    <button class="ib" id="flBack" type="button" title="最初の画面へ（自動で保存しています）" aria-label="最初の画面へ"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="ic" d="M15 5l-7 7 7 7"/></svg></button>
+    <button class="ed-name" id="eTitle" type="button" title="名前を変える"></button>
+    <button class="btn small" id="nmUndo" type="button" hidden>ひとつ前に戻す</button>
   </div>
-</div>
-
-<!-- 1つの話 -->
-<div class="modal-overlay" id="mEp">
-  <div class="modal wide">
-    <div class="modal-head"><span class="modal-title" id="eTitle"></span><button class="modal-close" type="button" data-close>✕</button></div>
-    <div class="sub-title at-head"><span>ページ（上から順に） <span id="eCount"></span></span><span class="lh-tools"><button class="btn small primary" id="eNemu" type="button" title="設定・プロットから LLM にネームを作ってもらう">ネーム</button><button class="btn small" id="eRename" type="button">名前</button></span></div>
-    <div id="ePages"></div>
-    <div class="p-row" style="margin-top:8px"><button class="btn small primary" id="eAddNew" type="button">＋ 新しい漫画のページを作って足す</button><button class="btn small" id="eAddPick" type="button">＋ 今あるページを足す</button></div>
-    <div id="ePickBox" hidden>
-      <div class="field-hint">足すページに印を付けて［足す］。ほかの話に入っているページは、その話から移ります。</div>
-      <div id="ePick" style="max-height:34vh;overflow-y:auto"></div>
-      <div class="p-row"><button class="btn small primary" id="ePickOk" type="button">足す</button><button class="btn small" id="ePickCancel" type="button">やめる</button></div>
-    </div>
-    <div class="modal-footer">
-      <button class="btn danger" id="eDel" type="button">この話を削除</button>
-      <span class="spacer"></span>
-      <button class="btn primary" id="eOutOpen" type="button">書き出す…</button>
-    </div>
-  </div>
-</div>
-
-<!-- 話のまとめて書き出す（2026-12-02 話の画面から分けた） -->
-<div class="modal-overlay" id="mEpOut">
-  <div class="modal wide">
-    <div class="modal-head"><span class="modal-title" id="eOutTitle">まとめて書き出す</span><button class="modal-close" type="button" data-close>✕</button></div>
-    <div class="sub-title">ページ番号</div>
-    <div class="p-row"><label class="p-check"><input type="checkbox" id="eNbOn"> ページ番号を入れる</label><label class="p-lab" style="width:auto">最初の番号</label><input type="number" id="eNbStart" min="0" max="9999" step="1" style="width:70px"></div>
-    <div class="p-row" id="eNbRow"><label class="p-lab">場所</label><span class="seg seg-wrap" id="eNbPos"><button class="btn" type="button" data-v="bc">下の真ん中</button><button class="btn" type="button" data-v="out">外側</button><button class="btn" type="button" data-v="br">右下</button><button class="btn" type="button" data-v="bl">左下</button></span></div>
-    <div class="p-row" id="eNbRow2"><label class="p-lab">大きさ %</label><input type="range" id="eNbSize" min="1" max="5" step="0.1"><span class="p-hint" style="margin:0" id="eNbSizeV"></span><input type="color" id="eNbColor"></div>
-    <div class="field-hint" id="eNbHint">外側：右綴じ（日本の漫画）の外側。最初のページ（奇数）は左下、次（偶数）は右下。</div>
-    <div class="sub-title">まとめて書き出す</div>
-    <div class="p-row"><label class="p-lab">形</label><span class="seg seg-wrap" id="eFmt"><button class="btn" type="button" data-v="zip">ページごとの画像（ZIP）</button><button class="btn" type="button" data-v="long">縦につないだ1枚</button><button class="btn" type="button" data-v="pdf">PDF</button></span></div>
-    <div class="p-row"><label class="p-lab">横幅</label><select id="eWidth" class="p-select" style="flex:1"><option value="0">元の大きさ</option><option value="1600">1600px</option><option value="1280">1280px</option><option value="1080">1080px</option><option value="800">800px</option></select></div>
-    <div class="p-row" id="eImgRow"><label class="p-lab">画像</label><span class="seg" id="eImgFmt"><button class="btn" type="button" data-v="jpeg">JPEG</button><button class="btn" type="button" data-v="png">PNG</button></span><label class="p-lab" style="width:auto">画質</label><input type="range" id="eQuality" min="60" max="100" step="1" style="flex:1"><span class="p-hint" style="margin:0" id="eQualityV"></span></div>
-    <div class="p-row" id="eGapRow"><label class="p-lab">ページの間</label><input type="number" id="eGap" min="0" max="400" step="1" style="width:70px"><span class="p-hint" style="margin:0">px</span><input type="color" id="eGapColor"></div>
-    <div class="p-row"><label class="field-check" style="flex:1"><input type="checkbox" id="eSign"> <span id="eSignLabel">各ページに署名を入れる</span></label></div>
-    <div class="field-group" id="eCheckBox" hidden>
-      <div class="field-hint" id="eCheckList"></div>
-      <label class="ex-confirm"><input type="checkbox" id="eConfirm"> これらのページの隠し漏れを、それぞれの書き出しの画面で確かめた</label>
-    </div>
-    <div class="field-hint" id="eOutInfo"></div>
-    <div class="modal-footer">
-      <button class="btn" id="eOutBack" type="button">← 話に戻る</button>
-      <span class="spacer"></span>
-      <button class="btn" id="eShare" type="button">共有</button>
-      <button class="btn primary" id="eSave" type="button">書き出す</button>
-    </div>
-  </div>
-</div>
-
-<!-- ネーム（2026-11-28） -->
-<div class="modal-overlay" id="mNm">
-  <div class="modal wide">
-    <div class="modal-head"><span class="modal-title" id="nmTitle"></span><button class="modal-close" type="button" data-close>✕</button></div>
-    <div class="note-box">設定・プロットから、LLM（Claude・ChatGPT など）にネーム（コマ割り・構図・セリフ）と、コマごとの画像プロンプトを作ってもらいます。上のタブを左から順に進めます。APIキーは使いません。この端末だけに置きます（話と一緒）。</div>
-    <div class="p-row"><button class="btn small" id="nmBack" type="button">← 話に戻る</button><span class="spacer" style="flex:1"></span><button class="btn small" id="nmUndo" type="button" hidden>ひとつ前に戻す</button></div>
-    <nav class="nm-steps" id="nmSteps" aria-label="段階">
-      <button type="button" data-step="1"><b>1</b><span>設定</span></button>
-      <button type="button" data-step="2"><b>2</b><span>設計</span></button>
-      <button type="button" data-step="3"><b>3</b><span>依頼</span></button>
-      <button type="button" data-step="4"><b>4</b><span>ネーム</span></button>
-      <button type="button" data-step="5"><b>5</b><span>画像</span></button>
-    </nav>
+  <nav class="nm-steps" id="nmSteps" aria-label="工程"><button type="button" data-step="1"><b>1</b><i>話</i></button><button type="button" data-step="2"><b>2</b><i>設計</i></button><button type="button" data-step="3"><b>3</b><i>ネーム</i></button><button type="button" data-step="4"><b>4</b><i>絵</i></button><button type="button" data-step="5"><b>5</b><i>整える</i></button><button type="button" data-step="6"><b>6</b><i>書き出す</i></button></nav>
+  <div class="flow-body" id="flBody"><div class="flow-in">
     <textarea class="p-text" id="nmReqView" rows="6" readonly hidden></textarea>
 
     <section class="nm-step" data-step="1">
+    <h2 class="flow-q">どんな話にしますか？</h2>
+    <p class="flow-p">あらすじと登場人物を書きます。細かいコマ割りやセリフは、あとの工程で AI に案を出してもらえます。</p>
     <div class="sub-title at-head"><span>設定・プロット <span id="nmSetCount"></span></span><span class="lh-tools"><button class="btn small" id="nmMs" type="button">MANUSCRIPT から読み込む</button></span></div>
     <div class="field-group" id="nmMsBox" hidden>
       <div class="field-hint">作品を選ぶと「設定とプロット」と設定集を写し、設定集の人物（名前・画像生成プロンプト）をキャラクター表に入れます。MANUSCRIPT の側は読むだけで、変えません。</div>
@@ -995,65 +1039,72 @@
     <div class="sub-title at-head"><span>キャラクター表（見た目のタグ）</span><span class="lh-tools"><button class="btn small" id="nmCharAdd" type="button">＋ 人物</button></span></div>
     <div class="field-hint">見た目のタグは、どのコマのプロンプトにも同じようにつなげます（顔や服がコマごとに変わりにくくするため）。</div>
     <div id="nmChars"></div>
-      <div class="nm-next"><button class="btn" type="button" data-next="2">次へ：話の設計</button></div>
+      <div class="flow-alt">AI を使わずに作るときは <button class="btn small" id="flManual" type="button">自分でページを作る</button></div>
     </section>
 
     <!-- 話の設計（2026-12-28）：ネームの前に、話の山とページの狙い・人物の演技を決める -->
-    <section class="nm-step" data-step="2">
-    <div class="sub-title">話の設計</div>
-    <div class="field-hint">コマ割りの前に、「どのページで何を感じさせるか」と「人物がどう動くか」を決めます。案は LLM が作るので、読んで違うところだけ直してください。</div>
+    <section class="nm-step" data-step="2" hidden>
+    <h2 class="flow-q">どのページで、何を感じさせますか？</h2>
+    <p class="flow-p">案は AI が作ります。読んで、違うところだけ直してください。</p>
     <div class="p-row"><label class="p-lab">ページ数</label><input type="number" id="nmPages" min="1" max="40" step="1" style="width:70px"></div>
-    <div class="p-row"><button class="btn primary" id="nmPlReq" type="button">設計の依頼文をコピー</button></div>
-    <textarea class="p-text" id="nmPlPaste" rows="3" maxlength="200000" placeholder="LLM の答え（設計の JSON）をそのまま貼り付け"></textarea>
-    <div class="p-row"><button class="btn" id="nmPlClip" type="button" hidden>📋 貼り付けて読み込む</button><button class="btn" id="nmPlLoad" type="button">読み込む</button></div>
+      <details class="p-more" id="nmPlBox" open><summary id="nmPlSum">AI に設計を作ってもらう</summary>
+      <ol class="ai-steps">
+        <li><b>1</b><div><button class="btn primary" id="nmPlReq" type="button">設計の依頼文をコピー</button></div></li>
+        <li><b>2</b><div>Claude や ChatGPT などに貼り付けて送ります</div></li>
+        <li><b>3</b><div>返ってきた答えをコピーして、ここに読み込みます
+          <div class="p-row" style="margin:6px 0"><button class="btn" id="nmPlClip" type="button" hidden>貼り付けて読み込む</button></div>
+          <textarea class="p-text ai-paste" id="nmPlPaste" rows="2" maxlength="200000" placeholder="うまく貼り付けられないときは、ここに答えを貼る"></textarea>
+          <button class="btn small" id="nmPlLoad" type="button">この欄の答えを読み込む</button></div></li>
+      </ol>
+      </details>
     <div id="nmPlMsg"></div>
     <div id="nmPlBody"></div>
-    <div class="p-row"><button class="btn primary" id="nmPlOk" type="button">この設計で進める</button><label class="p-check"><input type="checkbox" id="nmPlSkip"> 設計を使わない</label></div>
     <div class="nm-state" id="nmPlState"></div>
-      <div class="nm-next"><button class="btn" type="button" data-next="3">次へ：依頼文を作る</button></div>
+    <label class="p-check"><input type="checkbox" id="nmPlSkip"> 設計を使わずに進める</label>
     </section>
 
-    <section class="nm-step" data-step="3">
-    <div class="sub-title">依頼文</div>
+    <section class="nm-step" data-step="3" hidden>
+    <h2 class="flow-q">コマ割りとセリフを決めます</h2>
+    <details class="p-more" id="nmReqBox"><summary id="nmReqSum">AI にネームを作ってもらう</summary>
     <div class="nm-state" id="nmReqState"></div>
     <div class="p-row"><label class="p-lab">1ページのコマ</label><select id="nmPer" class="p-select"><option value="3〜4">3〜4</option><option value="4〜5">4〜5</option><option value="5〜6">5〜6</option></select></div>
     <div class="p-row"><label class="p-lab">画像のモデル</label><span class="seg seg-wrap" id="nmModel"><button class="btn" type="button" data-v="wai">SeaArt</button><button class="btn" type="button" data-v="grok">Grok Imagine</button><button class="btn" type="button" data-v="nano">Nano Banana</button></span></div>
-    <div class="field-hint">モデルで依頼文が変わります（SeaArt＝Danbooru のタグ、Grok Imagine・Nano Banana＝英語の文章）。あとでモデルを変えたときは、依頼文を出し直してください。白黒／カラーは「画像」のタブで選びます。</div>
+    <div class="field-hint">モデルで依頼文が変わります（SeaArt＝Danbooru のタグ、Grok Imagine・Nano Banana＝英語の文章）。あとでモデルを変えたときは、依頼文を出し直してください。</div>
     <div class="field-hint" id="nmRatio"></div>
-    <div class="p-row"><button class="btn primary" id="nmReq" type="button">依頼文をコピー</button></div>
-
-    <div class="sub-title">LLM の答えを貼る</div>
-    <textarea class="p-text" id="nmPaste" rows="5" maxlength="200000" placeholder="LLM の答え（JSON）をそのまま貼り付け"></textarea>
-    <div class="p-row"><button class="btn primary" id="nmClipLoad" type="button" hidden>📋 貼り付けて読み込む</button><button class="btn primary" id="nmLoad" type="button">読み込む</button><button class="btn small" id="nmFix" type="button" hidden>出し直しの依頼文をコピー</button></div>
+      <ol class="ai-steps">
+        <li><b>1</b><div><button class="btn primary" id="nmReq" type="button">ネームの依頼文をコピー</button></div></li>
+        <li><b>2</b><div>Claude や ChatGPT などに貼り付けて送ります</div></li>
+        <li><b>3</b><div>返ってきた答えをコピーして、ここに読み込みます
+          <div class="p-row" style="margin:6px 0"><button class="btn" id="nmClipLoad" type="button" hidden>貼り付けて読み込む</button><button class="btn small" id="nmFix" type="button" hidden>出し直しの依頼文をコピー</button></div>
+          <textarea class="p-text ai-paste" id="nmPaste" rows="2" maxlength="200000" placeholder="うまく貼り付けられないときは、ここに答えを貼る"></textarea>
+          <button class="btn small" id="nmLoad" type="button">この欄の答えを読み込む</button></div></li>
+      </ol>
+    </details>
     <div id="nmMsg"></div>
-      <div class="nm-next"><button class="btn" type="button" data-next="4">次へ：ネームを読む・直す</button></div>
-    </section>
-
-    <section class="nm-step" data-step="4">
+    <div id="nmStale" hidden><div class="nm-state">設計が、このネームを作ったあとに変わっています。</div>
+      <div class="p-row"><button class="btn small" id="nmReAsk" type="button">直した設計で作り直す</button><button class="btn small" id="nmStaleOk" type="button">このネームのままでよい</button></div></div>
     <div class="sub-title">ネーム <span id="nmSum"></span></div>
-    <div id="nmStale" hidden><div class="nm-state">設計が、このネームを作ったあとに変わっています。直した設計で作り直すときは、「依頼」のタブで依頼文を出し直してください。</div>
-      <div class="p-row"><button class="btn small" type="button" data-next="3">依頼のタブへ</button><button class="btn small" id="nmStaleOk" type="button">このネームのままでよい</button></div></div>
     <div id="nmList"></div>
-
     <div id="nmBuildBox" hidden>
-      <div class="sub-title">ネームから話を作る</div>
-      <div class="field-hint">ネームのページごとに漫画のページを作り、この話の最後に足します。コマ割りは大きさと形から選び（大ゴマ・横長は1段、縦長は2つ並べる。右から読む順）、セリフを吹き出しに、効果音を文字に（素材パックに同じ名前の素材があればそれを貼る）、効果線をコマに入れます。絵のないコマには、絵の内容を薄く出します（編集の画面だけ。書き出しません）。</div>
+      <div class="sub-title">ページの作り方</div>
       <div class="p-row"><label class="p-lab">大きさ</label><select id="nmSize" class="p-select" style="flex:1"></select></div>
       <div class="p-row"><label class="p-check"><input type="checkbox" id="nmOptBub" checked> 吹き出し</label><label class="p-check"><input type="checkbox" id="nmOptVert" checked> 縦書き</label><label class="p-check"><input type="checkbox" id="nmOptSfx" checked> 効果音</label><label class="p-check"><input type="checkbox" id="nmOptFx" checked> 効果線</label></div>
       <div class="field-hint" id="nmBuildInfo"></div>
-      <div class="p-row"><button class="btn primary" id="nmBuild" type="button">ネームから話を作る</button><button class="btn" id="nmSync" type="button" hidden>ネームの直しを写す</button></div>
-      <div class="field-hint" id="nmSyncHint" hidden>［ネームの直しを写す］：作ったあとにネームで直したセリフ・効果音・効果線・絵の内容だけを、作ったページに写します（ページで直した文字や動かした吹き出しは、ネームが変わっていなければそのまま）。コマの数が変わったページは、そのページだけ作り直せます。</div>
+      <div class="p-row" id="nmReBox"><button class="btn" id="nmSync" type="button">ネームの直しをページに写す</button><button class="btn" id="nmBuild" type="button">ページを作り直す</button></div>
+      <div class="field-hint" id="nmSyncHint" hidden>ネームで直したセリフ・効果音・効果線だけをページに写します。ページで直した文字や動かした吹き出しは、ネームが変わっていなければそのままです。</div>
       <div id="nmSyncMsg"></div>
-      <div class="nm-next"><button class="btn" type="button" data-next="5">次へ：プロンプト・画像</button></div>
     </div>
     </section>
 
-    <section class="nm-step" data-step="5">
-    <div class="field-hint" id="nmStep4Empty">ネームを読み込むと、ここにコマごとのプロンプトが出ます（「依頼」のタブで）。</div>
+    <section class="nm-step" data-step="4" hidden>
+    <h2 class="flow-q">コマの絵を入れます</h2>
+    <p class="flow-p" id="nmImgCount"></p>
+    <div class="field-hint" id="nmStep4Empty">「3 ネーム」でネームを読み込むと、コマごとの画像プロンプトが出ます。自分で用意した絵は、「5 整える」でページを開いて入れます。</div>
     <div id="nmPromptBox" hidden>
-      <div class="sub-title">プロンプトの一覧</div>
-      <div class="field-hint"><span id="nmPromptDesc"></span>生成した画像は、ファイル名を p01_k02.png（1ページ目の2コマ目）のようにして保存しておくと、下の「画像をまとめて入れる」で入れられます。</div>
-      <div class="p-row"><label class="p-lab">モデル</label><span class="p-hint" style="margin:0" id="nmModelLabel"></span><span class="p-hint" style="margin:0">（変えるのは「依頼」のタブで）</span></div>
+      <div class="sub-title at-head"><span>1. プロンプトをコピーして、画像を作る</span><span class="lh-tools"><button class="btn small" id="nmPromptShow" type="button">一覧を閉じる</button><button class="btn small" id="nmPromptAll" type="button">全部コピー</button></span></div>
+      <div class="field-hint"><span id="nmPromptDesc"></span></div>
+      <div id="nmPrompts" class="nm-prompts" hidden></div>
+      <details class="p-more"><summary>色・画風・品質タグ（<span id="nmModelLabel"></span>）</summary>
       <div class="p-row"><label class="p-lab">色</label><span class="seg" id="nmColor"><button class="btn" type="button" data-v="mono">白黒の漫画</button><button class="btn" type="button" data-v="color">カラー</button></span></div>
       <div id="nmProseOpts" hidden><div class="p-row"><label class="p-lab">画風の文</label><input class="p-select nm-tags" id="nmStyleEn" maxlength="300" placeholder="例：Soft pastel palette with gentle film grain.（なくてよい）" style="flex:1"></div></div>
       <div id="nmWaiOpts">
@@ -1063,20 +1114,55 @@
       <textarea class="p-text nm-tags" id="nmNeg" maxlength="1000" rows="2"></textarea>
       <div class="p-row"><button class="btn small" id="nmWaiReset" type="button">品質タグ・ネガティブを既定に戻す</button></div>
       </div>
-      <div class="p-row"><button class="btn small" id="nmPromptShow" type="button">一覧を見る／閉じる</button><button class="btn small primary" id="nmPromptAll" type="button">全部コピー</button></div>
-      <div id="nmPrompts" hidden></div>
+      <div class="field-hint">画像のモデルは「3 ネーム」の「AI にネームを作ってもらう」で変えます。</div>
+      </details>
     </div>
-
     <div id="nmImgBox" hidden>
-      <div class="sub-title">画像をまとめて入れる</div>
-      <div class="field-hint">ファイル名で入れるコマを決めます：p01_k02.png（1ページ目の2コマ目）。1-2.png・01_02.png でも入ります。画像はコマいっぱいに入れるので、位置や大きさはページを開いて整えてください。</div>
+      <div class="sub-title">2. できた画像を入れる</div>
+      <p class="flow-p">ファイル名で入れるコマが決まります。1ページ目の2コマ目なら p01_k02.png（1-2.png でも可）。</p>
+      <div class="p-row"><button class="btn primary" id="nmImgPick" type="button">画像を選ぶ（いくつでも）</button></div>
       <div class="p-row"><label class="p-check"><input type="checkbox" id="nmOptFit" checked> 入れたコマの吹き出しを、絵の空いたところへ動かす</label></div>
-      <div class="p-row"><button class="btn primary" id="nmImgPick" type="button">画像を選ぶ（いくつでも）</button><button class="btn" id="nmFit" type="button">吹き出しを絵に合わせて動かす（全部のページ）</button></div>
       <div id="nmImgMsg"></div>
+      <div class="p-row"><button class="btn small" id="nmFit" type="button">全部のページの吹き出しを、絵に合わせて動かす</button></div>
     </div>
-    <div class="field-hint" id="nmImgEmpty" hidden>「ネーム」のタブで話を作ると、ここで画像をファイル名でまとめて入れられます。</div>
+    <div class="nm-state" id="nmImgEmpty" hidden>まだページがありません。「3 ネーム」でページを作ると、ここで画像をまとめて入れられます。</div>
     </section>
-  </div>
+
+    <section class="nm-step" data-step="5" hidden>
+    <h2 class="flow-q">ページを整えます <span id="eCount"></span></h2>
+    <p class="flow-p">ページを押すと編集の画面が開きます。← で、ここへ戻ります。</p>
+    <div id="ePages"></div>
+    <div class="p-row" style="margin-top:12px"><button class="btn" id="eAddNew" type="button">＋ 新しいページ</button><button class="btn" id="eAddPick" type="button">＋ 今ある作品を足す</button></div>
+    <div id="ePickBox" hidden>
+      <div class="field-hint">足すページに印を付けて［足す］。ほかの話に入っているページは、その話から移ります。</div>
+      <div id="ePick" style="max-height:34vh;overflow-y:auto"></div>
+      <div class="p-row"><button class="btn small primary" id="ePickOk" type="button">足す</button><button class="btn small" id="ePickCancel" type="button">やめる</button></div>
+    </div>
+    <div class="flow-alt"><button class="btn small danger" id="eDel" type="button">この漫画を削除</button></div>
+    </section>
+
+    <section class="nm-step" data-step="6" hidden>
+    <h2 class="flow-q">どの形で書き出しますか？</h2>
+    <div class="p-row"><label class="p-lab">形</label><span class="seg seg-wrap" id="eFmt"><button class="btn" type="button" data-v="zip">ページごとの画像（ZIP）</button><button class="btn" type="button" data-v="long">縦につないだ1枚</button><button class="btn" type="button" data-v="pdf">PDF</button></span></div>
+    <div class="p-row"><label class="p-lab">横幅</label><select id="eWidth" class="p-select" style="flex:1"><option value="0">元の大きさ</option><option value="1600">1600px</option><option value="1280">1280px</option><option value="1080">1080px</option><option value="800">800px</option></select></div>
+    <div class="p-row" id="eImgRow"><label class="p-lab">画像</label><span class="seg" id="eImgFmt"><button class="btn" type="button" data-v="jpeg">JPEG</button><button class="btn" type="button" data-v="png">PNG</button></span><label class="p-lab" style="width:auto">画質</label><input type="range" id="eQuality" min="60" max="100" step="1" style="flex:1"><span class="p-hint" style="margin:0" id="eQualityV"></span></div>
+    <div class="p-row" id="eGapRow"><label class="p-lab">ページの間</label><input type="number" id="eGap" min="0" max="400" step="1" style="width:70px"><span class="p-hint" style="margin:0">px</span><input type="color" id="eGapColor"></div>
+    <div class="sub-title">ページ番号</div>
+    <div class="p-row"><label class="p-check"><input type="checkbox" id="eNbOn"> ページ番号を入れる</label><label class="p-lab" style="width:auto">最初の番号</label><input type="number" id="eNbStart" min="0" max="9999" step="1" style="width:70px"></div>
+    <div class="p-row" id="eNbRow"><label class="p-lab">場所</label><span class="seg seg-wrap" id="eNbPos"><button class="btn" type="button" data-v="bc">下の真ん中</button><button class="btn" type="button" data-v="out">外側</button><button class="btn" type="button" data-v="br">右下</button><button class="btn" type="button" data-v="bl">左下</button></span></div>
+    <div class="p-row" id="eNbRow2"><label class="p-lab">大きさ %</label><input type="range" id="eNbSize" min="1" max="5" step="0.1"><span class="p-hint" style="margin:0" id="eNbSizeV"></span><input type="color" id="eNbColor"></div>
+    <div class="field-hint" id="eNbHint">外側：右綴じ（日本の漫画）の外側。最初のページ（奇数）は左下、次（偶数）は右下。</div>
+    <div class="p-row"><label class="field-check" style="flex:1"><input type="checkbox" id="eSign"> <span id="eSignLabel">各ページに署名を入れる</span></label></div>
+    <div class="field-group" id="eCheckBox" hidden>
+      <div class="field-hint" id="eCheckList"></div>
+      <label class="ex-confirm"><input type="checkbox" id="eConfirm"> これらのページの隠し漏れを、それぞれの書き出しの画面で確かめた</label>
+    </div>
+    <div class="field-hint" id="eOutInfo"></div>
+    <div id="eOutMsg"></div>
+    </section>
+  </div></div>
+  <div class="flow-foot"><button class="btn" id="flPrev" type="button"></button><span class="flow-why" id="flWhy"></span><button class="btn primary" id="flNext" type="button"></button>
+    <span class="flow-out" id="flOut" hidden><button class="btn" id="eShare" type="button">共有</button><button class="btn primary" id="eSave" type="button">書き出す</button></span></div>
 </div>
 <input type="file" id="nmImgFile" accept="image/*" hidden multiple>
 
@@ -1276,6 +1362,7 @@
       <button class="btn" id="pmOpen" type="button">開く</button>
       <button class="btn" id="pmRename" type="button">名前を変える</button>
       <button class="btn" id="pmDup" type="button">複製する</button>
+      <button class="btn" id="pmOut" type="button" hidden>この漫画から外す（作品は残る）</button>
       <button class="btn danger" id="pmDel" type="button">削除する</button>
     </div>
   </div>
@@ -1495,7 +1582,7 @@
     document.body.classList.toggle('hints-off', !on);
     ['miHints', 'emHints'].forEach((id) => { const b = $(id); if (b) b.textContent = on ? '説明をしまう' : '説明を出す'; });
     try { localStorage.setItem(LS_HINTS, on ? 'on' : 'off'); } catch (_) { /* 覚えられなくても動く */ }
-    if (!quiet) showToast(on ? '説明を出しました' : '説明をしまいました（☰「説明を出す」でいつでも出せます）');
+    if (!quiet) showToast(on ? '説明を出しました' : '説明をしまいました（「説明を出す」でいつでも出せます）');
   }
   function openModal(id) { $(id).classList.add('is-open'); closeMenus(); }
   function closeModal(id) { $(id).classList.remove('is-open'); }
@@ -1568,8 +1655,8 @@
 
   // メニュー
   function closeMenus() {
-    ['menuPanel', 'edMenuPanel'].forEach((id) => $(id).classList.remove('is-open'));
-    ['menuBtn', 'edMenuBtn'].forEach((id) => $(id).classList.remove('is-active'));
+    $('edMenuPanel').classList.remove('is-open');
+    $('edMenuBtn').classList.remove('is-active');
   }
   function bindMenu(btnId, panelId) {
     $(btnId).addEventListener('click', (e) => {
@@ -1579,20 +1666,22 @@
       if (open) { $(panelId).classList.add('is-open'); $(btnId).classList.add('is-active'); }
     });
   }
-  bindMenu('menuBtn', 'menuPanel');
   bindMenu('edMenuBtn', 'edMenuPanel');
   document.addEventListener('click', (e) => { if (!e.target.closest('.menu-wrap')) closeMenus(); });
 
   function anyModalOpen() {
     return !!document.querySelector('.modal-overlay.is-open, .confirm-overlay.is-open');
   }
-  // スマホの戻るボタン：モーダル → メニュー → 編集の画面（自動で保存しているので閉じてよい）の順に閉じる
+  function editorCovered() { return anyModalOpen() || batchOpen(); } // 編集の画面の上に、ほかの画面が出ている（キー・貼り付けを編集に渡さない）
+  // スマホの戻るボタン：モーダル → メニュー → まとめて当てる → 編集 → 漫画の工程 の順に閉じる（自動で保存しているので閉じてよい）
   window.SideOpsBack = function () {
     if (anyModalOpen()) return false; // いつもの閉じ方に任せる
     if (document.querySelector('.menu-panel.is-open')) { closeMenus(); return true; }
+    if (batchOpen()) { baClose(); return true; }
     if (brush.on) { exitBrush(); return true; }
     if (makerOpen()) { mkClose(); return true; }
     if (editorOpen()) { closeEditor(); return true; }
+    if (flowOpen()) { flowClose(); return true; }
     return false;
   };
 
@@ -3996,6 +4085,51 @@
     const key = JSON.stringify(normFx(fx)); // いまの値と同じ見本を光らせる
     $('pFxChips').querySelectorAll('.btn').forEach((b) => { const p = FX_PRESETS[+b.dataset.i]; b.classList.toggle('is-on', !!p && JSON.stringify(normFx(p.fx)) === key); });
   }
+  // 道具の帯（2026-12-29）：何も選んでいないときは「足す道具」、物を選ぶと「その物の道具」に入れ替わる
+  const DK_IC = {
+    back: '<path class="ic" d="M15 5l-7 7 7 7"/>', text: '<path class="ic" d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+    shape: '<path class="du" d="M4 4h16v12H11l-4 4v-4H4z"/><path class="ic" d="M4 4h16v12H11l-4 4v-4H4z"/>',
+    look: '<path class="du" d="M12 3a9 9 0 0 0 0 18z"/><path class="ic" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 3v18"/>',
+    img: '<rect class="du" x="3" y="4" width="18" height="16" rx="2"/><path class="ic" d="M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 5"/>',
+    cut: '<path class="ic" d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 12h6"/>', split: '<path class="ic" d="M3 4h18v16H3zM12 4v16"/>',
+    pen: '<path class="du" d="M4 20l1-5L16 4l4 4L9 19z"/><path class="ic" d="M4 20l1-5L16 4l4 4L9 19z"/>', line: '<path class="ic" d="M12 3v5M12 16v5M3 12h5M16 12h5M5.5 5.5L9 9M15 15l3.5 3.5M18.5 5.5L15 9M9 15l-3.5 3.5"/>',
+    front: '<rect class="du" x="8" y="8" width="13" height="13"/><path class="ic" d="M8 8h13v13H8zM5 16H3V3h13v2"/>', behind: '<rect class="du" x="3" y="3" width="13" height="13"/><path class="ic" d="M16 5V3H3v13h2M8 8h13v13H8z"/>',
+    dup: '<path class="ic" d="M8 8h12v12H8zM4 16V4h12M14 11v6M11 14h6"/>', del: '<path class="ic" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  };
+  const DK_SEL = { // [すること, 名前, 図記号]。sec: は調整の欄のその項目を開く、btn: は調整の欄のそのボタンを押す
+    text: [['text', '直す', 'text'], ['sec:secFrame', '形', 'shape'], ['sec:secText', '書体と色', 'look']],
+    image: [['btn:pBgCut', '背景を抜く', 'cut'], ['brush', '消す', 'pen'], ['sec:secDeco', '縁と影', 'shape'], ['sec:secFx', '色味', 'look']],
+    panel: [['btn:pPanImg', '画像', 'img'], ['sec:secPanel', '形・分割', 'split'], ['sec:secFx', '色味', 'look']],
+    lines: [['sec:secLines', '線の形', 'line'], ['btn:pLnFit', 'コマに合わせる', 'split']],
+    mosaic: [['sec:secMosaic', '種類', 'look'], ['btn:pMoDraw', 'なぞる', 'pen']],
+    base: [['btn:pBaseSwap', '差し替え', 'img'], ['brush', '消す', 'pen'], ['sec:secFx', '色味', 'look']],
+  };
+  let dkKey = '';
+  function renderSelDock(type, L) {
+    const key = type ? type + ':' + (L ? L.id : '') : '';
+    $('dkAdd').hidden = !!type; $('dkSel').hidden = !type;
+    if (key === dkKey) return; // 同じ物のままなら作り直さない（「もう一度押すと削除」の途中を消さない）
+    dkKey = key;
+    if (!type) return;
+    const items = [['none', '足す', 'back'], ...(DK_SEL[type] || [])].concat(type === 'base' ? [] : [['btn:pFront', '手前へ', 'front'], ['btn:pBack', '奥へ', 'behind'], ['btn:pDup', '複製', 'dup'], ['del', '削除', 'del']]);
+    $('dkSel').innerHTML = items.map(([a, t, ic]) => `<button class="dk" type="button" data-a="${a}"${a === 'none' ? ' title="選ぶのをやめて、足す道具に戻る"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${DK_IC[ic]}</svg><span>${t}</span></button>`).join('');
+    $('edDock').scrollLeft = 0; $('edDock').scrollTop = 0;
+  }
+  $('dkSel').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]'); if (!b || !cur) return;
+    const a = b.dataset.a, L = selLayer();
+    if (a === 'none') { if (brush.on) exitBrush(); select(null); }
+    else if (a === 'text') { if (sheetState() === 'min') setSheet('half'); focusText(); }
+    else if (a === 'brush') { if (brush.on) exitBrush(); else startBrush(selId); }
+    else if (a === 'del') { if (L) armTwice(b.querySelector('span'), 'もう一度', () => deleteLayer(L)); }
+    else if (a.startsWith('btn:')) $(a.slice(4)).click();
+    else if (a.startsWith('sec:')) {
+      const sec = $(a.slice(4));
+      setTab('props'); if (sheetState() === 'min') setSheet('half');
+      if (sec.classList.contains('is-folded')) sec.querySelector('.p-sec-title').click();
+      $('propsPane').scrollTop += sec.getBoundingClientRect().top - $('propsPane').getBoundingClientRect().top - 40;
+    }
+  });
   function refreshProps() {
     const isBase = selId === BASE_SEL && !!cur;
     const L = selLayer();
@@ -4003,6 +4137,7 @@
     $('propsBody').hidden = !L && !isBase;
     disarm($('pDel'));
     const type = isBase ? 'base' : L ? L.type : '';
+    renderSelDock(type, L);
     $('pSelName').textContent = isBase ? '選択中：下の画像' + (cur.manga ? '（ページ）' : '') : L ? '選択中：' + (L.type === 'panel' ? '' : (KIND_LABEL[L.type] || '') + '　') + layerLabel(L) : '';
     $('secText').hidden = type !== 'text'; $('secFrame').hidden = type !== 'text'; $('secStyle').hidden = type !== 'text';
     $('secImage').hidden = type !== 'image';
@@ -4560,7 +4695,7 @@
       if (editorOpen() && selId) { select(null); return; }
       return;
     }
-    if (!editorOpen() || anyModalOpen()) return;
+    if (!editorOpen() || editorCovered()) return;
     const tag = (document.activeElement && document.activeElement.tagName) || '';
     const typing = /INPUT|TEXTAREA|SELECT/.test(tag);
     const mod = e.ctrlKey || e.metaKey;
@@ -4648,7 +4783,7 @@
       $('aiCats').hidden = true;
       const recs = await libRecs(); total = recs.length;
       recs.filter((r) => aiMatch(r.name)).forEach((r) => html.push(aiItemHtml(r, r.name, `${r.w}×${r.h}`)));
-      if (!recs.length) html.push('<div class="field-hint">まだ素材がありません。上の「素材にも登録する」に印を付けて選ぶか、一覧の ☰「素材の管理」から登録できます。素材パックは ☰「素材パック」から読み込めます。</div>');
+      if (!recs.length) html.push('<div class="field-hint">まだ素材がありません。上の「素材にも登録する」に印を付けて選ぶか、最初の画面の「準備と設定」→「よく使う画像」から登録できます。素材パックは ☰「素材パック」から読み込めます。</div>');
     } else if (aiTab === 'fav') { // この端末の素材とパックの素材のうち、★を付けたもの
       $('aiCats').hidden = true;
       const seen = new Set(), list = [];
@@ -4862,7 +4997,7 @@
   $('pasteBtn').addEventListener('click', pasteClip);
   // Ctrl+C：選んでいるものをコピー（文字を入力中は、ふつうのコピー）
   document.addEventListener('copy', (e) => {
-    if (!editorOpen() || anyModalOpen()) return;
+    if (!editorOpen() || editorCovered()) return;
     const tag = (document.activeElement && document.activeElement.tagName) || '';
     if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
     const L = selLayer(); if (!L) return;
@@ -4884,12 +5019,15 @@
     if (anyModalOpen()) return;
     const files = [...e.dataTransfer.files].filter((f) => /^image\//.test(f.type));
     if (!files.length) { showToast('画像のファイルではありません', true); return; }
-    if (editorOpen()) await addImageFiles(files);
+    if (batchOpen()) await baAddFiles(files);
+    else if (makerOpen()) await mkLoadFile(files[0]);
+    else if (editorOpen()) await addImageFiles(files);
+    else if (flowOpen()) { if (nmStep === 4 && !$('nmImgBox').hidden) await nmPutImages(files); else showToast('画像は「4 絵」でまとめて入れるか、「5 整える」でページを開いて入れます', true); }
     else await newProjectFromFile(files[0]);
   });
   // Ctrl+V：OS のクリップボードに画像があれば画像として、PASTEUP でコピーした印があれば、そのコピーを貼り付ける
   document.addEventListener('paste', async (e) => {
-    if (!editorOpen() || anyModalOpen()) return;
+    if (!editorOpen() || editorCovered()) return;
     const tag = (document.activeElement && document.activeElement.tagName) || '';
     if (/INPUT|TEXTAREA/.test(tag)) return;
     const text = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
@@ -5499,57 +5637,151 @@
     });
     return layers;
   }
+  /* 3工程（2026-12-29）：1 元の作品 → 2 画像 → 3 確かめる。編集の ☰ からは、今の作品を元にして2から始まる */
+  const ba = { step: 1, src: null, files: [], tok: 0, urls: [], done: null, busy: false };
+  const BA_SHOW = 8;
+  function batchOpen() { return $('batch').classList.contains('is-open'); }
+  function baHasLayers(p) { return !p.manga && (p.layers || []).some((L) => L && L.type !== 'panel'); }
+  function baRevoke() { while (ba.urls.length) URL.revokeObjectURL(ba.urls.pop()); }
+  async function openBatch(srcId) {
+    await loadProjects();
+    const src = srcId ? projects.find((p) => p.id === srcId) : null;
+    Object.assign(ba, { step: src ? 2 : 1, src: src || null, files: [], done: null });
+    $('batch').classList.add('is-open');
+    renderBatch();
+  }
+  async function baClose() {
+    if (ba.busy) return;
+    if (ba.files.length && !ba.done && !await confirmBox('選んだ画像をやめて戻りますか？（元の作品は変わりません）', 'やめる')) return;
+    $('batch').classList.remove('is-open');
+    ba.tok++; baRevoke(); Object.assign(ba, { src: null, files: [], done: null });
+  }
   function updBatchUi() {
     $('bMode').querySelectorAll('.btn').forEach((b) => b.classList.toggle('is-on', b.dataset.v === bMode));
-    $('bModeHint').textContent = bMode === 'edge' ? '右下の署名は右下に、左上のロゴは左上に、端からの距離を保って置きます（大きさは短い辺の比で合わせます）。縦長と横長が混ざっていても崩れにくい置き方です。'
-      : '画像の幅・高さに対する位置の割合をそのまま使います（「下の画像を差し替える」と同じ）。同じ形の画像どうしなら、見た目がそろいます。';
-    const n = cur ? cur.layers.filter((L) => L.type !== 'panel').length : 0, mz = cur ? cur.layers.filter((L) => L.type === 'mosaic').length : 0;
-    $('bInfo').textContent = `当てるもの：${n - ($('bMosaic').checked ? 0 : mz)} 個${mz && !$('bMosaic').checked ? `（モザイク・効果 ${mz} 個は当てない）` : ''}`;
+    $('bModeHint').textContent = bMode === 'edge' ? '右下の署名は右下に、左上のロゴは左上に置きます。縦長と横長が混ざっていても崩れにくい置き方です。'
+      : '画像の幅・高さに対する位置の割合をそのまま使います。同じ形の画像どうしなら、見た目がそろいます。';
+    const Ls = ba.src ? ba.src.layers || [] : [], n = Ls.filter((L) => L && L.type !== 'panel').length, mz = Ls.filter((L) => L && L.type === 'mosaic').length;
+    $('bInfo').textContent = `重ねるもの：${n - ($('bMosaic').checked ? 0 : mz)} 個${mz && !$('bMosaic').checked ? `（モザイク・効果 ${mz} 個は当てない）` : ''}`;
+    $('baCount').textContent = ba.files.length ? `${ba.files.length} 枚を選びました` : '';
   }
-  $('emBatch').addEventListener('click', () => {
+  function baLock() {
+    if (ba.step === 1) return ba.src ? '' : '元にする作品を選ぶと進めます';
+    if (!ba.files.length) return '画像を選ぶと進めます';
+    return (ba.src.layers || []).some((L) => L && L.type !== 'panel' && ($('bMosaic').checked || L.type !== 'mosaic')) ? '' : '重ねるものがありません（モザイク・効果だけの作品は「モザイク・効果も当てる」に印を付けます）';
+  }
+  function renderBatch() {
+    baRevoke();
+    $('batch').querySelectorAll('[data-ba]').forEach((el) => { el.hidden = +el.dataset.ba !== ba.step; });
+    $('baSteps').querySelectorAll('span').forEach((el, i) => { el.classList.toggle('is-on', i + 1 === ba.step); el.classList.toggle('is-done', i + 1 < ba.step || !!ba.done); });
+    if (ba.step === 1) {
+      const list = projects.filter(baHasLayers);
+      $('baSrc').innerHTML = list.length ? '<div class="pick-grid">' + list.map((p) => {
+        let im = ''; if (p.thumb instanceof Blob) { const u = URL.createObjectURL(p.thumb); ba.urls.push(u); im = `<img src="${u}" alt="">`; }
+        return `<button class="pick-item" type="button" data-id="${esc(p.id)}"><span class="pi-img">${im}</span><span class="pi-name">${esc(p.name || '無題')}</span></button>`;
+      }).join('') + '</div>' : '<div class="nm-state">まだ元にできる作品がありません。最初の画面の「1枚に文字や画像を重ねる」で、ロゴや文字を重ねた作品を1つ作ると、ここで選べます。</div>';
+    }
+    updBatchUi();
+    if (ba.step === 3 && !ba.done) baPreview();
+    renderBaFoot();
+  }
+  function renderBaFoot() {
+    const lock = ba.done ? '' : baLock();
+    $('baPrev').hidden = !!ba.done && !ba.done.ep;
+    $('baPrev').textContent = ba.done ? '最初の画面へ' : ba.step === 1 ? 'やめる' : '戻る：' + ['', '元の作品', '画像'][ba.step - 1];
+    $('baNext').textContent = ba.done ? (ba.done.ep ? 'まとめて書き出す' : '最初の画面へ') : ba.step === 1 ? '次へ：画像' : ba.step === 2 ? '次へ：確かめる' : `${ba.files.length} 枚を作る`;
+    $('baNext').classList.toggle('is-locked', !!lock); $('baNext').setAttribute('aria-disabled', lock ? 'true' : 'false');
+    $('baWhy').textContent = lock; $('bPick').classList.toggle('primary', !ba.files.length);
+    $('baQ').textContent = ba.done ? 'できました' : 'この仕上がりで作りますか？';
+    $('baOpt').hidden = $('baPrev3').hidden = $('baMore').hidden = !!ba.done;
+    if (!ba.done) $('baMsg').innerHTML = '';
+  }
+  // 作る前の見本（保存はしない）。多いときは最初の数枚だけ
+  async function baPreview() {
+    const tok = ++ba.tok, src = ba.src, show = ba.files.slice(0, BA_SHOW);
+    $('baPrev3').innerHTML = show.map((f) => `<div class="pick-item"><span class="pi-img"></span><span class="pi-name">${esc(f.name)}</span></div>`).join('');
+    $('baMore').textContent = ba.files.length > show.length ? `ほか ${ba.files.length - show.length} 枚も同じように作ります。` : '';
+    for (let i = 0; i < show.length; i++) {
+      const key = '__ba' + tok + '_' + i, cell = $('baPrev3').children[i].querySelector('.pi-img');
+      try {
+        const li = await loadImg(show[i]);
+        imgCache.set(key, li);
+        const W = li.img.naturalWidth, H = li.img.naturalHeight, fx = $('bFx').checked;
+        const p = projFromRec({ id: key, name: '', baseId: key, W, H, baseFx: fx ? src.baseFx : null, pageFx: fx ? src.pageFx : null, layers: batchLayers(src.layers, src.W, src.H, W, H, bMode, $('bMosaic').checked) });
+        await loadImagesFor(p); await ensureFonts(p.layers, 4000);
+        const th = await makeThumb(p);
+        if (tok === ba.tok) { const u = URL.createObjectURL(th); ba.urls.push(u); cell.innerHTML = `<img src="${u}" alt="">`; }
+      } catch (_) { if (tok === ba.tok) cell.textContent = '読めません'; }
+      const c = imgCache.get(key); if (c && c.url) URL.revokeObjectURL(c.url); imgCache.delete(key);
+      if (tok !== ba.tok) return;
+    }
+  }
+  async function baAddFiles(files) {
+    if (ba.step !== 2 || ba.done || !files.length) return;
+    if (files.length > 100) { showToast('一度に100枚までです', true); return; }
+    ba.files = files; updBatchUi(); renderBaFoot();
+  }
+  $('goBatch').addEventListener('click', () => openBatch());
+  $('emBatch').addEventListener('click', async () => {
     closeMenus(); if (!cur) return;
     if (cur.manga) { showToast('漫画のページでは使えません（コマは画像ごとに作り直してください）', true); return; }
     if (!cur.layers.length) { showToast('重ねたものがありません', true); return; }
-    updBatchUi(); openModal('mBatch');
+    exitBrush(); commitHist(); await flushSave();
+    await openBatch(cur.id);
+  });
+  $('baSrc').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (!b) return; ba.src = projects.find((p) => p.id === b.dataset.id) || null; if (ba.src) { ba.step = 2; renderBatch(); $('baBody').scrollTop = 0; } });
+  $('baBack').addEventListener('click', baClose);
+  $('baPrev').addEventListener('click', async () => {
+    if (ba.busy) return;
+    if (ba.done) { await baClose(); if (editorOpen()) await closeEditor(); return; }
+    if (ba.step === 1) { baClose(); return; }
+    ba.tok++; ba.step--; renderBatch();
+  });
+  $('baNext').addEventListener('click', async () => {
+    if (ba.busy) return;
+    if (ba.done) { const ep = ba.done.ep; await baClose(); if (editorOpen()) await closeEditor(); if (ep) openEp(ep, 6); return; }
+    const lock = baLock(); if (lock) { showToast(lock, true); return; }
+    if (ba.step < 3) { ba.step++; renderBatch(); $('baBody').scrollTop = 0; return; }
+    await baMake();
   });
   $('bMode').addEventListener('click', (e) => { const b = e.target.closest('.btn'); if (b) { bMode = b.dataset.v === 'rel' ? 'rel' : 'edge'; updBatchUi(); } });
-  $('bMosaic').addEventListener('change', updBatchUi);
+  $('bMosaic').addEventListener('change', () => { updBatchUi(); renderBaFoot(); });
   $('bPick').addEventListener('click', () => $('fileBatch').click());
-  $('fileBatch').addEventListener('change', async (e) => {
-    const files = [...(e.target.files || [])]; e.target.value = '';
-    if (!files.length || !cur) return;
-    if (files.length > 100) { showToast('一度に100枚までです', true); return; }
-    const layersSrc = cur.layers, src = { W: cur.W, H: cur.H, baseFx: cur.baseFx, pageFx: cur.pageFx }, srcName = cur.name;
-    if (!layersSrc.some((L) => L.type !== 'panel' && ($('bMosaic').checked || L.type !== 'mosaic'))) { showToast('当てるものがありません（モザイク・効果だけのときは「モザイク・効果も当てる」に印を）', true); return; }
-    closeModal('mBatch');
-    commitHist(); await flushSave();
-    const made = [], errs = [], tmpIds = [];
+  $('fileBatch').addEventListener('change', (e) => { const files = [...(e.target.files || [])]; e.target.value = ''; baAddFiles(files); });
+  async function baMake() {
+    const src = ba.src, files = ba.files, made = [], errs = [], tmpIds = [];
+    ba.busy = true; ba.tok++;
+    let ep = null;
     try {
       for (let i = 0; i < files.length; i++) {
         busy(true, `作っています…（${i + 1}/${files.length}）`);
         try {
           const r = await importFile(files[i]);
           URL.revokeObjectURL(r.url);
-          const layers = batchLayers(layersSrc, src.W, src.H, r.rec.w, r.rec.h, bMode, $('bMosaic').checked);
+          const layers = batchLayers(src.layers, src.W, src.H, r.rec.w, r.rec.h, bMode, $('bMosaic').checked);
           const now = Date.now();
           const rec = { id: genId(), name: baseName(files[i].name), baseId: r.rec.id, W: r.rec.w, H: r.rec.h,
             baseFx: $('bFx').checked ? normFx(src.baseFx) : normFx(null), pageFx: $('bFx').checked ? normFx(src.pageFx) : normFx(null), baseMarks: [], layers, thumb: null, createdAt: now + i, updatedAt: now };
-          try { const p = projFromRec(rec); await loadImagesFor(p); await ensureFonts(p.layers, 4000); rec.thumb = await makeThumb(p); tmpIds.push(rec.baseId); } catch (_) { /* 見本は次に開いたとき */ }
+          try { const p = projFromRec(rec); tmpIds.push(rec.baseId); await loadImagesFor(p); await ensureFonts(p.layers, 4000); rec.thumb = await makeThumb(p); } catch (_) { /* 見本は次に開いたとき */ }
           await putOne(wdb, S_PROJ, rec);
           made.push(rec.id);
         } catch (err) { errs.push(`${files[i].name}：${err.message || err}`); }
       }
-      // 作るときに読み込んだ下の画像は、編集の画面では使わないので片付ける
+      // 作るときに読み込んだ下の画像は、もう使わないので片付ける
       tmpIds.forEach((id) => { const c = imgCache.get(id); if (c && c.url) URL.revokeObjectURL(c.url); imgCache.delete(id); });
-      let epName = '';
+      if (!editorOpen()) clearImgCache();
       if (made.length && $('bEp').checked) {
         const d = new Date();
-        epName = cleanName(`${srcName} の配置（${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}）`);
-        await saveEp(normEp({ id: genId(), name: epName, pages: made, nb: { on: false }, createdAt: Date.now() }));
+        ep = normEp({ id: genId(), name: cleanName(`${src.name} の配置（${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}）`), pages: made, nb: { on: false }, createdAt: Date.now() });
+        await saveEp(ep);
       }
-      showToast(`${made.length} 枚の作品を作りました${epName ? `。☰「話」の「${epName}」からまとめて書き出せます` : '（一覧に入っています）'}` + (errs.length ? `\n読めなかったファイル：${errs.slice(0, 3).join('／')}${errs.length > 3 ? ` ほか ${errs.length - 3} 件` : ''}` : ''), !!errs.length && !made.length);
-    } finally { busy(false); }
-  });
+      await loadProjects();
+    } catch (err) { errs.push(String(err && err.message || err)); }
+    finally { busy(false); ba.busy = false; }
+    if (made.length) ba.done = { ep: ep ? ep.id : '' };
+    renderBatch();
+    $('baMsg').innerHTML = (made.length ? `<div class="nm-ok">${made.length} 枚の作品を作りました。${ep ? `最初の画面の「${esc(ep.name)}」に入っています。` : ''}</div>` : '<div class="nm-err">作れませんでした。</div>')
+      + (errs.length ? `<ul class="nm-msg is-err">${errs.slice(0, 20).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '');
+  }
   $('fileReuse').addEventListener('change', async (e) => {
     const f = e.target.files && e.target.files[0]; e.target.value = '';
     if (!f || !cur) return;
@@ -5595,43 +5827,59 @@
     } catch (_) { projects = []; }
     await loadEpisodes();
     renderList();
+    if (flowOpen()) renderFlow();
   }
+  // 最初の画面（2026-12-29）：つづきから・最近の作品。漫画（話）は1枚のカードにまとめ、ほかの作品と新しい順に並べる
+  const HOME_MAX = 12; let homeAll = false;
   function renderList() {
     while (thumbUrls.length) URL.revokeObjectURL(thumbUrls.pop());
-    const box = $('listBody');
-    if (!projects.length) {
-      box.innerHTML = `<div class="empty-state">
-        <div class="big">PASTEUP</div>
-        <div class="small">用意した画像に、画像（透過PNGも）と文字（吹き出し・台紙）を重ねて、1枚の画像として書き出します。<br>まず、土台にする画像を選んでください。</div>
-        <button class="btn primary" type="button" id="emptyNew">画像を選んで始める</button>
-        <div class="small">画像はこの端末の中だけに置きます（同期しません）。</div>
-      </div>`;
-      $('emptyNew').addEventListener('click', () => $('fileNew').click());
-      return;
+    const inEp = new Set(episodes.flatMap((e) => e.pages));
+    const items = episodes.map((e) => ({ e, t: Math.max(e.updatedAt || 0, ...epPages(e).map((p) => p.updatedAt || 0)) }))
+      .concat(projects.filter((p) => !inEp.has(p.id)).map((p) => ({ p, t: p.updatedAt || 0 }))).sort((a, b) => b.t - a.t);
+    const img = (p) => { if (!p || !(p.thumb instanceof Blob)) return ''; const u = URL.createObjectURL(p.thumb); thumbUrls.push(u); return `<img src="${u}" alt="">`; };
+    const top = items[0];
+    $('homeCont').hidden = !top;
+    if (top) {
+      const e = top.e, k = e ? epNext(e) : 0;
+      const sub = !e ? '編集のつづき' : epPlain(e) ? `${epPages(e).length} ページのまとめ` : epDoneCount(e) === 6 ? '6工程すべて済み' : `次は「${FL_NAMES[k]}」。6工程のうち ${epDoneCount(e)} つ済み`;
+      $('homeCont').innerHTML = `<h2 class="home-h">つづきから</h2><button class="cont" type="button" ${e ? `data-ep="${esc(e.id)}"` : `data-id="${esc(top.p.id)}"`}><span class="cont-img">${img(e ? epPages(e)[0] : top.p)}</span><span class="cont-t"><b>${esc((e || top.p).name || '無題')}</b><span>${sub}</span></span></button>`;
     }
-    box.innerHTML = '<div class="proj-grid">' + projects.map((p) => {
-      let th = '<span class="no-thumb">（見本なし）</span>';
-      if (p.thumb instanceof Blob) { const u = URL.createObjectURL(p.thumb); thumbUrls.push(u); th = `<img src="${u}" alt="">`; }
-      const n = Array.isArray(p.layers) ? p.layers.length : 0;
-      return `<div class="proj-card" data-id="${esc(p.id)}">
-        <button class="proj-thumb" type="button" data-act="open">${th}</button>
+    $('projSec').hidden = !items.length;
+    $('projMore').hidden = items.length <= HOME_MAX;
+    $('projMore').textContent = homeAll ? '少なく表示' : `すべて見る（${items.length}）`;
+    $('projBox').innerHTML = '<div class="proj-grid">' + (homeAll ? items : items.slice(0, HOME_MAX)).map(({ e, p }) => e
+      ? `<div class="proj-card" data-ep="${esc(e.id)}">
+        <button class="proj-thumb" type="button" data-act="open">${img(epPages(e)[0]) || '<span class="no-thumb">まだページがありません</span>'}</button>
+        <div class="proj-meta"><div class="pm-main"><div class="pm-name">${esc(e.name)}</div><div class="pm-sub">${epPlain(e) ? 'まとめ' : '漫画'}・${epPages(e).length} ページ・${fmtDate(e.updatedAt || 0)}</div></div></div>
+      </div>`
+      : `<div class="proj-card" data-id="${esc(p.id)}">
+        <button class="proj-thumb" type="button" data-act="open">${img(p) || '<span class="no-thumb">（見本なし）</span>'}</button>
         <div class="proj-meta"><div class="pm-main"><div class="pm-name">${esc(p.name || '無題')}</div>
-          <div class="pm-sub">${epOf(p.id) ? '<span style="color:var(--amber)">' + esc(epOf(p.id)) + '</span>・' : ''}${p.W}×${p.H}・重ね ${n}・${fmtDate(p.updatedAt || 0)}</div></div>
-          <button class="icon-btn" type="button" data-act="menu" title="メニュー">…</button></div>
-      </div>`;
-    }).join('') + '</div>';
+          <div class="pm-sub">${p.W}×${p.H}・重ね ${Array.isArray(p.layers) ? p.layers.length : 0}・${fmtDate(p.updatedAt || 0)}</div></div>
+          <button class="icon-btn" type="button" data-act="menu" title="メニュー" aria-label="メニュー">…</button></div>
+      </div>`).join('') + '</div>';
+  }
+  $('projMore').addEventListener('click', () => { homeAll = !homeAll; renderList(); });
+  $('homeCont').addEventListener('click', (e) => { const b = e.target.closest('.cont'); if (!b) return; if (b.dataset.ep) openEp(b.dataset.ep); else openEditor(b.dataset.id); });
+  $('homeSetBtn').addEventListener('click', () => $('homeSet').scrollIntoView({ block: 'start' }));
+  function openProjMenu(id) {
+    menuProjId = id;
+    const p = projects.find((x) => x.id === id);
+    $('pmTitle').textContent = p ? p.name : '';
+    $('pmOut').hidden = !flowOpen();
+    openModal('mProjMenu');
   }
   let menuProjId = null;
   $('listBody').addEventListener('click', (e) => {
     const card = e.target.closest('.proj-card'); if (!card) return;
     const act = e.target.closest('[data-act]'); if (!act) return;
-    if (act.dataset.act === 'open') openEditor(card.dataset.id);
-    if (act.dataset.act === 'menu') {
-      menuProjId = card.dataset.id;
-      const p = projects.find((x) => x.id === menuProjId);
-      $('pmTitle').textContent = p ? p.name : '';
-      openModal('mProjMenu');
-    }
+    if (act.dataset.act === 'open') { if (card.dataset.ep) openEp(card.dataset.ep); else openEditor(card.dataset.id); }
+    if (act.dataset.act === 'menu') openProjMenu(card.dataset.id);
+  });
+  $('pmOut').addEventListener('click', async () => {
+    closeModal('mProjMenu');
+    await epUpdate((e) => { e.pages = e.pages.filter((id) => id !== menuProjId); });
+    renderList(); showToast('漫画から外しました（作品は最初の画面に残っています）');
   });
   $('pmOpen').addEventListener('click', () => { closeModal('mProjMenu'); if (menuProjId) openEditor(menuProjId); });
   $('pmRename').addEventListener('click', async () => {
@@ -6242,22 +6490,22 @@
     $('pkList').innerHTML = rows.join('');
   }
   async function openPacks() { await renderPackList(); openModal('mPacks'); }
-  async function createPackAndOpen() {
+  async function createPackAndOpen(from) {
     const name = await promptBox('新しい素材パックの名前', '効果音パック', 'あとから変えられます。');
     if (!name) return;
     const p = newPackRec(name);
     try { await putOne(wdb, S_PACKS, p); } catch (_) { showToast('作れませんでした', true); return; }
     closeModal('mPacks');
-    await openMaker(p.id);
+    await openMaker(p.id, from);
   }
   $('miPacks').addEventListener('click', () => { closeMenus(); openPacks(); });
+  // 最初の画面の「素材を作る」：最後に使ったパックで、すぐ工程に入る（入れる先は最初の工程で変えられる）
   $('newPackBtn').addEventListener('click', async () => {
     await loadPacks();
-    if (!packs.length) { await createPackAndOpen(); return; }
-    await openPacks();
-    showToast('素材を足すパックの「素材を足す」を押すか、「＋ 新しいパック」で作ります');
+    if (!packs.length) { await createPackAndOpen('home'); return; }
+    await openMaker(packs.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0].id, 'home');
   });
-  $('pkNew').addEventListener('click', createPackAndOpen);
+  $('pkNew').addEventListener('click', () => createPackAndOpen('packs'));
   $('pkImport').addEventListener('click', () => $('filePack').click());
   $('filePack').addEventListener('change', async (e) => {
     const f = e.target.files && e.target.files[0]; e.target.value = '';
@@ -6395,14 +6643,21 @@
       g.lineWidth = 1; g.strokeStyle = mk.brMode === 'erase' ? 'rgba(255,47,110,.9)' : 'rgba(0,229,255,.9)'; g.stroke();
     }
   }
+  // 4工程：1 画像 → 2 囲む → 3 抜く → 4 保存（mk.step は中の状態 cut/fin のまま）
+  function mkUi() { return mk.step === 'fin' ? (mk.saving ? 4 : 3) : mk.src ? 2 : 1; }
   function mkSetStep() {
-    $('mkStepCut').hidden = mk.step !== 'cut'; $('mkStepFin').hidden = mk.step !== 'fin';
-    $('mkCv').style.cursor = mk.step === 'fin' && mk.brMode === 'pan' ? 'grab' : 'crosshair';
+    const k = mkUi();
+    $('maker').querySelectorAll('[data-mk]').forEach((el) => { el.hidden = +el.dataset.mk !== k; });
+    $('mkSteps').querySelectorAll('span').forEach((el, i) => { el.classList.toggle('is-on', i + 1 === k); el.classList.toggle('is-done', i + 1 < k); });
+    $('mkPrev').textContent = ['', 'やめる', '戻る：画像', '戻る：囲む', '戻る：抜く'][k];
+    $('mkWhy').textContent = k === 2 && !mk.sel ? '画像の上をなぞって囲みます' : '';
+    $('mkCv').style.cursor = k === 4 || (k === 3 && mk.brMode === 'pan') ? 'grab' : 'crosshair';
   }
   function mkUpdCut() {
     $('mkCut').disabled = !mk.sel || !mk.src; $('mkWhole').disabled = !mk.src;
+    mkSetStep();
     $('mkShape').querySelectorAll('.btn').forEach((b) => b.classList.toggle('is-on', b.dataset.v === mk.shape));
-    $('mkCutHint').textContent = !mk.src ? '上の「元の画像を開く」で画像を開きます。'
+    $('mkCutHint').textContent = !mk.src ? '「画像を選ぶ」で画像を開きます。'
       : mk.shape === 'rect' ? '使う所を四角で囲みます（ドラッグ）。囲み直すときは、もう一度ドラッグ。2本指・ホイールで拡大できます。'
       : '使う所のまわりをなぞって囲みます（指を離すと閉じます）。2本指・ホイールで拡大できます。';
   }
@@ -6414,7 +6669,8 @@
   }
   async function mkRenderItems() {
     const p = mk.pack; if (!p) return;
-    $('mkTitle').textContent = '素材をつくる：' + p.name;
+    $('mkTitle').textContent = '素材を作る';
+    $('mkPackSel').innerHTML = packs.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join(''); $('mkPackSel').value = p.id;
     $('mkCount').textContent = `（${p.items.length} 枚）`;
     while (mkUrls.length) URL.revokeObjectURL(mkUrls.pop());
     const html = [];
@@ -6426,10 +6682,18 @@
     $('mkItems').innerHTML = html.join('') || '<div class="field-hint">まだ素材がありません。</div>';
   }
   const mkUrls = [];
-  async function openMaker(id) {
+  $('mkPackSel').addEventListener('change', async () => { const p = packById($('mkPackSel').value); if (p) { mk.pack = p; await mkRenderItems(); } });
+  $('mkPackNew').addEventListener('click', async () => {
+    const name = await promptBox('新しい素材パックの名前', '効果音パック', 'あとから変えられます。');
+    if (!name) return;
+    const p = newPackRec(name);
+    try { await putOne(wdb, S_PACKS, p); } catch (_) { showToast('作れませんでした', true); return; }
+    await loadPacks(); mk.pack = packById(p.id) || p; await mkRenderItems();
+  });
+  async function openMaker(id, from) {
     await loadPacks();
     const p = packById(id); if (!p) { showToast('パックが見つかりません', true); return; }
-    Object.assign(mk, { pack: p, src: null, step: 'cut', sel: null, drawing: null, piece: null, keyed: null, out: null, strokes: [], cursor: null });
+    Object.assign(mk, { from: from || 'packs', saving: false, pack: p, src: null, step: 'cut', sel: null, drawing: null, piece: null, keyed: null, out: null, strokes: [], cursor: null });
     mk.v.z = 1;
     $('maker').classList.add('is-open');
     mkSetStep(); mkUpdCut(); mkUpdBr();
@@ -6440,20 +6704,18 @@
     if (mk.step === 'fin' && !await confirmBox('保存していない切り出しがあります。捨てて戻りますか？', '捨てて戻る')) return;
     $('maker').classList.remove('is-open');
     while (mkUrls.length) URL.revokeObjectURL(mkUrls.pop());
-    Object.assign(mk, { pack: null, src: null, piece: null, keyed: null, out: null, strokes: [], sel: null, step: 'cut' });
-    await openPacks();
+    const home = mk.from === 'home';
+    Object.assign(mk, { from: '', saving: false, pack: null, src: null, piece: null, keyed: null, out: null, strokes: [], sel: null, step: 'cut' });
+    if (!home) await openPacks(); // 素材パックの一覧から来たときは、そこへ戻る
   }
   $('mkBack').addEventListener('click', mkClose);
   new ResizeObserver(() => { if (makerOpen()) { mkFit(); mkDraw(); } }).observe($('mkStage'));
 
   // 元の画像を開く（保存はしない。大きすぎる画像は縮める）
-  $('mkOpen').addEventListener('click', async () => {
+  $('mkOpen').addEventListener('click', () => $('fileMk').click());
+  $('fileMk').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) mkLoadFile(f); });
+  async function mkLoadFile(f) {
     if (mk.step === 'fin' && !await confirmBox('保存していない切り出しがあります。捨てて、別の画像を開きますか？', '捨てて開く')) return;
-    $('fileMk').click();
-  });
-  $('fileMk').addEventListener('change', async (e) => {
-    const f = e.target.files && e.target.files[0]; e.target.value = '';
-    if (!f) return;
     if (/svg/i.test(f.type || '') || /\.svg$/i.test(f.name || '')) { showToast('SVG は使えません（PNG にしてから）', true); return; }
     if (f.size > MAX_FILE) { showToast(`ファイルが大きすぎます（${fmtBytes(f.size)}。30MBまで）`, true); return; }
     busy(true, '開いています…');
@@ -6473,7 +6735,7 @@
       if (note) showToast(note);
     } catch (err) { showToast(err.message || '開けませんでした', true); }
     finally { busy(false); }
-  });
+  }
   $('mkShape').addEventListener('click', (e) => { const b = e.target.closest('.btn'); if (!b) return; mk.shape = b.dataset.v === 'lasso' ? 'lasso' : 'rect'; mk.sel = null; mkUpdCut(); mkRender(); });
   $('mkZoomIn').addEventListener('click', () => mkZoomAt(mk.v.cw / 2, mk.v.ch / 2, mk.v.z * 1.5));
   $('mkZoomOut').addEventListener('click', () => mkZoomAt(mk.v.cw / 2, mk.v.ch / 2, mk.v.z / 1.5));
@@ -6504,7 +6766,7 @@
       const x = clamp(ip.x, 0, im.width), y = clamp(ip.y, 0, im.height);
       mkDrag = { kind: mk.shape, x0: x, y0: y };
       mk.drawing = mk.shape === 'rect' ? { x, y, w: 0, h: 0 } : { pts: [[x, y]] };
-    } else if (mk.brMode === 'pan' || mk.preview) {
+    } else if (mk.brMode === 'pan' || mk.preview || mk.saving) { // 保存の工程では、画面を動かすだけ（手直しは「抜く」で）
       mkDrag = { kind: 'pan', b: ip };
     } else {
       const st = { mode: mk.brMode, r: Math.max(0.5, mk.brSize / 2 / mk.v.s), pts: [[ip.x, ip.y]] };
@@ -6598,7 +6860,7 @@
   function mkStartFin(c, lassoKey) {
     const p = mk.pack;
     mk.lassoKey = lassoKey || null;
-    Object.assign(mk, { piece: c, preview: null, strokes: [], step: 'fin', keyed: document.createElement('canvas'), out: document.createElement('canvas'), cursor: null });
+    Object.assign(mk, { saving: false, piece: c, preview: null, strokes: [], step: 'fin', keyed: document.createElement('canvas'), out: document.createElement('canvas'), cursor: null });
     $('mkName').value = `素材 ${p.items.length + 1}`;
     $('mkCat').value = PACK_CAT_BY.has(mk.lastCat) ? mk.lastCat : 'sfx';
     mk.v.z = 1;
@@ -6616,7 +6878,12 @@
     const c = document.createElement('canvas'); c.width = mk.src.width; c.height = mk.src.height; c.getContext('2d').drawImage(mk.src, 0, 0);
     mkStartFin(c);
   });
-  $('mkFinBack').addEventListener('click', async () => {
+  $('mkToSave').addEventListener('click', () => { mk.saving = true; mkSetStep(); mkUpdScale(); });
+  $('mkPrev').addEventListener('click', async () => {
+    const k = mkUi();
+    if (k === 1) { mkClose(); return; }
+    if (k === 2) { Object.assign(mk, { src: null, sel: null, drawing: null }); mkUpdCut(); mkRender(); return; }
+    if (k === 4) { mk.saving = false; mk.preview = null; mkSetStep(); mkUpdScale(); mkFit(); mkRender(); return; }
     if (mk.strokes.length && !await confirmBox('手直しを捨てて、囲み直しますか？', '捨てて戻る')) return;
     Object.assign(mk, { step: 'cut', piece: null, keyed: null, out: null, preview: null, strokes: [], cursor: null });
     mk.v.z = 1; mkSetStep(); mkUpdCut(); mkFit(); mkRender();
@@ -6824,10 +7091,10 @@
       p0.items.push({ id: genId(), blobId: rec.id, name, cat, w: c.width, h: c.height });
       await savePack(p0);
       mk.pack = packById(p0.id) || p0; mk.lastCat = cat;
-      Object.assign(mk, { step: 'cut', piece: null, keyed: null, out: null, preview: null, strokes: [], cursor: null });
+      Object.assign(mk, { saving: false, sel: null, step: 'cut', piece: null, keyed: null, out: null, preview: null, strokes: [], cursor: null });
       mk.v.z = 1; mkSetStep(); mkUpdCut(); mkFit(); mkRender();
       await mkRenderItems();
-      showToast(`「${name}」を保存しました（${c.width}×${c.height}・${p0.items.length} 枚目）。続けて囲めます`);
+      showToast(`「${name}」を保存しました（${c.width}×${c.height}・${p0.items.length} 枚目）。続けて同じ画像から囲めます`);
     } catch (err) { showToast('保存できませんでした：' + (err && err.message || err), true); }
     finally { busy(false); }
   });
@@ -6939,7 +7206,7 @@
     try { localStorage.setItem(LS_SIGN, JSON.stringify(sign)); } catch (_) { showToast('保存できませんでした', true); return; }
     closeModal('mSign');
     if ($('mExport').classList.contains('is-open')) updSignRow();
-    if ($('mEp').classList.contains('is-open')) updEpSign();
+    if (flowOpen()) updEpSign();
     showToast(hasSign() ? '署名を保存しました' : '署名なしにしました');
   });
   $('miSign').addEventListener('click', () => { closeMenus(); openSign(); });
@@ -6960,6 +7227,7 @@
       nb: { on: nb.on !== false, start: Math.round(num(nb.start, 1, 0, 9999)), pos: NB_POS.includes(nb.pos) ? nb.pos : 'bc', size: num(nb.size, 2.2, 1, 5), color: isColor(nb.color) ? nb.color : '#000000' },
       out: { fmt: ['zip', 'long', 'pdf'].includes(o.fmt) ? o.fmt : 'zip', width: [0, 1600, 1280, 1080, 800].includes(+o.width) ? +o.width : 0,
         img: o.img === 'png' ? 'png' : 'jpeg', q: num(o.q, 90, 60, 100), gap: Math.round(num(o.gap, 0, 0, 400)), gapColor: isColor(o.gapColor) ? o.gapColor : '#ffffff' },
+      fl: { tidy: !!(e.fl && e.fl.tidy), out: num(e.fl && e.fl.out, 0, 0, 1e15) }, // 工程の印：整え終わった・最後に書き出した時刻（2026-12-29）
       nemu: e.nemu ? normNemu(e.nemu) : null, nemuPrev: e.nemuPrev ? normNemu(e.nemuPrev) : null, // ネーム（2026-11-28）
       createdAt: e.createdAt || Date.now(), updatedAt: e.updatedAt || Date.now(),
     };
@@ -6982,41 +7250,110 @@
     if (p && p.thumb instanceof Blob) { const u = URL.createObjectURL(p.thumb); epUrls.push(u); return `<img src="${u}" alt="">`; }
     return '';
   }
-  async function openEps() { await loadProjects(); renderEps(); openModal('mEps'); }
-  function renderEps() {
-    revokeEpUrls();
-    $('epList').innerHTML = episodes.length ? episodes.map((e) => {
-      const first = projects.find((p) => p.id === e.pages[0]);
-      return `<div class="lib-row" data-id="${esc(e.id)}"><div class="lr-img">${thumbHtml(first)}</div>
-        <div class="lr-main"><div class="lr-name">${esc(e.name)}</div><div class="lr-sub">${e.pages.length} ページ・${fmtDate(e.updatedAt)}</div></div>
-        <div class="lr-actions"><button class="btn small primary" type="button" data-act="open">開く</button></div></div>`;
-    }).join('') : '<div class="field-hint">まだ話がありません。「＋ 新しい話」で作ります。</div>';
+  /* ---- 漫画の6工程（2026-12-29）：どこまで済んだか・次はどれか ---- */
+  const FL_NAMES = ['', '話', '設計', 'ネーム', '絵', '整える', '書き出す'];
+  function flowOpen() { return $('flow').classList.contains('is-open'); }
+  function epPages(e) { return e.pages.map((id) => projects.find((p) => p.id === id)).filter(Boolean); }
+  function epPanels(e) { // コマの数と、絵の入ったコマの数
+    let all = 0, has = 0;
+    epPages(e).forEach((p) => (p.layers || []).forEach((L) => { if (L && L.type === 'panel') { all++; if (L.img) has++; } }));
+    return { all, has };
   }
-  $('miEps').addEventListener('click', () => { closeMenus(); openEps(); });
-  let hintsOn = false; try { hintsOn = localStorage.getItem(LS_HINTS) === 'on'; } catch (_) { /* しまったまま */ }
-  setHints(hintsOn, true);
-  ['miHints', 'emHints'].forEach((id) => $(id).addEventListener('click', () => { closeMenus(); hintsOn = !hintsOn; setHints(hintsOn); }));
-  $('epNew').addEventListener('click', async () => {
-    const name = await promptBox('話の名前', `第${episodes.length + 1}話`);
+  // ページをまとめただけの話（ネームを使わない）：1〜4の工程は飛ばして「整える」から
+  function epPlain(e) { const n = e.nemu; return e.pages.length > 0 && !(n && (n.setting.trim() || n.pages.length || n.chars.length || nmPlanHas(n))); }
+  function epDone(e) {
+    const n = e.nemu, pages = epPages(e), pn = epPanels(e);
+    return {
+      1: !!(n && n.setting.trim()), 2: !!n && ['ok', 'skip'].includes(nmPlanState(n)), 3: !!n && n.pages.length > 0 && nmBuiltAlive(n).length > 0,
+      4: pn.all > 0 && pn.has === pn.all, 5: e.fl.tidy && pages.length > 0, 6: e.fl.out > 0 && pages.length > 0 && !pages.some((p) => (p.updatedAt || 0) > e.fl.out),
+    };
+  }
+  function epDoneCount(e) { return Object.values(epDone(e)).filter(Boolean).length; }
+  function epNext(e) {
+    const d = epDone(e), n = e.nemu;
+    if (epPlain(e)) return d[5] ? 6 : 5;
+    if (n && n.pages.length) return !d[3] ? 3 : !d[4] ? 4 : !d[5] ? 5 : 6; // ネームがあるときは、設計がなくても先へ（前の版のネーム）
+    return !d[1] ? 1 : !d[2] ? 2 : 3;
+  }
+  $('goManga').addEventListener('click', async () => {
+    const name = await promptBox('漫画の名前', `第${episodes.length + 1}話`, 'あとから変えられます。');
     if (!name) return;
     const e = normEp({ id: genId(), name, pages: [], createdAt: Date.now() });
     try { await saveEp(e); } catch (_) { showToast('作れませんでした', true); return; }
-    closeModal('mEps'); openEp(e.id);
+    openEp(e.id);
   });
-  $('epList').addEventListener('click', (e) => { const r = e.target.closest('.lib-row'); if (r && e.target.closest('[data-act="open"]')) { closeModal('mEps'); openEp(r.dataset.id); } });
-
+  let hintsOn = false; try { hintsOn = localStorage.getItem(LS_HINTS) === 'on'; } catch (_) { /* しまったまま */ }
+  setHints(hintsOn, true);
+  ['miHints', 'emHints'].forEach((id) => $(id).addEventListener('click', () => { closeMenus(); hintsOn = !hintsOn; setHints(hintsOn); }));
   function curEp() { return episodes.find((e) => e.id === epId) || null; }
-  function openEp(id) { epId = id; if (!curEp()) return; $('ePickBox').hidden = true; disarm($('eDel')); renderEp(); openModal('mEp'); }
+  function openEp(id, step) {
+    epId = id; const e = curEp(); if (!e) return;
+    nmReset(); $('ePickBox').hidden = true; $('eOutMsg').innerHTML = ''; disarm($('eDel'));
+    renderFlow(); $('flow').classList.add('is-open'); showNmStep(step || epNext(e));
+  }
+  function renderFlow() { if (!curEp()) return; renderEp(); renderNemu(); }
+  async function flowClose() {
+    if (document.activeElement && $('flow').contains(document.activeElement)) document.activeElement.blur(); // 書いている途中の欄を保存してから
+    await nmSaveSetting();
+    $('flow').classList.remove('is-open');
+    revokeEpUrls();
+    await loadProjects();
+  }
+  $('flBack').addEventListener('click', flowClose);
+  // 下に固定の［戻る］［次へ］。進めないときは、押すと理由を出す
+  function flNextState(e) {
+    const n = nmEp().nemu, pages = epPages(e), pn = epPanels(e), empty = pn.all - pn.has;
+    if (nmStep === 1) return { t: '次へ：設計', lock: $('nmSetting').value.trim() ? '' : 'あらすじを書くと進めます' };
+    if (nmStep === 2) {
+      const st = nmPlanState(n);
+      if (st === 'ok' || st === 'skip') return { t: '次へ：ネーム' };
+      return { t: 'この設計で次へ', lock: st === 'none' ? '設計を読み込むか、「設計を使わずに進める」に印を付けます' : '', go: nmApprovePlan };
+    }
+    if (nmStep === 3) {
+      if (!n.pages.length) return { t: '次へ：絵', lock: 'ネームを読み込むと進めます' };
+      return nmBuiltAlive(n).length ? { t: '次へ：絵' } : { t: 'ページを作って次へ', go: nmBuildPages };
+    }
+    if (nmStep === 4) return { t: '次へ：整える', lock: pages.length ? '' : '「3 ネーム」でページを作ると進めます', note: empty ? `絵のないコマ：${empty}` : '' };
+    return { t: '次へ：書き出す', lock: pages.length ? '' : 'ページを足すと進めます', note: empty ? `絵のないコマ：${empty}` : '',
+      go: async () => { if (!e.fl.tidy) await epUpdate((x) => { x.fl.tidy = true; }); showNmStep(6); } };
+  }
+  function flFirst(e) { return epPlain(e) ? 5 : 1; }
+  function renderFlNav() {
+    const e = curEp(); if (!e) return;
+    const d = epDone(e);
+    $('nmSteps').querySelectorAll('button').forEach((b) => {
+      const k = +b.dataset.step; b.classList.toggle('is-on', k === nmStep); b.classList.toggle('is-done', !!d[k]);
+      if (k === nmStep) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+    $('flPrev').textContent = nmStep <= flFirst(e) ? 'やめる' : `戻る：${FL_NAMES[nmStep - 1]}`;
+    $('flNext').hidden = nmStep === 6; $('flOut').hidden = nmStep !== 6;
+    const x = nmStep === 6 ? { t: '' } : flNextState(e);
+    $('flNext').textContent = x.t; $('flNext').classList.toggle('is-locked', !!x.lock); $('flNext').setAttribute('aria-disabled', x.lock ? 'true' : 'false');
+    $('flWhy').textContent = x.lock || x.note || '';
+    const pn = epPanels(e);
+    $('nmImgCount').textContent = pn.all ? `絵の入ったコマ：${pn.has} / ${pn.all}` : '';
+  }
+  let flBusy = false; // 続けて押しても1回だけ
+  $('flNext').addEventListener('click', async () => {
+    const e = curEp(); if (!e || flBusy) return;
+    const x = flNextState(e);
+    if (x.lock) { showToast(x.lock, true); return; }
+    flBusy = true;
+    try { if (x.go) await x.go(); else showNmStep(nmStep + 1); } finally { flBusy = false; }
+  });
+  $('flPrev').addEventListener('click', () => { const e = curEp(); if (!e || nmStep <= flFirst(e)) flowClose(); else showNmStep(nmStep - 1); });
+  $('flManual').addEventListener('click', () => showNmStep(5));
   function renderEp() {
     const e = curEp(); if (!e) return;
     revokeEpUrls();
-    $('eTitle').textContent = e.name; $('eOutTitle').textContent = `まとめて書き出す：${e.name}`;
-    const pages = e.pages.map((id) => projects.find((p) => p.id === id)).filter(Boolean);
-    $('eCount').textContent = `（${pages.length}）`;
-    $('ePages').innerHTML = pages.length ? pages.map((p, i) => `<div class="lib-row" data-id="${esc(p.id)}"><div class="lr-img">${thumbHtml(p)}</div>
-      <div class="lr-main"><div class="lr-name">p${i + 1}　${esc(p.name)}</div><div class="lr-sub">${p.W}×${p.H}${(p.layers || []).some((L) => L && L.type === 'mosaic') ? '・<span style="color:var(--amber)">モザイク・効果あり</span>' : ''}</div></div>
-      <div class="lr-actions"><button class="btn small" type="button" data-act="up" ${i ? '' : 'disabled'}>↑</button><button class="btn small" type="button" data-act="down" ${i < pages.length - 1 ? '' : 'disabled'}>↓</button><button class="btn small" type="button" data-act="edit">開く</button><button class="btn small" type="button" data-act="out">外す</button></div></div>`).join('')
-      : '<div class="field-hint">まだページがありません。下のボタンで足します。</div>';
+    $('eTitle').textContent = e.name;
+    const pages = epPages(e);
+    $('eCount').textContent = pages.length ? `（${pages.length} ページ）` : '';
+    $('ePages').innerHTML = pages.length ? '<div class="ep-grid">' + pages.map((p, i) => `<div class="proj-card" data-id="${esc(p.id)}">
+      <button class="proj-thumb" type="button" data-act="edit" aria-label="p${i + 1} を編集">${thumbHtml(p) || '<span class="no-thumb">（見本なし）</span>'}</button>
+      <div class="proj-meta"><div class="pm-main"><div class="pm-name">p${i + 1}</div>${(p.layers || []).some((L) => L && L.type === 'mosaic') ? '<div class="pm-sub" style="color:var(--amber)">モザイクあり</div>' : ''}</div>
+      <div class="ep-acts"><button class="icon-btn" type="button" data-act="up" title="前へ" aria-label="前へ" ${i ? '' : 'disabled'}>←</button><button class="icon-btn" type="button" data-act="down" title="後ろへ" aria-label="後ろへ" ${i < pages.length - 1 ? '' : 'disabled'}>→</button><button class="icon-btn" type="button" data-act="menu" title="名前・複製・外す・削除" aria-label="メニュー">…</button></div></div></div>`).join('') + '</div>'
+      : '<div class="field-hint" id="ePagesEmpty">まだページがありません。下のボタンで足します。</div>';
     // ページ番号
     $('eNbOn').checked = e.nb.on; setVal('eNbStart', e.nb.start); $('eNbSize').value = e.nb.size; $('eNbSizeV').textContent = e.nb.size.toFixed(1) + '%'; $('eNbColor').value = e.nb.color;
     $('eNbPos').querySelectorAll('.btn').forEach((b) => b.classList.toggle('is-on', b.dataset.v === e.nb.pos));
@@ -7038,9 +7375,9 @@
     $('eCheckList').textContent = fxPages.length ? `モザイク・効果のあるページ：${fxPages.join('・')}。まとめての書き出しでは拡大して見せられないので、それぞれのページを開いて［書き出す］の画面で確かめてください。` : '';
     $('eConfirm').checked = false;
     $('eOutInfo').textContent = o.fmt === 'long' ? '縦に長すぎるときは、いくつかの画像に分けて ZIP にします（1枚の高さは 16000px まで）。' : o.fmt === 'pdf' ? '1ページずつの PDF です。長い辺が 2400px を超えるページは 350dpi、それ以外は 96dpi の大きさにします。' : '';
-    updEpButtons();
+    updEpButtons(); renderFlNav();
   }
-  function updEpSign() { $('eSign').checked = hasSign() && sign.on; $('eSign').disabled = !hasSign(); $('eSignLabel').textContent = hasSign() ? `各ページに署名を入れる（${sign.text}）` : '署名なし（☰「書き出しの署名」で決められます）'; }
+  function updEpSign() { $('eSign').checked = hasSign() && sign.on; $('eSign').disabled = !hasSign(); $('eSignLabel').textContent = hasSign() ? `各ページに署名を入れる（${sign.text}）` : '署名なし（最初の画面の「準備と設定」→「書き出しの署名」で決められます）'; }
   function updEpButtons() {
     const e = curEp(), locked = !$('eCheckBox').hidden && !$('eConfirm').checked, empty = !e || !e.pages.some((id) => projects.some((p) => p.id === id));
     $('eSave').disabled = $('eShare').disabled = locked || empty;
@@ -7048,35 +7385,30 @@
   $('eConfirm').addEventListener('change', updEpButtons);
   async function epUpdate(fn, rerender) { const e = curEp(); if (!e) return; fn(e); try { await saveEp(e); } catch (_) { showToast('保存できませんでした', true); } if (rerender !== false) renderEp(); }
   $('ePages').addEventListener('click', async (ev) => {
-    const b = ev.target.closest('[data-act]'), r = ev.target.closest('.lib-row'); if (!b || !r) return;
+    const b = ev.target.closest('[data-act]'), r = ev.target.closest('[data-id]'); if (!b || !r) return;
     const id = r.dataset.id;
-    if (b.dataset.act === 'edit') { closeModal('mEp'); await openEditor(id); return; }
+    if (b.dataset.act === 'edit') { await openEditor(id); return; }
+    if (b.dataset.act === 'menu') { openProjMenu(id); return; }
     await epUpdate((e) => {
       const i = e.pages.indexOf(id); if (i < 0) return;
       if (b.dataset.act === 'up' && i > 0) [e.pages[i - 1], e.pages[i]] = [e.pages[i], e.pages[i - 1]];
       if (b.dataset.act === 'down' && i < e.pages.length - 1) [e.pages[i + 1], e.pages[i]] = [e.pages[i], e.pages[i + 1]];
-      if (b.dataset.act === 'out') e.pages.splice(i, 1);
     });
-    if (b.dataset.act === 'out') showToast('話から外しました（ページは消えていません）');
-    renderList();
   });
-  $('eRename').addEventListener('click', async () => {
+  $('eTitle').addEventListener('click', async () => {
     const e = curEp(); if (!e) return;
-    const name = await promptBox('話の名前', e.name); if (!name) return;
+    const name = await promptBox('漫画の名前', e.name); if (!name) return;
     await epUpdate((x) => { x.name = name; }); renderList();
   });
-  $('eDel').addEventListener('click', () => armTwice($('eDel'), 'もう一度で削除（ページは残る）', async () => {
-    try { await delOne(wdb, S_EPS, epId); } catch (_) { showToast('削除できませんでした', true); return; }
-    await loadEpisodes(); closeModal('mEp'); renderList(); renderEps(); openModal('mEps');
-    showToast('話を削除しました（ページはそのまま残っています）');
-  }));
-  $('eOutOpen').addEventListener('click', () => {
+  $('eDel').addEventListener('click', () => armTwice($('eDel'), 'もう一度で削除（ページは作品として残る）', async () => {
     const e = curEp(); if (!e) return;
-    if (!e.pages.some((id) => projects.some((p) => p.id === id))) { showToast('まだページがありません', true); return; }
-    renderEp(); closeModal('mEp'); openModal('mEpOut');
-  });
-  $('eOutBack').addEventListener('click', () => { closeModal('mEpOut'); renderEp(); openModal('mEp'); });
-  $('eAddNew').addEventListener('click', () => { pendingEp = epId; closeModal('mEp'); openMangaMaker(); });
+    const n = e.nemu;
+    if (n && (n.setting.trim() || n.pages.length) && !(await confirmBox(`「${e.name}」のあらすじ・設計・ネームを削除しますか？\n作ったページは、1枚ずつの作品として最初の画面に残ります。元に戻せません。`, '削除する'))) return;
+    try { await delOne(wdb, S_EPS, epId); } catch (_) { showToast('削除できませんでした', true); return; }
+    await flowClose();
+    showToast('漫画を削除しました（ページは作品として残っています）');
+  }));
+  $('eAddNew').addEventListener('click', () => { pendingEp = epId; openMangaMaker(); });
   $('eAddPick').addEventListener('click', () => {
     const e = curEp(); if (!e) return;
     const rest = projects.filter((p) => !e.pages.includes(p.id));
@@ -7534,7 +7866,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     if (!j) return { errs, warns };
     const ps = Array.isArray(j.pages) ? j.pages : [];
     if (!ps.length) return { errs: ['pages（ページの並び）がありません'], warns };
-    if (ps.some((p) => p && Array.isArray(p.panels))) return { errs: ['これはネームの答えです。「依頼」のタブで読み込んでください'], warns };
+    if (ps.some((p) => p && Array.isArray(p.panels))) return { errs: ['これはネームの答えです。「3 ネーム」で読み込んでください'], warns };
     if (ps.length > NM_MAX.planPages) warns.push(`ページが多いので ${NM_MAX.planPages} ページまでにしました`);
     const pages = ps.slice(0, NM_MAX.planPages).map((p, i) => normPlanPage(p, (m) => warns.push(m), `p${i + 1}`));
     if (!pages.some((p) => p.core)) return { errs: ['ページの狙い（core）がありません'], warns };
@@ -7545,7 +7877,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
   function nmParse(text) {
     const { j, errs, warns } = nmJsonOf(text);
     if (!j) return { errs, warns };
-    if (Array.isArray(j.pages) && j.pages.length && j.pages.every((p) => p && !Array.isArray(p) && !p.panels && p.core)) return { errs: ['これは話の設計の答えです。「設計」のタブで読み込んでください'], warns };
+    if (Array.isArray(j.pages) && j.pages.length && j.pages.every((p) => p && !Array.isArray(p) && !p.panels && p.core)) return { errs: ['これは話の設計の答えです。「2 設計」で読み込んでください'], warns };
     const rawPages = Array.isArray(j.pages) ? j.pages : null;
     if (!rawPages || !rawPages.length) return { errs: ['pages（ページの並び）がありません'], warns };
     if (rawPages.length > NM_MAX.pages) warns.push(`ページが多いので ${NM_MAX.pages} ページまでにしました`);
@@ -7574,33 +7906,28 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     try { await saveEp(e); } catch (_) { showToast('保存できませんでした', true); }
     if (rerender !== false) renderNemu();
   }
-  // ネームの画面のタブ（1 設定・2 設計・3 依頼・読み込み・4 ネーム・5 画像）。2026-12-02、設計は 2026-12-28
+  // 工程の画面（1 話・2 設計・3 ネーム・4 絵・5 整える・6 書き出す）。1つの画面には1つの工程だけ出す
   let nmStep = 1;
-  function showNmStep(n, scroll) {
-    nmStep = clamp(Math.round(n) || 1, 1, 5);
+  function showNmStep(n) {
+    nmStep = clamp(Math.round(n) || 1, 1, 6);
     $('nmReqView').hidden = true;
-    document.querySelectorAll('#mNm .nm-step').forEach((el) => { el.hidden = +el.dataset.step !== nmStep; });
-    $('nmSteps').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', +b.dataset.step === nmStep));
-    if (nmStep === 5 && !$('nmPrompts').hidden) renderNmPrompts();
-    if (scroll !== false) { const m = $('mNm').querySelector('.modal'); if (m) m.scrollTop = 0; }
+    document.querySelectorAll('#flow .nm-step').forEach((el) => { el.hidden = +el.dataset.step !== nmStep; });
+    const e = nmEp();
+    if (e && nmStep === 2) $('nmPlBox').open = !nmPlanHas(e.nemu);
+    if (e && nmStep === 3) $('nmReqBox').open = !e.nemu.pages.length;
+    if (e && nmStep === 4 && e.nemu.pages.length) renderNmPrompts();
+    if (nmStep !== 6) $('eOutMsg').innerHTML = '';
+    renderFlNav();
+    $('flBody').scrollTop = 0;
   }
-  function nmStepDone(e) { // どこまで済んだか（タブに印を付ける）
-    const n = e.nemu;
-    return { 1: !!n.setting.trim(), 2: ['ok', 'skip'].includes(nmPlanState(n)), 3: n.pages.length > 0, 4: nmBuiltAlive(n).length > 0 };
-  }
-  function nmFirstStep(e) { const d = nmStepDone(e); return !d[1] ? 1 : d[4] ? 5 : d[3] ? 4 : !d[2] ? 2 : 3; } // ネームがあるときは、設計がなくても先へ（前の版のネーム）
   $('nmSteps').addEventListener('click', (ev) => { const b = ev.target.closest('[data-step]'); if (b) showNmStep(+b.dataset.step); });
-  $('mNm').addEventListener('click', (ev) => { const b = ev.target.closest('[data-next]'); if (b) showNmStep(+b.dataset.next); });
-  function openNemu() {
-    const e = nmEp(); if (!e) return;
-    nmEdit = null; nmLast = null; $('nmPrompts').hidden = true; $('nmImgMsg').innerHTML = ''; $('nmSyncMsg').innerHTML = ''; delete $('nmSize').dataset.touched;
+  function nmReset() { // ほかの漫画を開いたときに、前の漫画の貼り付け欄や知らせを残さない
+    nmEdit = null; nmLast = null; $('nmPrompts').hidden = true; $('nmPrompts').innerHTML = ''; $('nmImgMsg').innerHTML = ''; $('nmSyncMsg').innerHTML = ''; delete $('nmSize').dataset.touched;
     $('nmPaste').value = ''; $('nmMsg').innerHTML = ''; $('nmFix').hidden = true; $('nmReqView').hidden = true; $('nmMsBox').hidden = true; $('nmPlPaste').value = ''; $('nmPlMsg').innerHTML = '';
-    closeModal('mEp'); renderNemu(); showNmStep(nmFirstStep(e)); openModal('mNm');
   }
   function renderNemu() {
     const e = nmEp(); if (!e) return;
     const n = e.nemu;
-    $('nmTitle').textContent = `ネーム：${e.name}`;
     setVal('nmSetting', n.setting);
     $('nmSetCount').textContent = `${n.setting.length.toLocaleString()} 字`;
     $('nmSrc').textContent = n.src ? `MANUSCRIPT「${n.src.title}」から読み込み（${fmtDate(n.src.at)}）。MANUSCRIPT を直しても、ここは自動では変わりません。` : '';
@@ -7611,6 +7938,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     $('nmUndo').hidden = !e.nemuPrev;
     renderNmChars(n); renderNmPlan(n); renderNmList(n); renderNmBuild(e); renderNmPlanState(e);
     if (!$('nmPrompts').hidden) renderNmPrompts();
+    renderFlNav();
   }
   function renderNmPlan(n) {
     const box = $('nmPlBody');
@@ -7630,17 +7958,17 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
       ${n.chars.some((c) => c.name) ? n.chars.map((c, i) => c.name ? `<div class="p-lab-row">${esc(c.name)}</div>${ta('act', c.act, '例：緊張すると袖を握る。うれしいときは目をそらして早口になる', NM_MAX.act, `data-c="${i}"`)}` : '').join('') : '<div class="p-hint" id="nmPlNoChar">人物がまだいません。「設定」のタブのキャラクター表に足すと、ここで書けます。</div>'}`;
   }
   function renderNmPlanState(e) { // 設計の承認の様子・ネームが古い知らせ・タブの印
+    if (!e) return;
     const n = e.nemu, st = nmPlanState(n), errs = nmPlanErrs(n);
     const why = errs.length ? '　' + errs.join('。') + '。' : '';
     const msg = { skip: '設計を使わずに進めます。', none: '設計がまだありません。', draft: '承認前の設計です。読んで、よければ［この設計で進める］を押してください。' + why, ok: 'この設計で進めます。', changed: '承認のあとで、設定・ページ数・設計・演技メモのどれかが変わりました。もう一度［この設計で進める］を押してください。' + why }[st];
     const okCls = st === 'ok' || st === 'skip';
     $('nmPlState').textContent = msg; $('nmPlState').classList.toggle('is-ok', okCls);
-    $('nmReqState').textContent = okCls ? `${st === 'ok' ? '承認した設計を依頼文に入れます' : '設計を使わない依頼文です'}（${n.opt.pages} ページ）。` : msg + '「設計」のタブで決めると、依頼文をコピーできます。';
+    $('nmReqState').textContent = okCls ? `${st === 'ok' ? '承認した設計を依頼文に入れます' : '設計を使わない依頼文です'}（${n.opt.pages} ページ）。` : msg + '「2 設計」で決めると、依頼文をコピーできます。';
     $('nmReqState').classList.toggle('is-ok', okCls);
-    $('nmPlSkip').checked = n.plan.skip; $('nmPlOk').disabled = n.plan.skip || st === 'none';
+    $('nmPlSkip').checked = n.plan.skip; $('nmPlSum').textContent = nmPlanHas(n) ? 'AI に設計を作り直してもらう' : 'AI に設計を作ってもらう';
     $('nmStale').hidden = !(n.pages.length && n.planSig && !n.plan.skip && n.planSig !== nmPlanSig(n));
-    const done = nmStepDone(e);
-    $('nmSteps').querySelectorAll('button').forEach((b) => b.classList.toggle('is-done', !!done[b.dataset.step]));
+    renderFlNav();
   }
   function renderNmChars(n) {
     const box = $('nmChars');
@@ -7680,7 +8008,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
         ${k.sfx.length ? `<div class="nm-meta">効果音：${esc(k.sfx.join('、'))}</div>` : ''}
         <div class="nm-prompt">${esc(nmPrompt(n, k).pos)}</div></div>`).join('')}
     </div>`).join('') + '<div class="p-row"><button class="btn small" type="button" data-act="padd">＋ ページを足す</button></div>'
-      : '<div class="field-hint">まだネームがありません。「依頼」のタブの依頼文を LLM に渡し、答えを貼って［読み込む］。</div>';
+      : '<div class="field-hint">まだネームがありません。上の手順で読み込みます。</div>';
   }
   function nmOpts(map, v) { return Object.keys(map).map((k) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(map[k])}</option>`).join(''); }
   function nmEditHtml(k, pi, ki) {
@@ -7731,10 +8059,17 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     showToast('コピーできませんでした。下に出した文を選んでコピーしてください', true);
   }
 
-  $('eNemu').addEventListener('click', openNemu);
-  $('nmBack').addEventListener('click', () => { closeModal('mNm'); renderEp(); openModal('mEp'); });
-  $('nmSetting').addEventListener('input', () => { $('nmSetCount').textContent = `${$('nmSetting').value.length.toLocaleString()} 字`; });
-  $('nmSetting').addEventListener('change', () => nmSave((n) => { n.setting = $('nmSetting').value.slice(0, NM_MAX.setting); }, false).then(() => renderNmPlanState(nmEp())));
+  $('nmSetting').addEventListener('input', () => { $('nmSetCount').textContent = `${$('nmSetting').value.length.toLocaleString()} 字`; renderFlNav(); });
+  // 打っている途中も保存する（書きかけのままアプリを閉じても残る）
+  let nmSetTimer = null;
+  function nmSaveSetting() {
+    clearTimeout(nmSetTimer); nmSetTimer = null;
+    const e = curEp(), v = $('nmSetting').value.slice(0, NM_MAX.setting);
+    if (!e || !flowOpen() || (e.nemu ? e.nemu.setting : '') === v) return Promise.resolve();
+    return nmSave((n) => { n.setting = v; }, false).then(() => renderNmPlanState(nmEp()));
+  }
+  $('nmSetting').addEventListener('input', () => { clearTimeout(nmSetTimer); nmSetTimer = setTimeout(nmSaveSetting, 800); });
+  $('nmSetting').addEventListener('change', nmSaveSetting);
   $('nmPages').addEventListener('change', () => nmSave((n) => {
     n.opt.pages = Math.round(num($('nmPages').value, 8, 1, 40));
     const ps = n.plan.pages; if (!ps.length) return; // 設計があるとき：足りない分は空のページを足し、多い分は後ろの空のページだけ減らす（書いたものは消さない）
@@ -7744,7 +8079,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
   // 話の設計（2026-12-28）
   $('nmPlReq').addEventListener('click', () => {
     const e = nmEp(); if (!e) return;
-    if (!e.nemu.setting.trim()) { showToast('先に「設定」のタブで、設定・プロットを書いてください', true); return; }
+    if (!e.nemu.setting.trim()) { showToast('先に「1 話」で、あらすじを書いてください', true); return; }
     nmCopy(nmPlanRequestText(e), '設計の依頼文');
   });
   $('nmPlLoad').addEventListener('click', async () => {
@@ -7762,7 +8097,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
         else if (n.chars.length < NM_MAX.chars) n.chars.push(c);
       });
     }, true, true);
-    $('nmPlPaste').value = '';
+    $('nmPlPaste').value = ''; $('nmPlBox').open = false; $('flBody').scrollTop = 0;
     $('nmPlMsg').innerHTML = `<div class="nm-ok">${r.data.pages.length} ページの設計を読み込みました。</div>` + list(r.warns, '');
   });
   $('nmPlClip').hidden = !(navigator.clipboard && navigator.clipboard.readText);
@@ -7792,12 +8127,14 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     else if (act === 'add') nmSave((n) => { if (n.plan.pages.length < NM_MAX.planPages) { n.plan.pages.push(normPlanPage({})); n.opt.pages = n.plan.pages.length; } else showToast(`ページは ${NM_MAX.planPages} までです`, true); });
     else if (act === 'del') { const i = +b.closest('.nm-plan').dataset.i; armTwice(b, 'もう一度で消す', () => nmSave((n) => { n.plan.pages.splice(i, 1); if (n.plan.pages.length) n.opt.pages = n.plan.pages.length; })); }
   });
-  $('nmPlOk').addEventListener('click', () => {
+  async function nmApprovePlan() {
     const e = nmEp(); if (!e) return;
     const errs = nmPlanErrs(e.nemu);
     if (errs.length) { showToast('まだ進めません。' + errs[0], true); return; }
-    nmSave((n) => { n.plan.okSig = nmPlanSig(n); }).then(() => { showNmStep(3); showToast('設計を承認しました。次はネームの依頼文です'); });
-  });
+    await nmSave((n) => { n.plan.okSig = nmPlanSig(n); });
+    showNmStep(3);
+  }
+  $('nmReAsk').addEventListener('click', () => { $('nmReqBox').open = true; $('nmReqBox').scrollIntoView({ block: 'start' }); });
   $('nmPlSkip').addEventListener('change', () => nmSave((n) => { n.plan.skip = $('nmPlSkip').checked; }));
   $('nmStaleOk').addEventListener('click', () => nmSave((n) => { n.planSig = nmPlanSig(n); }));
   $('nmPer').addEventListener('change', () => nmSave((n) => { n.opt.per = NM_PER.includes($('nmPer').value) ? $('nmPer').value : '4〜5'; }, false));
@@ -7815,7 +8152,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     const n = e.nemu; n.setting = $('nmSetting').value.slice(0, NM_MAX.setting);
     if (!n.setting.trim()) { showToast('先に設定・プロットを書いてください', true); showNmStep(1); $('nmSetting').focus(); return; }
     const st = nmPlanState(n);
-    if (st !== 'ok' && st !== 'skip') { renderNmPlanState(e); showNmStep(2); showToast(st === 'none' ? '先に話の設計を作ってください（使わないときは［設計を使わない］に印）' : '設計を確かめて［この設計で進める］を押してください', true); return; }
+    if (st !== 'ok' && st !== 'skip') { renderNmPlanState(e); showNmStep(2); showToast(st === 'none' ? '先に話の設計を作ってください（使わないときは「設計を使わずに進める」に印）' : '設計を確かめて［この設計で次へ］を押してください', true); return; }
     nmSave((x) => { x.plan.reqSig = st === 'ok' ? nmPlanSig(x) : ''; }, false).then(() => nmCopy(nmRequestText(e), '依頼文'));
   });
   $('nmFix').addEventListener('click', () => { const e = nmEp(); if (e && nmLast) nmCopy(nmFixText(e, nmLast.errs.length ? nmLast.errs : nmLast.warns, $('nmPaste').value), '出し直しの依頼文'); });
@@ -7845,7 +8182,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     $('nmMsg').innerHTML = `<div class="nm-ok">${r.data.pages.length} ページ・${total} コマを読み込みました。</div>` + (r.warns.length ? '<div class="field-hint">気になったところ（読み込みはしています）：</div>' + list(r.warns, '') : '');
     $('nmFix').hidden = !r.warns.length;
     $('nmPaste').value = '';
-    if (!r.warns.length) { showNmStep(4); showToast(`${r.data.pages.length} ページのネームを読み込みました`); }
+    if (!r.warns.length) { $('nmReqBox').open = false; $('flBody').scrollTop = 0; }
   });
   // 貼り付けボタン（2026-11-28）：クリップボードの文を欄に入れて、そのまま読み込む（置き換えるときは読み込む側で確かめる）
   $('nmClipLoad').hidden = !(navigator.clipboard && navigator.clipboard.readText);
@@ -8056,20 +8393,22 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     if (!sel.dataset.touched) sel.value = (match && match[0]) || 'web';
     $('nmBuildBox').hidden = !n.pages.length;
     const alive = nmBuiltAlive(n);
-    $('nmBuildInfo').textContent = alive.length ? `前に作ったページ：${alive.length} ページ（${fmtDate(n.built.at)}）。作り直すと、それらは話から外します（ページは一覧に残ります）。` : '';
+    $('nmBuildInfo').textContent = alive.length ? `前に作ったページ：${alive.length} ページ（${fmtDate(n.built.at)}）。作り直すと、それらはこの漫画から外します（作品としては残ります）。` : '';
     $('nmImgBox').hidden = !alive.length;
-    $('nmSync').hidden = $('nmSyncHint').hidden = !alive.length;
+    $('nmReBox').hidden = $('nmSyncHint').hidden = !alive.length;
+    $('nmReqSum').textContent = n.pages.length ? 'AI にネームを作り直してもらう' : 'AI にネームを作ってもらう';
     $('nmPromptBox').hidden = !n.pages.length;
     $('nmStep4Empty').hidden = !!n.pages.length; $('nmImgEmpty').hidden = !n.pages.length || !!alive.length;
     renderNmPromptOpts(n);
   }
   $('nmSize').addEventListener('change', () => { $('nmSize').dataset.touched = '1'; });
-  $('nmBuild').addEventListener('click', async () => {
+  $('nmBuild').addEventListener('click', () => nmBuildPages());
+  async function nmBuildPages() {
     const e = nmEp(); if (!e || !e.nemu.pages.length) return;
     const n = e.nemu, alive = nmBuiltAlive(n);
     const o = PAGE_SIZES.find((x) => x[0] === $('nmSize').value) || PAGE_SIZES[0], W = o[2], H = o[3];
     const opt = { bubbles: $('nmOptBub').checked, vertical: $('nmOptVert').checked, sfx: $('nmOptSfx').checked, fx: $('nmOptFx').checked };
-    const msg = `ネーム（${n.pages.length} ページ）から、${o[1]} のページを作って「${e.name}」の最後に足します。` + (alive.length ? `前にネームから作ったページ（${alive.length} ページ）は、話から外します（ページそのものは一覧に残るので、要らなければ一覧から削除してください）。` : '');
+    const msg = `ネーム（${n.pages.length} ページ）から、${o[1]} のページを作って「${e.name}」の最後に足します。` + (alive.length ? `前にネームから作ったページ（${alive.length} ページ）は、この漫画から外します（ページそのものは一覧に残るので、要らなければ一覧から削除してください）。` : '');
     if (!(await confirmBox(msg, '作る', true))) return;
     busy(true, 'ページを作っています…');
     const made = [], cuts = [];
@@ -8097,9 +8436,11 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     } catch (err) { showToast('作れませんでした：' + (err && err.message || err), true); }
     finally { busy(false); }
     renderNemu();
-    if (made.length) showNmStep(5);
-    if (made.length) showToast(`${made.length} ページ作りました。「画像」のタブでプロンプトをコピーして画像を作り、ファイル名でまとめて入れます` + (cuts.length ? `（${cuts.join('・')} は重ねられる数（${MAX_LAYERS}）を超えた分を省きました）` : ''));
-  });
+    if (made.length) {
+      showNmStep(4);
+      showToast(`${made.length} ページ作りました` + (cuts.length ? `（${cuts.join('・')} は重ねられる数（${MAX_LAYERS}）を超えた分を省きました）` : ''));
+    }
+  }
 
   /* ---- 6. ネームの直しを、作ったページに写す（2026-12-02）----
      作ったときの記録（map）と今のネームを比べ、変わったセリフ・効果音・効果線だけを写す。ページで直した文字や動かした位置は、
@@ -8417,12 +8758,12 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     nmRowsCache = await nmPromptRows(e);
     const model = nmEp().nemu.opt.model, wai = model === 'wai';
     $('nmPrompts').innerHTML = `<div class="field-hint">${esc(nmModelHint(model))}</div>` + nmRowsCache.map((r, i) => `<div class="nm-panel" data-i="${i}">
-      <div class="nm-ph"><b>${r.pi + 1}-${r.ki + 1}</b> ${esc(r.file)}・${esc(r.res)}${(() => { const x = [wai ? r.ratio : '', r.size ? 'コマ ' + r.size : ''].filter(Boolean); return x.length ? esc('（' + x.join('・') + '）') : ''; })()}<span class="spacer"></span><button class="btn small primary" type="button" data-act="pos">プロンプト</button>${wai ? '<button class="btn small" type="button" data-act="neg">ネガティブ</button>' : ''}</div>
+      <div class="nm-ph"><b>${r.pi + 1}-${r.ki + 1}</b> ${esc(r.file)}・${esc(r.res)}${(() => { const x = [wai ? r.ratio : '', r.size ? 'コマ ' + r.size : ''].filter(Boolean); return x.length ? esc('（' + x.join('・') + '）') : ''; })()}<span class="spacer"></span><button class="btn small" type="button" data-act="pos">プロンプト</button>${wai ? '<button class="btn small" type="button" data-act="neg">ネガティブ</button>' : ''}</div>
       ${r.scene ? `<div class="nm-meta">${esc(r.scene)}</div>` : ''}
       ${r.warns.length ? `<div class="nm-meta" style="color:var(--amber)">⚠ ${esc(r.warns.join('／'))}</div>` : ''}
       <div class="nm-prompt">${esc(r.pos) || '（プロンプトなし）'}</div>
       ${wai ? `<div class="nm-prompt" style="opacity:.75">ネガティブ：${esc(r.neg)}</div>` : ''}</div>`).join('');
-    $('nmPrompts').hidden = false;
+    $('nmPrompts').hidden = false; $('nmPromptShow').textContent = '一覧を閉じる';
   }
   function nmModelHint(model) {
     if (model === 'grok') return 'Grok Imagine：英文のプロンプトをそのまま貼ります。比率は Grok の画面で、ここに出した比率を選んでください（シリーズはそろえる）。直したいときは新しく作るより「変える所 → 同じに保つ物」の順の編集の文で。ネガティブはありません。';
@@ -8440,7 +8781,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     setVal('nmQuality', n.opt.quality); setVal('nmNeg', n.opt.neg); setVal('nmHead', n.opt.head || '');
   }
   async function nmOptSave(fn) { await nmSave(fn, false); renderNmPromptOpts(nmEp().nemu); if (!$('nmPrompts').hidden) renderNmPrompts(); renderNmList(nmEp().nemu); }
-  $('nmPromptShow').addEventListener('click', () => { if (!$('nmPrompts').hidden) { $('nmPrompts').hidden = true; return; } renderNmPrompts(); });
+  $('nmPromptShow').addEventListener('click', () => { if (!$('nmPrompts').hidden) { $('nmPrompts').hidden = true; $('nmPromptShow').textContent = '一覧を見る'; return; } renderNmPrompts(); });
   $('nmHead').addEventListener('change', () => nmOptSave((n) => { n.opt.head = nmTagStr($('nmHead').value, 500); }));
   $('nmQuality').addEventListener('change', () => nmOptSave((n) => { n.opt.quality = nmTagStr($('nmQuality').value, 300); }));
   $('nmNeg').addEventListener('change', () => nmOptSave((n) => { n.opt.neg = nmTagStr($('nmNeg').value, 1000); }));
@@ -8474,8 +8815,9 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     return m ? { pi: +m[1] - 1, ki: +m[2] - 1 } : null;
   }
   $('nmImgPick').addEventListener('click', () => $('nmImgFile').click());
-  $('nmImgFile').addEventListener('change', async (ev) => {
-    const files = [...(ev.target.files || [])].slice(0, 300); ev.target.value = '';
+  $('nmImgFile').addEventListener('change', (ev) => { const files = [...(ev.target.files || [])]; ev.target.value = ''; return nmPutImages(files); });
+  async function nmPutImages(all) {
+    const files = all.slice(0, 300);
     const e = nmEp(); if (!e || !files.length) return;
     const n = e.nemu, built = n.built ? n.built.pages : [];
     const plan = [], skip = [];
@@ -8525,8 +8867,8 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     } catch (err) { showToast('入れられませんでした：' + (err && err.message || err), true); }
     finally { busy(false); }
     $('nmImgMsg').innerHTML = `<div class="nm-ok">${ok} 枚入れました。</div>` + (skip.length ? `<ul class="nm-msg">${skip.slice(0, 30).map((s) => `<li>${esc(s)}</li>`).join('')}${skip.length > 30 ? `<li>ほか ${skip.length - 30} 件</li>` : ''}</ul>` : '');
-    if (ok) showToast(`${ok} 枚入れました。話の画面からページを開いて、位置や吹き出しを整えてください`);
-  });
+    if (ok) showToast(`${ok} 枚入れました。位置や吹き出しは「5 整える」で直せます`);
+  }
 
   /* ---- MANUSCRIPT から読み込む（同じ origin の sideops_manuscript を読むだけ。書き換えない・ない DB は作らない） ---- */
   function openMsDb() {
@@ -8719,11 +9061,17 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 15000);
     showToast(`書き出しました（${r.info}・${fmtBytes(r.blob.size)}）`);
+    await epExported(r);
   }));
+  async function epExported(r) {
+    await epUpdate((e) => { e.fl.out = Date.now(); e.fl.tidy = true; });
+    $('eOutMsg').innerHTML = `<div class="nm-ok">できました：${esc(r.name)}（${esc(r.info)}）</div>`;
+  }
   $('eShare').addEventListener('click', () => withEpExport(async (r) => {
     const file = new File([r.blob], r.name, { type: r.blob.type });
     if (!navigator.canShare || !navigator.canShare({ files: [file] })) { showToast('この端末ではこのファイルを共有できません。「書き出す」を使ってください', true); return; }
     await navigator.share({ files: [file] });
+    await epExported(r);
   }));
 
   /* ===================== 端末ごとの設定 ===================== */
