@@ -506,13 +506,21 @@
   .p-more[open] > summary { margin-bottom: 8px; border-style: solid; border-color: var(--d-edge); }
   .p-more[open] > summary::after { content: '▴'; }
   /* ネームの画面のタブ */
-  .nm-steps { position: sticky; top: -18px; z-index: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 4px -4px 12px; padding: 6px 4px;
+  .nm-steps { position: sticky; top: -18px; z-index: 3; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 4px -4px 12px; padding: 6px 4px;
     background: var(--panel); border-bottom: 1px solid var(--d-edge); }
   .nm-steps button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 52px; padding: 6px 2px; border: 0; border-radius: 12px; background: none; color: var(--text-dim); font: 500 11px var(--font-body); cursor: pointer; }
   .nm-steps button b { width: 22px; height: 22px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font: 700 12px var(--font-display); background: rgba(var(--text-rgb), .07); color: var(--text-dim); }
   .nm-steps button.is-done b { background: rgba(var(--cyan-rgb), .18); color: var(--cyan); }
   .nm-steps button.is-on { color: var(--text); background: rgba(var(--cyan-rgb), .1); box-shadow: inset 0 0 0 1px rgba(var(--cyan-rgb), .35); }
   .nm-steps button.is-on b { background: var(--cyan); color: var(--on-accent); }
+  /* 話の設計（2026-12-28） */
+  .nm-plan { border: 1px solid var(--line-soft); border-left: 3px solid var(--cyan-dim); background: var(--bg-alt); padding: 6px 8px; margin-bottom: 6px; }
+  .nm-plan.is-peak { border-left-color: var(--amber); }
+  .nm-plan .p-text { min-height: 40px; font-size: 12px; margin-bottom: 4px; }
+  .nm-state { font-size: 12px; line-height: 1.7; color: var(--text-dim); border-left: 3px solid var(--amber); padding: 4px 10px; margin: 6px 0 10px; }
+  .nm-state.is-ok { border-left-color: var(--cyan); }
+  .nm-core { font-size: 12px; line-height: 1.6; color: var(--text); padding: 2px 8px 6px; }
+  .nm-core b { color: var(--amber); font-weight: 600; }
   .nm-next { display: flex; justify-content: flex-end; margin: 18px 0 4px; }
   /* 説明をしまう（☰「説明を出す」で出す）。id の付いたものは、その時の様子を出す欄なのでしまわない */
   body.hints-off .field-hint:not([id]), body.hints-off .p-hint:not([id]), body.hints-off .note-box:not([id]), body.hints-off .menu-note { display: none !important; }
@@ -967,10 +975,12 @@
     <div class="p-row"><button class="btn small" id="nmBack" type="button">← 話に戻る</button><span class="spacer" style="flex:1"></span><button class="btn small" id="nmUndo" type="button" hidden>ひとつ前に戻す</button></div>
     <nav class="nm-steps" id="nmSteps" aria-label="段階">
       <button type="button" data-step="1"><b>1</b><span>設定</span></button>
-      <button type="button" data-step="2"><b>2</b><span>依頼</span></button>
-      <button type="button" data-step="3"><b>3</b><span>ネーム</span></button>
-      <button type="button" data-step="4"><b>4</b><span>画像</span></button>
+      <button type="button" data-step="2"><b>2</b><span>設計</span></button>
+      <button type="button" data-step="3"><b>3</b><span>依頼</span></button>
+      <button type="button" data-step="4"><b>4</b><span>ネーム</span></button>
+      <button type="button" data-step="5"><b>5</b><span>画像</span></button>
     </nav>
+    <textarea class="p-text" id="nmReqView" rows="6" readonly hidden></textarea>
 
     <section class="nm-step" data-step="1">
     <div class="sub-title at-head"><span>設定・プロット <span id="nmSetCount"></span></span><span class="lh-tools"><button class="btn small" id="nmMs" type="button">MANUSCRIPT から読み込む</button></span></div>
@@ -985,28 +995,44 @@
     <div class="sub-title at-head"><span>キャラクター表（見た目のタグ）</span><span class="lh-tools"><button class="btn small" id="nmCharAdd" type="button">＋ 人物</button></span></div>
     <div class="field-hint">見た目のタグは、どのコマのプロンプトにも同じようにつなげます（顔や服がコマごとに変わりにくくするため）。</div>
     <div id="nmChars"></div>
-      <div class="nm-next"><button class="btn" type="button" data-next="2">次へ：依頼文を作る</button></div>
+      <div class="nm-next"><button class="btn" type="button" data-next="2">次へ：話の設計</button></div>
     </section>
 
+    <!-- 話の設計（2026-12-28）：ネームの前に、話の山とページの狙い・人物の演技を決める -->
     <section class="nm-step" data-step="2">
+    <div class="sub-title">話の設計</div>
+    <div class="field-hint">コマ割りの前に、「どのページで何を感じさせるか」と「人物がどう動くか」を決めます。案は LLM が作るので、読んで違うところだけ直してください。</div>
+    <div class="p-row"><label class="p-lab">ページ数</label><input type="number" id="nmPages" min="1" max="40" step="1" style="width:70px"></div>
+    <div class="p-row"><button class="btn primary" id="nmPlReq" type="button">設計の依頼文をコピー</button></div>
+    <textarea class="p-text" id="nmPlPaste" rows="3" maxlength="200000" placeholder="LLM の答え（設計の JSON）をそのまま貼り付け"></textarea>
+    <div class="p-row"><button class="btn" id="nmPlClip" type="button" hidden>📋 貼り付けて読み込む</button><button class="btn" id="nmPlLoad" type="button">読み込む</button></div>
+    <div id="nmPlMsg"></div>
+    <div id="nmPlBody"></div>
+    <div class="p-row"><button class="btn primary" id="nmPlOk" type="button">この設計で進める</button><label class="p-check"><input type="checkbox" id="nmPlSkip"> 設計を使わない</label></div>
+    <div class="nm-state" id="nmPlState"></div>
+      <div class="nm-next"><button class="btn" type="button" data-next="3">次へ：依頼文を作る</button></div>
+    </section>
+
+    <section class="nm-step" data-step="3">
     <div class="sub-title">依頼文</div>
-    <div class="p-row"><label class="p-lab">ページ数</label><input type="number" id="nmPages" min="1" max="40" step="1" style="width:70px">
-      <label class="p-lab" style="width:auto">1ページのコマ</label><select id="nmPer" class="p-select"><option value="3〜4">3〜4</option><option value="4〜5">4〜5</option><option value="5〜6">5〜6</option></select></div>
+    <div class="nm-state" id="nmReqState"></div>
+    <div class="p-row"><label class="p-lab">1ページのコマ</label><select id="nmPer" class="p-select"><option value="3〜4">3〜4</option><option value="4〜5">4〜5</option><option value="5〜6">5〜6</option></select></div>
     <div class="p-row"><label class="p-lab">画像のモデル</label><span class="seg seg-wrap" id="nmModel"><button class="btn" type="button" data-v="wai">SeaArt</button><button class="btn" type="button" data-v="grok">Grok Imagine</button><button class="btn" type="button" data-v="nano">Nano Banana</button></span></div>
     <div class="field-hint">モデルで依頼文が変わります（SeaArt＝Danbooru のタグ、Grok Imagine・Nano Banana＝英語の文章）。あとでモデルを変えたときは、依頼文を出し直してください。白黒／カラーは「画像」のタブで選びます。</div>
     <div class="field-hint" id="nmRatio"></div>
     <div class="p-row"><button class="btn primary" id="nmReq" type="button">依頼文をコピー</button></div>
-    <textarea class="p-text" id="nmReqView" rows="6" readonly hidden></textarea>
 
     <div class="sub-title">LLM の答えを貼る</div>
     <textarea class="p-text" id="nmPaste" rows="5" maxlength="200000" placeholder="LLM の答え（JSON）をそのまま貼り付け"></textarea>
     <div class="p-row"><button class="btn primary" id="nmClipLoad" type="button" hidden>📋 貼り付けて読み込む</button><button class="btn primary" id="nmLoad" type="button">読み込む</button><button class="btn small" id="nmFix" type="button" hidden>出し直しの依頼文をコピー</button></div>
     <div id="nmMsg"></div>
-      <div class="nm-next"><button class="btn" type="button" data-next="3">次へ：ネームを読む・直す</button></div>
+      <div class="nm-next"><button class="btn" type="button" data-next="4">次へ：ネームを読む・直す</button></div>
     </section>
 
-    <section class="nm-step" data-step="3">
+    <section class="nm-step" data-step="4">
     <div class="sub-title">ネーム <span id="nmSum"></span></div>
+    <div id="nmStale" hidden><div class="nm-state">設計が、このネームを作ったあとに変わっています。直した設計で作り直すときは、「依頼」のタブで依頼文を出し直してください。</div>
+      <div class="p-row"><button class="btn small" type="button" data-next="3">依頼のタブへ</button><button class="btn small" id="nmStaleOk" type="button">このネームのままでよい</button></div></div>
     <div id="nmList"></div>
 
     <div id="nmBuildBox" hidden>
@@ -1018,11 +1044,11 @@
       <div class="p-row"><button class="btn primary" id="nmBuild" type="button">ネームから話を作る</button><button class="btn" id="nmSync" type="button" hidden>ネームの直しを写す</button></div>
       <div class="field-hint" id="nmSyncHint" hidden>［ネームの直しを写す］：作ったあとにネームで直したセリフ・効果音・効果線・絵の内容だけを、作ったページに写します（ページで直した文字や動かした吹き出しは、ネームが変わっていなければそのまま）。コマの数が変わったページは、そのページだけ作り直せます。</div>
       <div id="nmSyncMsg"></div>
-      <div class="nm-next"><button class="btn" type="button" data-next="4">次へ：プロンプト・画像</button></div>
+      <div class="nm-next"><button class="btn" type="button" data-next="5">次へ：プロンプト・画像</button></div>
     </div>
     </section>
 
-    <section class="nm-step" data-step="4">
+    <section class="nm-step" data-step="5">
     <div class="field-hint" id="nmStep4Empty">ネームを読み込むと、ここにコマごとのプロンプトが出ます（「依頼」のタブで）。</div>
     <div id="nmPromptBox" hidden>
       <div class="sub-title">プロンプトの一覧</div>
@@ -7120,7 +7146,7 @@
     return a.replace(/\n+/g, ', ').split(/[,，、]/).map((t) => t.trim().replace(/([A-Za-z0-9])_(?=[A-Za-z0-9])/g, '$1 ').replace(/\s+/g, ' ')).filter(Boolean).join(', ').slice(0, max || NM_MAX.prompt);
   }
   const NM_PER = ['3〜4', '4〜5', '5〜6'];
-  const NM_MAX = { setting: 30000, paste: 200000, pages: 60, panels: 12, lines: 12, chars: 30, text: 300, prompt: 1500, tags: 1500 };
+  const NM_MAX = { setting: 30000, paste: 200000, pages: 60, panels: 12, lines: 12, chars: 30, text: 300, prompt: 1500, tags: 1500, act: 600, core: 300, planPages: 40 };
   const NM_ALIAS = { // 日本語や別の書き方で返ってきたとき
     size: { '大': 'large', '大ゴマ': 'large', big: 'large', l: 'large', '中': 'medium', '普通': 'medium', normal: 'medium', m: 'medium', '小': 'small', '小ゴマ': 'small', s: 'small' },
     ar: { '縦': 'portrait', '縦長': 'portrait', tall: 'portrait', vertical: 'portrait', '横': 'landscape', '横長': 'landscape', wide: 'landscape', horizontal: 'landscape', '正方形': 'square', '1:1': 'square' },
@@ -7171,7 +7197,43 @@
     };
   }
   // 人物：tags＝見た目（髪・目・体つき）、wear＝服。どちらも Danbooru のタグ
-  function normChar(c) { c = c && typeof c === 'object' ? c : {}; return { name: nmStr(c.name, 40), tags: nmTagStr(c.look != null ? c.look : c.tags, NM_MAX.tags), wear: nmTagStr(c.wear != null ? c.wear : c.outfit, NM_MAX.tags), en: nmStr(c.en, 1000).replace(/\n+/g, ' '), memo: nmStr(c.memo != null ? c.memo : c.desc, 500) }; }
+  function normChar(c) { c = c && typeof c === 'object' ? c : {}; return { name: nmStr(c.name, 40), tags: nmTagStr(c.look != null ? c.look : c.tags, NM_MAX.tags), wear: nmTagStr(c.wear != null ? c.wear : c.outfit, NM_MAX.tags), en: nmStr(c.en, 1000).replace(/\n+/g, ' '), memo: nmStr(c.memo != null ? c.memo : c.desc, 500), act: nmStr(c.act, NM_MAX.act) }; } // act＝演技メモ（2026-12-28）
+  /* 話の設計（2026-12-28）：ネームの前に決める、話の流れ・ページの狙い・人物の演技
+     nemu.plan：{ line:話の流れ, after:読後に残る気持ち, pages:[{ role, core:狙い, moment:見せたい瞬間, pull:次への引き }], okSig:承認したときの中身の印, reqSig:ネームの依頼文をコピーしたときの印, skip:設計を使わない }
+     nemu.planSig＝今のネームのもとになった設計の印。ネームのページの core・role は、読み込んだときの設計の写し */
+  const NM_ROLE = { normal: 'ふつう', calm: '静か', build: '溜め', peak: '山' };
+  const NM_ROLE_ALIAS = { '普通': 'normal', 'ふつう': 'normal', '静か': 'calm', quiet: 'calm', '溜め': 'build', 'ため': 'build', '山': 'peak', '山場': 'peak', climax: 'peak' };
+  function normPlanPage(p, warn, at) {
+    p = p && typeof p === 'object' ? p : {};
+    return { role: nmEnum(p.role, NM_ROLE, NM_ROLE_ALIAS, 'normal', warn ? (m) => warn(`${at}：${m}`) : null, '役割'), core: nmStr(p.core, NM_MAX.core), moment: nmStr(p.moment, NM_MAX.core), pull: nmStr(p.pull, NM_MAX.core) };
+  }
+  function normPlan(p) {
+    p = p && typeof p === 'object' ? p : {};
+    return { line: nmStr(p.line, 1000), after: nmStr(p.after, 300), pages: (Array.isArray(p.pages) ? p.pages : []).slice(0, NM_MAX.planPages).map((x) => normPlanPage(x)),
+      okSig: nmStr(p.okSig, 40), reqSig: nmStr(p.reqSig, 40), skip: !!p.skip };
+  }
+  // 設計の中身の印。設定・ページ数・設計・演技メモのどれかが変わると変わる（ネームの読み込みで人物が増えるだけでは変わらない）
+  function nmPlanSig(n) {
+    const t = JSON.stringify([n.setting.trim(), n.opt.pages, n.plan.line, n.plan.after, n.plan.pages.map((p) => [p.role, p.core, p.moment, p.pull]), n.chars.filter((c) => c.act).map((c) => [c.name, c.act])]);
+    let a = 0x811c9dc5, b = 5381;
+    for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = (Math.imul(b, 33) + c) | 0; }
+    return [a, b].map((x) => (x >>> 0).toString(36)).join('-') + '-' + t.length.toString(36);
+  }
+  function nmPlanHas(n) { return !!(n.plan.line || n.plan.after || n.plan.pages.length); }
+  // skip＝使わない／none＝まだない／draft＝承認前／ok＝承認済み／changed＝承認のあとで変わった
+  function nmPlanState(n) {
+    if (n.plan.skip) return 'skip';
+    if (!nmPlanHas(n)) return 'none';
+    return !n.plan.okSig ? 'draft' : n.plan.okSig === nmPlanSig(n) ? 'ok' : 'changed';
+  }
+  function nmPlanErrs(n) { // 承認できない理由
+    const a = [], ps = n.plan.pages;
+    if (!ps.length) a.push('ページごとの狙いがありません');
+    else if (ps.length !== n.opt.pages) a.push(`設計は ${ps.length} ページ、「ページ数」は ${n.opt.pages} です。どちらかに合わせてください`);
+    const no = ps.map((p, i) => (p.core ? 0 : i + 1)).filter(Boolean);
+    if (no.length) a.push(`狙いが空のページ：${no.map((x) => 'p' + x).join('・')}`);
+    return a;
+  }
   function normNemu(n) {
     n = n && typeof n === 'object' ? n : {};
     const o = n.opt || {};
@@ -7182,7 +7244,8 @@
         model: NM_MODELS[o.model] ? o.model : 'wai', color: o.color === 'color' ? 'color' : 'mono', styleEn: nmStr(o.styleEn, 300).replace(/\n+/g, ' '),
         quality: typeof o.quality === 'string' ? nmTagStr(o.quality, 300) : WAI_QUALITY, neg: typeof o.neg === 'string' ? nmTagStr(o.neg, 1000) : WAI_NEG },
       title: nmStr(n.title, 100),
-      pages: (Array.isArray(n.pages) ? n.pages : []).slice(0, NM_MAX.pages).map((p) => ({ panels: (Array.isArray(p && p.panels) ? p.panels : []).slice(0, NM_MAX.panels).map((k) => normPanel(k)) })),
+      pages: (Array.isArray(n.pages) ? n.pages : []).slice(0, NM_MAX.pages).map((p) => ({ panels: (Array.isArray(p && p.panels) ? p.panels : []).slice(0, NM_MAX.panels).map((k) => normPanel(k)), core: nmStr(p && p.core, NM_MAX.core), role: NM_ROLE[p && p.role] ? p.role : 'normal' })),
+      plan: normPlan(n.plan), planSig: nmStr(n.planSig, 40),
       src: n.src && typeof n.src === 'object' ? { title: nmStr(n.src.title, 200), at: num(n.src.at, 0, 0, 1e15) } : null,
       importedAt: num(n.importedAt, 0, 0, 1e15),
       built: n.built && Array.isArray(n.built.pages) ? { at: num(n.built.at, 0, 0, 1e15), pages: n.built.pages.filter((b) => b && typeof b.pid === 'string').slice(0, NM_MAX.pages).map((b) => ({ pid: b.pid, panels: (Array.isArray(b.panels) ? b.panels : []).filter((x) => typeof x === 'string').slice(0, NM_MAX.panels), map: normBuiltMap(b.map), opt: b.opt && typeof b.opt === 'object' ? { bubbles: b.opt.bubbles !== false, vertical: b.opt.vertical !== false, sfx: b.opt.sfx !== false, fx: b.opt.fx !== false } : null })) } : null,
@@ -7359,6 +7422,58 @@ ${nmProseRules(model, color)}
     return `\n# 決まっている登場人物（name・look・wear は変えずに、そのまま characters に入れてください。空の欄は考えて埋めてください。ほかに要る人物は足してください）\n` +
       cs.map((c) => `- ${c.name}：look「${c.tags || '（まだ）'}」 wear「${c.wear || '（まだ）'}」${c.memo ? `（${c.memo.replace(/\n+/g, ' ')}）` : ''}`).join('\n') + '\n';
   }
+  function nmPlanRequestText(e) {
+    const n = e.nemu, cs = n.chars.filter((c) => c.name);
+    return `あなたは日本の漫画の編集者で、演出家でもあります。
+下の「設定とプロット」を ${n.opt.pages} ページの漫画にする前に、話の設計をしてください。コマ割りと画像のプロンプトは、まだ作りません。
+
+# 考えること
+- 読み終えた人に残したい気持ちを1つに絞り、そこから逆算して、いちばん気持ちが動くページ（山）を決める
+- 山の前には、待たせるページ（溜め）を置く。山ばかり、同じ調子ばかりにしない
+- どのページにも「ないと話が成り立たない理由」を持たせる。理由のないページは、前後とまとめる
+- 出来事の説明ではなく、読む人の気持ちがどう動くかを書く
+- 人物の気持ちは、姿勢・手・目線・相手との距離に出す。同じ「うれしい」でも、人物によって出方を変える
+- 設定とプロットにない出来事・人物・結末を足さない。足したほうがよいと思うときは、JSON のあとに「提案」として短く書く
+${cs.length ? `\n# 決まっている登場人物（name は変えずに使ってください。演技メモがあるものは、それを生かしてください）\n${cs.map((c) => `- ${c.name}${c.memo ? `（${c.memo.replace(/\n+/g, ' ')}）` : ''}${c.act ? `　演技メモ「${c.act.replace(/\n+/g, ' ')}」` : ''}`).join('\n')}\n` : ''}
+# 答えの形
+次の形の JSON を、\`\`\`json のコードブロック1つで出してください。すべて日本語で、1つの欄は1〜2文で短く。
+{
+  "line": "話の流れ（だれが、何を経て、どう変わるか）",
+  "after": "読み終えた人に残る気持ち",
+  "pages": [
+    { "role": "calm", "core": "このページで読む人に感じさせること", "moment": "いちばん見せたい瞬間（だれの、どんな姿勢・手・目線。物だけでもよい）", "pull": "次のページを読みたくさせるもの" }
+  ],
+  "characters": [
+    { "name": "人物の名前", "memo": "役どころ（短く）", "act": "その人らしい動き（ふだんの姿勢・手の癖・目線と、気持ちを隠すとき・あふれるときの出方）" }
+  ]
+}
+- pages はちょうど ${n.opt.pages} 個。順番がページの順
+- role は "normal"（ふつう）／"calm"（静か）／"build"（溜め）／"peak"（山）のどれか
+- 最後のページの pull は、読後の余韻を書く
+
+# 設定とプロット
+${n.setting.trim() || '（なし）'}
+`;
+  }
+  // 承認した設計を、ネームの依頼文に入れる（使わないときは空）
+  function nmPlanBlock(n) {
+    if (nmPlanState(n) !== 'ok') return '';
+    const one = (s) => s.replace(/\n+/g, ' '), acts = n.chars.filter((c) => c.name && c.act);
+    return `
+# 話の設計（作者が決めたもの。変えずに、このとおりにネームにしてください）
+${n.plan.line ? `- 話の流れ：${one(n.plan.line)}\n` : ''}${n.plan.after ? `- 読後に残す気持ち：${one(n.plan.after)}\n` : ''}- pages は、ちょうど次の ${n.plan.pages.length} ページにする
+${n.plan.pages.map((p, i) => `  ${i + 1}. 【${NM_ROLE[p.role]}】狙い：${one(p.core)}${p.moment ? `／見せたい瞬間：${one(p.moment)}` : ''}${p.pull ? `／引き：${one(p.pull)}` : ''}`).join('\n')}
+- 「見せたい瞬間」は、そのページのいちばん大きいコマにする。先にそのコマを決めてから、残りのコマを組む
+- 【山】は大ゴマで見せ、コマ数を減らす。【溜め】は手元・後ろ姿・物・無言のコマで待たせる。【静か】は引きの絵と余白で落ち着かせる
+- 「引き」は、そのページの最後のコマに置く
+${acts.length ? `
+# 人物の演技（scene と、画像のプロンプトの表情・ポーズ・視線に必ず反映してください）
+${acts.map((c) => `- ${c.name}：${one(c.act)}`).join('\n')}
+` : ''}`;
+  }
+  const NM_DIRECT = `- 気持ちを「驚く」「悲しむ」の一言で済ませず、姿勢・手・目線・相手との距離で scene に書き、画像のプロンプトにも入れる
+- 話す人の顔だけを並べない。聞いている人の反応や、手元・物のコマを混ぜる
+- 人物が何かに気づくときは、気づいた物を同じコマか直前のコマに見せる`;
   function nmRequestText(e) {
     const n = e.nemu;
     return `あなたは日本の漫画のネーム（コマ割り・構図・セリフの設計）を作る漫画家で、画像生成AIのプロンプトの専門家でもあります。
@@ -7369,7 +7484,8 @@ ${nmProseRules(model, color)}
 - ページの形：${nmRatioText(e)}
 - セリフは吹き出しに入る短さにする。説明しすぎず、絵で見せる
 - 同じ人物が続くコマでも、画角・角度・表情を変えて単調にしない
-${nmCharsBlock(n)}
+${NM_DIRECT}
+${nmPlanBlock(n)}${nmCharsBlock(n)}
 # 答えの形
 次の形の JSON だけを、\`\`\`json のコードブロック1つで出してください。前後の説明は要りません。
 ${nmSchemaText(n.opt.model)}
@@ -7394,7 +7510,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
   }
 
   // 貼り付けた答えを読む：{ ok, nemu部分, warns, errs }
-  function nmParse(text) {
+  function nmJsonOf(text) { // 答えの文から JSON を取り出す：{ j, errs, warns }
     const errs = [], warns = [];
     let s = String(text || '').trim();
     if (!s) return { errs: ['答えが空です'], warns };
@@ -7410,6 +7526,26 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
       catch (err) { return { errs: ['JSON として読めません（' + String(err && err.message || err).slice(0, 120) + '）'], warns }; }
     }
     if (!j || typeof j !== 'object') return { errs: ['JSON の形が違います'], warns };
+    return { j, errs, warns };
+  }
+  // 設計の答えを読む：{ errs, warns, data:{ line, after, pages, chars } }
+  function nmPlanParse(text) {
+    const { j, errs, warns } = nmJsonOf(text);
+    if (!j) return { errs, warns };
+    const ps = Array.isArray(j.pages) ? j.pages : [];
+    if (!ps.length) return { errs: ['pages（ページの並び）がありません'], warns };
+    if (ps.some((p) => p && Array.isArray(p.panels))) return { errs: ['これはネームの答えです。「依頼」のタブで読み込んでください'], warns };
+    if (ps.length > NM_MAX.planPages) warns.push(`ページが多いので ${NM_MAX.planPages} ページまでにしました`);
+    const pages = ps.slice(0, NM_MAX.planPages).map((p, i) => normPlanPage(p, (m) => warns.push(m), `p${i + 1}`));
+    if (!pages.some((p) => p.core)) return { errs: ['ページの狙い（core）がありません'], warns };
+    if (!pages.some((p) => p.role === 'peak')) warns.push('「山」のページがありません。いちばん気持ちが動くページを「山」にしてください');
+    const chars = (Array.isArray(j.characters) ? j.characters : []).map(normChar).filter((c) => c.name).slice(0, NM_MAX.chars);
+    return { errs, warns, data: { line: nmStr(j.line, 1000), after: nmStr(j.after, 300), pages, chars } };
+  }
+  function nmParse(text) {
+    const { j, errs, warns } = nmJsonOf(text);
+    if (!j) return { errs, warns };
+    if (Array.isArray(j.pages) && j.pages.length && j.pages.every((p) => p && !Array.isArray(p) && !p.panels && p.core)) return { errs: ['これは話の設計の答えです。「設計」のタブで読み込んでください'], warns };
     const rawPages = Array.isArray(j.pages) ? j.pages : null;
     if (!rawPages || !rawPages.length) return { errs: ['pages（ページの並び）がありません'], warns };
     if (rawPages.length > NM_MAX.pages) warns.push(`ページが多いので ${NM_MAX.pages} ページまでにしました`);
@@ -7438,26 +7574,27 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     try { await saveEp(e); } catch (_) { showToast('保存できませんでした', true); }
     if (rerender !== false) renderNemu();
   }
-  // ネームの画面のタブ（1 設定・2 依頼・読み込み・3 ネーム・4 画像）。2026-12-02
+  // ネームの画面のタブ（1 設定・2 設計・3 依頼・読み込み・4 ネーム・5 画像）。2026-12-02、設計は 2026-12-28
   let nmStep = 1;
   function showNmStep(n, scroll) {
-    nmStep = clamp(Math.round(n) || 1, 1, 4);
+    nmStep = clamp(Math.round(n) || 1, 1, 5);
+    $('nmReqView').hidden = true;
     document.querySelectorAll('#mNm .nm-step').forEach((el) => { el.hidden = +el.dataset.step !== nmStep; });
     $('nmSteps').querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', +b.dataset.step === nmStep));
-    if (nmStep === 4 && !$('nmPrompts').hidden) renderNmPrompts();
+    if (nmStep === 5 && !$('nmPrompts').hidden) renderNmPrompts();
     if (scroll !== false) { const m = $('mNm').querySelector('.modal'); if (m) m.scrollTop = 0; }
   }
   function nmStepDone(e) { // どこまで済んだか（タブに印を付ける）
     const n = e.nemu;
-    return { 1: !!n.setting.trim(), 2: n.pages.length > 0, 3: nmBuiltAlive(n).length > 0 };
+    return { 1: !!n.setting.trim(), 2: ['ok', 'skip'].includes(nmPlanState(n)), 3: n.pages.length > 0, 4: nmBuiltAlive(n).length > 0 };
   }
-  function nmFirstStep(e) { const d = nmStepDone(e); return !d[1] ? 1 : !d[2] ? 2 : !d[3] ? 3 : 4; }
+  function nmFirstStep(e) { const d = nmStepDone(e); return !d[1] ? 1 : d[4] ? 5 : d[3] ? 4 : !d[2] ? 2 : 3; } // ネームがあるときは、設計がなくても先へ（前の版のネーム）
   $('nmSteps').addEventListener('click', (ev) => { const b = ev.target.closest('[data-step]'); if (b) showNmStep(+b.dataset.step); });
   $('mNm').addEventListener('click', (ev) => { const b = ev.target.closest('[data-next]'); if (b) showNmStep(+b.dataset.next); });
   function openNemu() {
     const e = nmEp(); if (!e) return;
     nmEdit = null; nmLast = null; $('nmPrompts').hidden = true; $('nmImgMsg').innerHTML = ''; $('nmSyncMsg').innerHTML = ''; delete $('nmSize').dataset.touched;
-    $('nmPaste').value = ''; $('nmMsg').innerHTML = ''; $('nmFix').hidden = true; $('nmReqView').hidden = true; $('nmMsBox').hidden = true;
+    $('nmPaste').value = ''; $('nmMsg').innerHTML = ''; $('nmFix').hidden = true; $('nmReqView').hidden = true; $('nmMsBox').hidden = true; $('nmPlPaste').value = ''; $('nmPlMsg').innerHTML = '';
     closeModal('mEp'); renderNemu(); showNmStep(nmFirstStep(e)); openModal('mNm');
   }
   function renderNemu() {
@@ -7472,10 +7609,38 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     $('nmPer').value = n.opt.per;
     $('nmRatio').textContent = 'ページの形：' + nmRatioText(e);
     $('nmUndo').hidden = !e.nemuPrev;
-    renderNmChars(n); renderNmList(n); renderNmBuild(e);
+    renderNmChars(n); renderNmPlan(n); renderNmList(n); renderNmBuild(e); renderNmPlanState(e);
+    if (!$('nmPrompts').hidden) renderNmPrompts();
+  }
+  function renderNmPlan(n) {
+    const box = $('nmPlBody');
+    if (box.contains(document.activeElement) && document.activeElement.matches('input,textarea,select')) return; // 書いている途中は作り直さない
+    const ta = (f, v, ph, max, at) => `<textarea class="p-text nm-pl" data-f="${f}" ${at || ''} maxlength="${max}" rows="2" placeholder="${ph}">${esc(v)}</textarea>`;
+    box.innerHTML = !nmPlanHas(n)
+      ? '<div class="p-row"><button class="btn small" type="button" data-act="new">自分で書く</button></div>'
+      : `<div class="p-lab-row">話の流れ</div>${ta('line', n.plan.line, 'だれが、何を経て、どう変わるか', 1000)}
+      <div class="p-lab-row">読み終えた人に残る気持ち</div>${ta('after', n.plan.after, '例：言えなかった一言の重さ', 300)}
+      <div class="sub-title">ページの狙い</div>
+      ${n.plan.pages.map((p, i) => `<div class="nm-plan${p.role === 'peak' ? ' is-peak' : ''}" data-i="${i}"><div class="nm-ph"><b>p${i + 1}</b><select class="p-select nm-pl" data-f="role" aria-label="p${i + 1} の役割">${nmOpts(NM_ROLE, p.role)}</select><span class="spacer"></span><button class="btn small danger" type="button" data-act="del">×</button></div>
+        <div class="p-lab-row">読む人に感じさせること</div>${ta('core', p.core, '例：返事を待つ時間の長さ', NM_MAX.core)}
+        <div class="p-lab-row">いちばん見せたい瞬間（姿勢・手・目線・物）</div>${ta('moment', p.moment, '例：握ったままの切符を、親指でなぞる', NM_MAX.core)}
+        <div class="p-lab-row">次のページへの引き</div>${ta('pull', p.pull, '例：足音だけが近づいてくる', NM_MAX.core)}</div>`).join('')}
+      <div class="p-row"><button class="btn small" type="button" data-act="add">＋ ページ</button></div>
+      <div class="sub-title">人物の演技メモ</div>
+      ${n.chars.some((c) => c.name) ? n.chars.map((c, i) => c.name ? `<div class="p-lab-row">${esc(c.name)}</div>${ta('act', c.act, '例：緊張すると袖を握る。うれしいときは目をそらして早口になる', NM_MAX.act, `data-c="${i}"`)}` : '').join('') : '<div class="p-hint" id="nmPlNoChar">人物がまだいません。「設定」のタブのキャラクター表に足すと、ここで書けます。</div>'}`;
+  }
+  function renderNmPlanState(e) { // 設計の承認の様子・ネームが古い知らせ・タブの印
+    const n = e.nemu, st = nmPlanState(n), errs = nmPlanErrs(n);
+    const why = errs.length ? '　' + errs.join('。') + '。' : '';
+    const msg = { skip: '設計を使わずに進めます。', none: '設計がまだありません。', draft: '承認前の設計です。読んで、よければ［この設計で進める］を押してください。' + why, ok: 'この設計で進めます。', changed: '承認のあとで、設定・ページ数・設計・演技メモのどれかが変わりました。もう一度［この設計で進める］を押してください。' + why }[st];
+    const okCls = st === 'ok' || st === 'skip';
+    $('nmPlState').textContent = msg; $('nmPlState').classList.toggle('is-ok', okCls);
+    $('nmReqState').textContent = okCls ? `${st === 'ok' ? '承認した設計を依頼文に入れます' : '設計を使わない依頼文です'}（${n.opt.pages} ページ）。` : msg + '「設計」のタブで決めると、依頼文をコピーできます。';
+    $('nmReqState').classList.toggle('is-ok', okCls);
+    $('nmPlSkip').checked = n.plan.skip; $('nmPlOk').disabled = n.plan.skip || st === 'none';
+    $('nmStale').hidden = !(n.pages.length && n.planSig && !n.plan.skip && n.planSig !== nmPlanSig(n));
     const done = nmStepDone(e);
     $('nmSteps').querySelectorAll('button').forEach((b) => b.classList.toggle('is-done', !!done[b.dataset.step]));
-    if (!$('nmPrompts').hidden) renderNmPrompts();
   }
   function renderNmChars(n) {
     const box = $('nmChars');
@@ -7504,6 +7669,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
       <div class="sub-title at-head"><span>p${pi + 1}（${p.panels.length} コマ）</span><span class="lh-tools">
         <button class="btn small" type="button" data-act="pup" ${pi ? '' : 'disabled'}>↑</button><button class="btn small" type="button" data-act="pdown" ${pi < n.pages.length - 1 ? '' : 'disabled'}>↓</button>
         <button class="btn small" type="button" data-act="kadd">＋ コマ</button><button class="btn small danger" type="button" data-act="pdel">このページを消す</button></span></div>
+      ${p.core ? `<div class="nm-core"><b>${NM_ROLE[p.role] && p.role !== 'normal' ? NM_ROLE[p.role] + '・' : ''}狙い</b> ${esc(p.core)}</div>` : ''}
       ${p.panels.map((k, ki) => nmEdit === `${pi}:${ki}` ? nmEditHtml(k, pi, ki) : `<div class="nm-panel" data-k="${ki}">
         <div class="nm-ph"><b>${pi + 1}-${ki + 1}</b> ${esc(nmPanelHead(k))}<span class="spacer"></span>
           <button class="btn small" type="button" data-act="kup" ${ki ? '' : 'disabled'}>↑</button><button class="btn small" type="button" data-act="kdown" ${ki < p.panels.length - 1 ? '' : 'disabled'}>↓</button>
@@ -7514,7 +7680,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
         ${k.sfx.length ? `<div class="nm-meta">効果音：${esc(k.sfx.join('、'))}</div>` : ''}
         <div class="nm-prompt">${esc(nmPrompt(n, k).pos)}</div></div>`).join('')}
     </div>`).join('') + '<div class="p-row"><button class="btn small" type="button" data-act="padd">＋ ページを足す</button></div>'
-      : '<div class="field-hint">まだネームがありません。上の依頼文を LLM に渡し、答えを貼って［読み込む］。</div>';
+      : '<div class="field-hint">まだネームがありません。「依頼」のタブの依頼文を LLM に渡し、答えを貼って［読み込む］。</div>';
   }
   function nmOpts(map, v) { return Object.keys(map).map((k) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(map[k])}</option>`).join(''); }
   function nmEditHtml(k, pi, ki) {
@@ -7568,8 +7734,72 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
   $('eNemu').addEventListener('click', openNemu);
   $('nmBack').addEventListener('click', () => { closeModal('mNm'); renderEp(); openModal('mEp'); });
   $('nmSetting').addEventListener('input', () => { $('nmSetCount').textContent = `${$('nmSetting').value.length.toLocaleString()} 字`; });
-  $('nmSetting').addEventListener('change', () => nmSave((n) => { n.setting = $('nmSetting').value.slice(0, NM_MAX.setting); }, false));
-  $('nmPages').addEventListener('change', () => nmSave((n) => { n.opt.pages = Math.round(num($('nmPages').value, 8, 1, 40)); }));
+  $('nmSetting').addEventListener('change', () => nmSave((n) => { n.setting = $('nmSetting').value.slice(0, NM_MAX.setting); }, false).then(() => renderNmPlanState(nmEp())));
+  $('nmPages').addEventListener('change', () => nmSave((n) => {
+    n.opt.pages = Math.round(num($('nmPages').value, 8, 1, 40));
+    const ps = n.plan.pages; if (!ps.length) return; // 設計があるとき：足りない分は空のページを足し、多い分は後ろの空のページだけ減らす（書いたものは消さない）
+    while (ps.length < n.opt.pages) ps.push(normPlanPage({}));
+    while (ps.length > n.opt.pages && !(ps[ps.length - 1].core || ps[ps.length - 1].moment || ps[ps.length - 1].pull)) ps.pop();
+  }));
+  // 話の設計（2026-12-28）
+  $('nmPlReq').addEventListener('click', () => {
+    const e = nmEp(); if (!e) return;
+    if (!e.nemu.setting.trim()) { showToast('先に「設定」のタブで、設定・プロットを書いてください', true); return; }
+    nmCopy(nmPlanRequestText(e), '設計の依頼文');
+  });
+  $('nmPlLoad').addEventListener('click', async () => {
+    const e = nmEp(); if (!e) return;
+    const raw = $('nmPlPaste').value;
+    if (raw.length > NM_MAX.paste) { showToast('答えが長すぎます', true); return; }
+    const r = nmPlanParse(raw), list = (a, cls) => a.length ? `<ul class="nm-msg ${cls}">${a.slice(0, 30).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+    if (!r.data) { $('nmPlMsg').innerHTML = '<div class="nm-err">読み込めませんでした。</div>' + list(r.errs, 'is-err'); return; }
+    if (nmPlanHas(e.nemu) && !(await confirmBox('今の設計と、答えにある人物の演技メモを、貼った答えに置き換えます。置き換える前の状態は［ひとつ前に戻す］で戻せます。', '置き換える'))) return;
+    await nmSave((n) => {
+      Object.assign(n.plan, { line: r.data.line, after: r.data.after, pages: r.data.pages, okSig: '', skip: false });
+      r.data.chars.forEach((c) => {
+        const have = n.chars.find((x) => x.name === c.name);
+        if (have) { if (c.act) have.act = c.act; if (!have.memo) have.memo = c.memo; }
+        else if (n.chars.length < NM_MAX.chars) n.chars.push(c);
+      });
+    }, true, true);
+    $('nmPlPaste').value = '';
+    $('nmPlMsg').innerHTML = `<div class="nm-ok">${r.data.pages.length} ページの設計を読み込みました。</div>` + list(r.warns, '');
+  });
+  $('nmPlClip').hidden = !(navigator.clipboard && navigator.clipboard.readText);
+  $('nmPlClip').addEventListener('click', async () => {
+    let t = '';
+    try { t = await navigator.clipboard.readText(); }
+    catch (_) { showToast('クリップボードを読めませんでした。欄を長押しして貼り付け、［読み込む］を押してください', true); $('nmPlPaste').focus(); return; }
+    if (!t.trim()) { showToast('クリップボードが空です。LLM の答えをコピーしてから押してください', true); return; }
+    if (t.length > NM_MAX.paste) { showToast('答えが長すぎます', true); return; }
+    $('nmPlPaste').value = t; $('nmPlLoad').click();
+  });
+  $('nmPlBody').addEventListener('change', (ev) => {
+    const el = ev.target.closest('.nm-pl'); if (!el) return;
+    const f = el.dataset.f, row = el.closest('.nm-plan');
+    nmSave((n) => {
+      if (f === 'act') { const c = n.chars[+el.dataset.c]; if (c) c.act = nmStr(el.value, NM_MAX.act); }
+      else if (row) { const p = n.plan.pages[+row.dataset.i]; if (p) Object.assign(p, normPlanPage(Object.assign({}, p, { [f]: el.value }))); }
+      else if (f === 'line' || f === 'after') n.plan[f] = nmStr(el.value, f === 'line' ? 1000 : 300);
+    }, false);
+    if (f === 'role' && row) row.classList.toggle('is-peak', el.value === 'peak');
+    renderNmPlanState(nmEp());
+  });
+  $('nmPlBody').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-act]'); if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'new') nmSave((n) => { n.plan.pages = Array.from({ length: n.opt.pages }, () => normPlanPage({})); });
+    else if (act === 'add') nmSave((n) => { if (n.plan.pages.length < NM_MAX.planPages) { n.plan.pages.push(normPlanPage({})); n.opt.pages = n.plan.pages.length; } else showToast(`ページは ${NM_MAX.planPages} までです`, true); });
+    else if (act === 'del') { const i = +b.closest('.nm-plan').dataset.i; armTwice(b, 'もう一度で消す', () => nmSave((n) => { n.plan.pages.splice(i, 1); if (n.plan.pages.length) n.opt.pages = n.plan.pages.length; })); }
+  });
+  $('nmPlOk').addEventListener('click', () => {
+    const e = nmEp(); if (!e) return;
+    const errs = nmPlanErrs(e.nemu);
+    if (errs.length) { showToast('まだ進めません。' + errs[0], true); return; }
+    nmSave((n) => { n.plan.okSig = nmPlanSig(n); }).then(() => { showNmStep(3); showToast('設計を承認しました。次はネームの依頼文です'); });
+  });
+  $('nmPlSkip').addEventListener('change', () => nmSave((n) => { n.plan.skip = $('nmPlSkip').checked; }));
+  $('nmStaleOk').addEventListener('click', () => nmSave((n) => { n.planSig = nmPlanSig(n); }));
   $('nmPer').addEventListener('change', () => nmSave((n) => { n.opt.per = NM_PER.includes($('nmPer').value) ? $('nmPer').value : '4〜5'; }, false));
   $('nmCharAdd').addEventListener('click', () => nmSave((n) => { if (n.chars.length < NM_MAX.chars) n.chars.push(normChar({})); else showToast(`人物は ${NM_MAX.chars} 人までです`, true); }));
   $('nmChars').addEventListener('change', (ev) => {
@@ -7583,8 +7813,10 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
   $('nmReq').addEventListener('click', () => {
     const e = nmEp(); if (!e) return;
     const n = e.nemu; n.setting = $('nmSetting').value.slice(0, NM_MAX.setting);
-    if (!n.setting.trim()) { showToast('先に設定・プロットを書いてください', true); $('nmSetting').focus(); return; }
-    nmSave(() => {}, false).then(() => nmCopy(nmRequestText(e), '依頼文'));
+    if (!n.setting.trim()) { showToast('先に設定・プロットを書いてください', true); showNmStep(1); $('nmSetting').focus(); return; }
+    const st = nmPlanState(n);
+    if (st !== 'ok' && st !== 'skip') { renderNmPlanState(e); showNmStep(2); showToast(st === 'none' ? '先に話の設計を作ってください（使わないときは［設計を使わない］に印）' : '設計を確かめて［この設計で進める］を押してください', true); return; }
+    nmSave((x) => { x.plan.reqSig = st === 'ok' ? nmPlanSig(x) : ''; }, false).then(() => nmCopy(nmRequestText(e), '依頼文'));
   });
   $('nmFix').addEventListener('click', () => { const e = nmEp(); if (e && nmLast) nmCopy(nmFixText(e, nmLast.errs.length ? nmLast.errs : nmLast.warns, $('nmPaste').value), '出し直しの依頼文'); });
   $('nmLoad').addEventListener('click', async () => {
@@ -7600,17 +7832,20 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     if (e.nemu.pages.length && !(await confirmBox(`今のネーム（${e.nemu.pages.length} ページ）を、貼った答えに置き換えます。置き換える前の状態は［ひとつ前に戻す］で戻せます。`, '置き換える'))) return;
     await nmSave((n) => {
       n.pages = r.data.pages; n.title = r.data.title; n.importedAt = Date.now();
+      n.planSig = n.plan.skip ? '' : n.plan.reqSig; // どの設計で作ったネームか
+      if (n.planSig && n.planSig === nmPlanSig(n)) n.pages.forEach((p, i) => { const q = n.plan.pages[i]; if (q) { p.core = q.core; p.role = q.role; } });
       r.data.chars.forEach((c) => { // キャラクター表に足す（同じ名前は、空いている欄だけ埋める）
         const have = n.chars.find((x) => x.name === c.name);
         if (have) { if (!have.tags) have.tags = c.tags; if (!have.wear) have.wear = c.wear; if (!have.en) have.en = c.en; if (!have.memo) have.memo = c.memo; }
         else if (n.chars.length < NM_MAX.chars) n.chars.push(c);
       });
     }, true, true);
-    const total = r.data.pages.reduce((a, p) => a + p.panels.length, 0);
+    const total = r.data.pages.reduce((a, p) => a + p.panels.length, 0), pn = e.nemu.plan.pages.length;
+    if (e.nemu.planSig && pn !== r.data.pages.length) r.warns.push(`設計は ${pn} ページですが、答えは ${r.data.pages.length} ページです。狙いとページがずれているかもしれません`);
     $('nmMsg').innerHTML = `<div class="nm-ok">${r.data.pages.length} ページ・${total} コマを読み込みました。</div>` + (r.warns.length ? '<div class="field-hint">気になったところ（読み込みはしています）：</div>' + list(r.warns, '') : '');
     $('nmFix').hidden = !r.warns.length;
     $('nmPaste').value = '';
-    if (!r.warns.length) { showNmStep(3); showToast(`${r.data.pages.length} ページのネームを読み込みました`); }
+    if (!r.warns.length) { showNmStep(4); showToast(`${r.data.pages.length} ページのネームを読み込みました`); }
   });
   // 貼り付けボタン（2026-11-28）：クリップボードの文を欄に入れて、そのまま読み込む（置き換えるときは読み込む側で確かめる）
   $('nmClipLoad').hidden = !(navigator.clipboard && navigator.clipboard.readText);
@@ -7624,7 +7859,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
   });
   $('nmUndo').addEventListener('click', async () => {
     const e = nmEp(); if (!e || !e.nemuPrev) return;
-    if (!(await confirmBox('ネーム・設定・キャラクター表を、ひとつ前（最後に読み込む前）に戻します。今の状態は、もう一度押すと戻せます。', '戻す', true))) return;
+    if (!(await confirmBox('ネーム・設定・設計・キャラクター表を、ひとつ前（最後に読み込む前）に戻します。今の状態は、もう一度押すと戻せます。', '戻す', true))) return;
     const cur = e.nemu; e.nemu = e.nemuPrev; e.nemuPrev = cur; nmEdit = null;
     try { await saveEp(e); } catch (_) { showToast('保存できませんでした', true); }
     renderNemu(); showToast('ひとつ前に戻しました');
@@ -7862,7 +8097,7 @@ ${raw ? `\n# 前の答え（はじめの部分）\n${raw.slice(0, 3000)}\n` : ''
     } catch (err) { showToast('作れませんでした：' + (err && err.message || err), true); }
     finally { busy(false); }
     renderNemu();
-    if (made.length) showNmStep(4);
+    if (made.length) showNmStep(5);
     if (made.length) showToast(`${made.length} ページ作りました。「画像」のタブでプロンプトをコピーして画像を作り、ファイル名でまとめて入れます` + (cuts.length ? `（${cuts.join('・')} は重ねられる数（${MAX_LAYERS}）を超えた分を省きました）` : ''));
   });
 
