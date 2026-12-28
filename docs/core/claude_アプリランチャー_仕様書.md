@@ -76,6 +76,8 @@
 
 2026-11-29からREELWORKS（`apps/reelworks.html`・`apps/img/reelworks.jpg`）を足した（`apps/claude_アプリ_REELWORKS_仕様書.md`）。動画エディタ。保存しないアプリなので同期とは関係しない。
 
+2026-12-29からBACKROOM（`apps/backroom.html`・`apps/img/backroom.jpg`）を足した（`apps/claude_アプリ_BACKROOM_仕様書.md`）。
+
 ## ローカルhtmlインポート機能
 
 「種類」で「ローカルhtmlをインポート」を選択した場合のフロー：

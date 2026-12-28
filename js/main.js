@@ -1144,6 +1144,8 @@
     { name: 'PASTEUP', src: 'apps/pasteup.html', coverImg: 'apps/img/pasteup.jpg' },
     // REELWORKS：動画・画像・テキスト・BGMを並べて1本の動画に書き出す動画エディタ（2026-11-29）
     { name: 'REELWORKS', src: 'apps/reelworks.html', coverImg: 'apps/img/reelworks.jpg' },
+    // BACKROOM：会員の継続の確認・招待と、会員だけが読む記事の管理（2026-12-29）
+    { name: 'BACKROOM', src: 'apps/backroom.html', coverImg: 'apps/img/backroom.jpg' },
     { name: '未定（blank）', src: 'apps/blank.html' },
   ];
 

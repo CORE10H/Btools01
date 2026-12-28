@@ -249,6 +249,7 @@ blob_<識別子>.enc  … 画像などのバイナリ。1点1ファイル
 | `sideops_tagforge` | 同期する（2026-11-20） | TAGFORGEのカテゴリ・ワード・定型文。組み立て中の中身は端末ごと（localStorage。`apps/claude_アプリ_TAGFORGE_仕様書.md`） |
 | `sideops_pasteup` | 同期する（2026-11-20） | PASTEUPのテンプレート（文字の見た目の組み合わせ。2026-11-22までの呼び名は「保存したスタイル」）。小さいので同期する（`apps/claude_アプリ_PASTEUP_仕様書.md`） |
 | `sideops_pasteup_work` | 同期しない（2026-11-20。`DB_RULES`に入れない） | PASTEUPの作品（重ねたものの配置）と画像（下の画像・重ねた画像・素材）。数MBの画像を毎回送ると重くなるため。端末ごと |
+| `sideops_backroom` | 同期する・`sensitive`（2026-12-29） | BACKROOMの会員・記事・設定。名前・渡したパス・管理キーを含むので、初めて送る前に確認する（`apps/claude_アプリ_BACKROOM_仕様書.md`） |
 | その他のアプリ | 同期する | |
 
 ### 本体の設定の分け方（2026-10-05決定）

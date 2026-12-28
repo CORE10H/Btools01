@@ -50,7 +50,8 @@ sideops/
     │   ├── librarium.jpg
     │   ├── stampworks.jpg
     │   ├── tagforge.jpg
-    │   └── pasteup.jpg
+    │   ├── pasteup.jpg
+    │   └── backroom.jpg
     ├── sideops-theme-bridge.js  # テーマブリッジの受信側共通スクリプト。各アプリが
     │                            # <head>で1行読み込むopt-in方式
     │                            # （同期の「変えたよ」の印・戻る操作との連携も受け持つ）
@@ -78,6 +79,9 @@ sideops/
     ├── tagforge.html        # 画像生成プロンプトのワードを選んで組み立て・コピー・定型文（2026-11-20〜）。sideops_tagforge（同期する）
     ├── pasteup.html         # 画像に画像（透過PNGも）と文字（吹き出し・台紙）を重ねて書き出す（2026-11-20〜）
     │                        #   保存したスタイルは sideops_pasteup（同期する）、作品と画像は sideops_pasteup_work（同期しない）
+    ├── backroom.html        # 会員の継続の確認・招待と、会員だけが読む記事の管理（2026-12-29〜）。画面の骨組みとCSS、CSP
+    ├── backroom.js          #   本体。sideops_backroom（同期する）
+    ├── backroom-core.js     #   日付と継続判定の決まり（画面に触れない計算だけ）
     ├── vendor/              # 同梱の外部ライブラリ（CDNは使わない）
     │   ├── papaparse.min.js      # Papa Parse 5.7.0（CSV解析、MIT）。RECONが使用
     │   └── papaparse.LICENSE.txt # 上記のライセンス全文
