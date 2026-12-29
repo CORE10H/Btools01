@@ -6,7 +6,7 @@
   'use strict';
   const C = globalThis.BRCore, DEMO = globalThis.BRDemo || null; // BRDemo は手元の試作（非公開の backroom リポジトリ）だけにある
   const today = () => (DEMO && DEMO.today()) || new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-  // 本体が裏で開いたとき（?panel=1）は、番組表の要約を送るだけ。会員のDB・閲覧ページには触れない（2026-12-29）
+  // 本体が裏で開いたとき（?panel=1）は、公開計画の要約を送るだけ。会員のDB・閲覧ページには触れない（2026-12-29）
   if (new URLSearchParams(location.search).get('panel') === '1') { await globalThis.BRPlan.panelOnly(today()); return; }
   // 金額と名前を伏せる（本体の⚙の設定）。localStorage で受け取るので、開いた瞬間から効く。外すとその場で戻る
   let peek = false; const masked = () => { try { return localStorage.getItem('sideops_mask') === '1'; } catch { return false; } };
@@ -79,12 +79,12 @@
       }
       const planNames = new Set(cfg.salePlans);
       const ms = st.find((s) => s.key === 'membership'), snaps = ((ms && ms.value && ms.value.snapshots) || []).slice().sort((a, b) => (a.date < b.date ? -1 : 1));
-      // 番組表用：作品ごとの売上。プレミアムの人が単品を買っていれば印を付ける（記事のプランの設定もれに気づくため）
+      // 公開計画用：作品ごとの売上。プレミアムの人が単品を買っていれば印を付ける（記事のプランの設定もれに気づくため）
       snaps.forEach((s) => s.members.forEach((m) => planNames.add(m.plan)));
       const txs = sales.filter((x) => !planNames.has(x.contentName)).map((x) => {
         const a = am.get(JSON.stringify(['buyerTx', x.id])) || am.get(JSON.stringify(['buyer', x.buyerKey])), r = a && rd.get(a.readerId), name = r ? r.name : x.buyerName || '名前なし', noteId = (r && r.noteId) || '';
         const s = snaps.filter((q) => q.date <= x.date).at(-1);
-        return { content: x.contentName, date: x.date, amount: x.amount || 0, gid: r ? 'r:' + r.id : 'n:' + x.buyerKey, name, premium: !!(s && cfg.memberPlans.length && C.diffDays(s.date, x.date) <= 35 && snapHas(s, { name, noteId })) };
+        return { content: x.contentName, date: x.date, amount: x.amount || 0, price: x.priceRaw || 0, gid: r ? 'r:' + r.id : 'n:' + x.buyerKey, name, premium: !!(s && cfg.memberPlans.length && C.diffDays(s.date, x.date) <= 35 && snapHas(s, { name, noteId })) };
       });
       const last = im.reduce((m, x) => Math.max(m, x.importedAt || 0), 0);
       return { txs, workNames: Array.from(new Set(txs.map((x) => x.content))).sort(), accounts, pending: pending.sort((a, b) => (a.date < b.date ? -1 : 1)), snaps, readers, names: Array.from(new Set(sales.map((x) => x.contentName))).sort(), plans: Array.from(new Set(snaps.flatMap((s) => s.members.map((m) => m.plan)))).filter(Boolean),
@@ -172,7 +172,7 @@
   }
 
   /* ---------- 画面 ---------- */
-  const TABS = [['month', '今月'], ['plan', '番組表'], ['people', '会員'], ['posts', '記事'], ['conf', '設定']];
+  const TABS = [['month', '今月'], ['plan', '公開計画'], ['people', '会員'], ['posts', '記事'], ['conf', '設定']];
   const ST = { active: ['継続', 'ok'], check: ['要確認', 'warn'], grace: ['猶予中', 'warn'], remove: ['除外できる', 'bad'], rejoined: ['再加入', 'warn'], restart: ['数え直し', 'warn'], stopped: ['停止中', 'dim'] };
   const SG = { watch: '招待前', invited: 'エグゼクティブ', stopped: '停止' };
   const tagOf = (e) => h('span', { class: 'tag ' + ST[e.status][1] }, ST[e.status][0]);
@@ -354,7 +354,7 @@
   }
   plan = globalThis.BRPlan.create({ h, btn, btn2, field, input, check, card, modal, closeM, toast, uid, today, C, refresh, setGuard: (f) => { guard = f; }, recon: () => R, masked: () => masked() && !peek });
   addEventListener('storage', (e) => { if (e.key === 'sideops_mask') { peek = false; if ($('modal').classList.contains('is-open') && masked()) { guard = null; closeM(); } draw(); } });
-  // 本体のINTEL・タスクパネル・通知から：番組表を開く（作品の指定があれば、その作品も）
+  // 本体のINTEL・タスクパネル・通知から：公開計画を開く（作品の指定があれば、その作品も）
   addEventListener('message', (e) => {
     if (e.source !== parent || parent === window || !e.data || e.data.type !== 'sideops:panel-open' || e.data.version !== 1) return;
     if ($('modal').classList.contains('is-open')) { toast('開いている画面を閉じてから、もう一度押してください'); return; }

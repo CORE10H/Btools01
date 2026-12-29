@@ -2592,12 +2592,12 @@
      ---------------------------------------------------------------------
      - 届け方：Stageの中のアプリが postMessage で { type: 'sideops:panel-feed', version: 1, panel: 'intel', feed, data } を送る。
        受け付けるのは、いまStageに開いている先天的アプリ（builtin）が、その feed の送り元と決めたアプリのときだけ
-       （売上 sales ← RECON、執筆 writing ← MANUSCRIPT（バックアップ忘れの知らせだけに使う）、番組表 plan ← BACKROOM）。インポートしたアプリ・別のアプリからは受け付けない
+       （売上 sales ← RECON、執筆 writing ← MANUSCRIPT（バックアップ忘れの知らせだけに使う）、公開計画 plan ← BACKROOM）。インポートしたアプリ・別のアプリからは受け付けない
      - 値は1つずつ確かめてから sideops_settings に保存する（key: 'feed:intel'＝売上・コスト、'feed:intel-writing'＝執筆）。
        アプリを閉じていても、保存済みの要約で表示できる。同期の対象には入れていない（端末ごと。アプリのデータは同期されるので、
        その端末でアプリを開けば作り直される）
      - 本体はアプリのDBを直接読まない（versionchangeのブロック・空のDBを作ってしまう罠のため）
-     - 表示：1枠目 売上（前月の同じ日までと比べる）、2枠目 見返り達成度（番組表。2026-12-29 までは「今月の公開章」）、3枠目 コスト（手数料の概算を含む）／純利益
+     - 表示：1枠目 売上（前月の同じ日までと比べる）、2枠目 見返り達成度（公開計画。2026-12-29 までは「今月の公開章」）、3枠目 コスト（手数料の概算を含む）／純利益
      - 文字はすべて textContent で入れる（届いた表示名にHTMLが入っていても実行されない）
      ===================================================================== */
   const INTEL_FEED_KEYS = { sales: 'feed:intel', writing: 'feed:intel-writing', plan: 'feed:intel-plan' };
@@ -2654,14 +2654,14 @@
       .map((m) => ({ ym: m.ym, published: intelInt(m.published, 0, 1e6) || 0 }));
     return { today: d.today, months, daily: intelDaily(d.daily), waiting: intelInt(d.waiting, 0, 1e6) || 0, drafting: intelInt(d.drafting, 0, 1e6) || 0 };
   }
-  // 番組表（BACKROOM）：月ごとの見返りの合計と、まだ公開していない作品（タスクパネル用）
+  // 公開計画（BACKROOM）：月ごとの見返りの合計と、まだ公開していない作品（タスクパネル用）
   function sanitizePlanFeed(d) {
     if (!d || typeof d !== 'object' || !INTEL_RE_YMD.test(d.today) || !Array.isArray(d.months) || !Array.isArray(d.upcoming)) return null;
     const months = d.months.slice(0, 12).filter((m) => m && INTEL_RE_YM.test(m.ym) && Array.isArray(m.plans) && m.plans.length === 3).map((m) => ({
       ym: m.ym, plans: m.plans.map((p) => ({ fee: intelInt(p && p.fee, 1, 1e6) || 1, goal: intelNum(p && p.goal, 0.1, 100) || 1, done: intelInt(p && p.done, 0, 1e9) || 0, all: intelInt(p && p.all, 0, 1e9) || 0 })),
     }));
     const upcoming = d.upcoming.slice(0, 100).filter((w) => w && INTEL_RE_ID.test(w.id) && typeof w.title === 'string' && INTEL_RE_YM.test(w.ym)).map((w) => ({
-      id: w.id, title: w.title.slice(0, 120), ym: w.ym, date: INTEL_RE_YMD.test(w.date) ? w.date : '', price: intelInt(w.price, 0, 1e6) || 0, slot: w.slot === true,
+      id: w.id, title: w.title.slice(0, 120), ym: w.ym, date: INTEL_RE_YMD.test(w.date) ? w.date : '', price: intelInt(w.price, 0, 1e6) || 0, slot: w.slot === true, wait: w.wait === true, taskId: INTEL_RE_ID.test(w.taskId) ? w.taskId : '',
     }));
     return { today: d.today, months, upcoming };
   }
@@ -2685,7 +2685,7 @@
     if (fromHidden && msg && msg.type === 'sideops:panel-done') { endPlanFrame(); return; }
     if (!msg || msg.type !== 'sideops:panel-feed' || msg.version !== 1 || msg.panel !== 'intel') return;
     const feed = msg.feed;
-    if (!Object.prototype.hasOwnProperty.call(INTEL_FEED_SOURCES, feed) || (fromHidden ? feed !== 'plan' : stageFeedSrc !== INTEL_FEED_SOURCES[feed])) return;
+    if (!Object.prototype.hasOwnProperty.call(INTEL_FEED_SOURCES, feed) || (fromHidden ? feed !== 'plan' : stageFeedSrc !== INTEL_FEED_SOURCES[feed] && !(feed === 'plan' && stageFeedSrc === 'apps/done-more.html'))) return;
     const data = INTEL_SANITIZE[feed](msg.data);
     if (!data) { console.warn('INTEL：形の合わない要約を受け取らなかった', feed); return; }
     const before = intelFeeds[feed] ? intelFeeds[feed].data : null;
@@ -2696,7 +2696,7 @@
     saveIntelFeed(feed);
   });
 
-  // 同期で番組表を受け取ったら、見えない iframe で BACKROOM に要約だけを送らせる（終わったら消す。20秒で必ず消す）
+  // 同期で公開計画を受け取ったら、見えない iframe で BACKROOM に要約だけを送らせる（終わったら消す。20秒で必ず消す）
   let planFrame = null, planFrameTimer = null;
   function endPlanFrame() { clearTimeout(planFrameTimer); if (planFrame) { planFrame.remove(); planFrame = null; } }
   window.addEventListener('sideops:sync-applied', (e) => {
@@ -2869,7 +2869,7 @@
     else intelLegend(card, [{ name: '今月の売上なし', color: 'var(--line-soft)', value: '' }]);
   }
 
-  // 見返り達成度（番組表）。大きい輪＝プレミアム、小さい輪＝スタンダード・ライト。1周で目標。濃い色＝公開済み、薄い色＝予定も入れた分
+  // 見返り達成度（公開計画）。大きい輪＝プレミアム、小さい輪＝スタンダード・ライト。1周で目標。濃い色＝公開済み、薄い色＝予定も入れた分
   const PLAN_LOOK = [['ライト', '#7fb8e8'], ['スタンダード', '#8fd0a0'], ['プレミアム', '#dcb667']];
   function planRing(x, i, big) {
     const NS = 'http://www.w3.org/2000/svg', target = x ? x.fee * x.goal : 1;
@@ -2899,7 +2899,7 @@
     const day = intelEl('div', 'ip-day', left ? 'あと' : '');
     day.append(intelEl('b', '', left ? String(left) : '今日'), document.createTextNode(left ? '日' : 'が月末'));
     tx.append(intelEl('div', 'ip-day', '月末まで'), day, intelEl('div', 'ip-title', '見返り達成度'));
-    if (!x) tx.append(intelEl('div', 'ip-sub', 'BACKROOMの番組表で表示'));
+    if (!x) tx.append(intelEl('div', 'ip-sub', 'BACKROOMの公開計画で表示'));
     else {
       const rest = x.fee * x.goal - x.done;
       const line = intelEl('div', 'ip-rest' + (rest <= 0 ? ' is-ok' : x.all < x.fee * x.goal ? ' is-ng' : ''), rest <= 0 ? '達成！' : `残り+${(Math.ceil(rest / x.fee * 10 - 1e-9) / 10).toFixed(1)}倍`);
@@ -2957,7 +2957,7 @@
   // 日付が変わったら比べる日もずれるので、10分ごとに描き直す（届いた値はそのまま）
   setInterval(renderIntel, 10 * 60 * 1000);
 
-  // 見返りの枠を押すと、BACKROOM の番組表が開く
+  // 見返りの枠を押すと、BACKROOM の公開計画が開く
   const intelPlanCard = document.getElementById('intelPlan');
   if (intelPlanCard) {
     const openIt = (ev) => { if (window.SideOpsTaskPanel) window.SideOpsTaskPanel.openPlan(ev, ''); };
@@ -3338,7 +3338,7 @@
   }
   window.SideOpsHost = {
     flashIntel,
-    planUpcoming: () => (intelFeeds.plan ? intelFeeds.plan.data.upcoming : []), // 番組表の、まだ公開していない作品（タスクパネル用）
+    planUpcoming: () => (intelFeeds.plan ? intelFeeds.plan.data.upcoming : []), // 公開計画の、まだ公開していない作品（タスクパネル用）
     // 先天的アプリをStageに開く（タスクパネルから。2026-12-29）。もう開いていれば 'already'（開き直さない＝入力中の内容を消さない）。
     // ランチャーにカードがあればその設定（大きさ・名前）で開く。なくても開ける
     openApp: (src, name, ev) => {

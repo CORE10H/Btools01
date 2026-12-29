@@ -37,7 +37,7 @@
   let loaded = false;
   let pending = null;         // 開いたら選ぶ項目
   let hidden = null;          // 裏の iframe
-  const PLAN_SRC = 'apps/backroom.html'; // 番組表（公開日。2026-12-29）
+  const PLAN_SRC = 'apps/backroom.html'; // 公開計画（公開日。2026-12-29）
   const PLAN_DAYS = 31;       // これより先の公開日は、まだ並べない
   let pendingPlan = null;
 
@@ -94,6 +94,11 @@
     if (m.type === 'sideops:panel-ready' && H && H.stageSrcOf(e.source) === PLAN_SRC) {
       const t = pendingPlan; pendingPlan = null;
       if (t && Date.now() - t.at < PENDING_MS) reply(e.source, { type: 'sideops:panel-open', planId: t.id });
+      return;
+    }
+    // DONE MORE の「BACKROOMで開く」
+    if (m.type === 'sideops:panel-open-plan') {
+      if (H && H.stageSrcOf(e.source) === SRC && typeof m.planId === 'string') openPlan({ clientX: innerWidth / 2, clientY: innerHeight / 2 }, m.planId.slice(0, 80));
       return;
     }
     const fromHidden = !!hidden && e.source === hidden.contentWindow;
@@ -165,12 +170,12 @@
       seen.add(key);
       fresh[n].push({ ...x, name: p.name, pid: p.id });
     }));
-    (H.planUpcoming ? H.planUpcoming() : []).forEach((w) => { // 番組表の公開日
-      if (!w.date) return;
+    (H.planUpcoming ? H.planUpcoming() : []).forEach((w) => { // 公開計画の公開日
+      if (!w.date || w.wait || byTask(w)) return;
       const n = dayNo(w.date) - day, key = `plan|${w.id}|${w.date}`;
       if ((n !== 0 && n !== 1) || seen.has(key)) return;
       seen.add(key);
-      fresh[n].push({ id: '', title: `${w.title} の公開`, name: '番組表', pid: '', plan: w.id });
+      fresh[n].push({ id: '', title: `${w.title} の公開`, name: '公開計画', pid: '', plan: w.id });
     });
     if (!fresh[0].length && !fresh[1].length) return;
     writeLs(DUE_SEEN, { day, keys: Array.from(seen).slice(-1000) });
@@ -236,10 +241,14 @@
     if (n <= 30) return { text: `あと${n}日`, cls: n <= SOON_DAYS ? ' is-soon' : '' };
     return { text: `${Number(p.due.slice(5, 7))}/${Number(p.due.slice(8))}`, cls: '' };
   }
-  // 番組表の作品もカードにして、締切と同じ並びに混ぜる。日が未定のものは、その月の終わりとして並べる
+  // 公開計画の作品もカードにして、締切と同じ並びに混ぜる。日が未定のものは、その月の終わりとして並べる
+  // DONE MORE のタスクとつながっていて、そのタスクの締切がもう並んでいるものは、二重に出さない
+  const byTask = (w) => !!w.taskId && !w.wait && items.some((p) => p.dues.some((x) => x.id === w.taskId));
+  const isoToday = () => { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
   function planCards() {
     const H = window.SideOpsHost;
-    return (H && H.planUpcoming ? H.planUpcoming() : []).map((w) => {
+    return (H && H.planUpcoming ? H.planUpcoming() : []).filter((w) => !byTask(w)).map((w) => {
+      if (w.wait) return { plan: w.id, id: 'plan:' + w.id, name: w.title, due: isoToday(), dueText: '確認待ち', task: '公開できたか確認する', done: 0, total: 0, complete: false, color: '#dcb667', order: 0 };
       const [y, m] = w.ym.split('-').map(Number), due = w.date || `${w.ym}-${new Date(y, m, 0).getDate()}`;
       return { plan: w.id, id: 'plan:' + w.id, name: w.title, due, dueText: w.date || dayNo(due) < today() ? '' : `${m}月中`, task: (w.slot ? '枠：出すか決める' : '公開する') + (w.price ? `　${w.price.toLocaleString('ja-JP')}円` : ''), done: 0, total: 0, complete: false, color: '#dcb667', order: 0 };
     }).filter((p) => dayNo(p.due) - today() <= PLAN_DAYS);
@@ -276,7 +285,7 @@
       if (p.plan) {
         c.classList.add('is-plan');
         c.append(el('span', 'tp-pub', '公開'));
-        c.title = `${p.name}\n${p.task}（番組表）`;
+        c.title = `${p.name}\n${p.task}（公開計画）`;
         c.addEventListener('click', (ev) => openPlan(ev, p.plan));
         list.append(c);
         continue;

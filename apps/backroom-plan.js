@@ -1,4 +1,4 @@
-/* BACKROOM の「番組表」：いつ・何を・どのプランに出すかと、プランごとの見返りが足りているか（2026-12-29）
+/* BACKROOM の「公開計画」：いつ・何を・どのプランに出すかと、プランごとの見返りが足りているか（2026-12-29）
    - DB は sideops_plan（works・settings）。会員・記事の DB（画像を含む）と分けてあるのは、作品を1つ直すたびに全部を同期し直さないため
    - 型（単話・短編…）は、作品を足すときの「初期値」。作品は足した時点の値を自分で持つので、型を変えても過去の作品は変わらない
    - 見返り（倍）＝ その月に、そのプランで読めるものの見返りの額の合計 ÷ 会費。会費と目標は「型を変える」で直せる
@@ -32,10 +32,11 @@
   function sums(works, cfg, ym) {
     return [0, 1, 2].map((p) => { const a = works.filter((w) => w.ym === ym && w.level <= p), s = (l) => l.reduce((x, w) => x + w.value, 0); return { fee: cfg.fees[p], goal: cfg.goals[p], done: s(a.filter((w) => w.status === 'done')), all: s(a) }; });
   }
+  // DONE MORE のタスクが完了になり、公開の確認を待っている作品（status: 'wait'）は、確認が済むまで「公開済み」に数えない
   function feedOf(works, cfg, today) {
     const cur = today.slice(0, 7);
     return { today, months: Array.from({ length: 8 }, (_, i) => shiftYm(cur, i - 1)).map((ym) => ({ ym, plans: sums(works, cfg, ym) })),
-      upcoming: works.filter((w) => w.status !== 'done' && (w.status === 'plan' || w.ym <= cur) && w.ym <= shiftYm(cur, 2)).map((w) => ({ id: w.id, title: fullTitle(w), ym: w.ym, date: w.date || '', price: w.price, slot: w.status === 'slot' })) };
+      upcoming: works.filter((w) => w.status !== 'done' && (w.status !== 'slot' || w.ym <= cur) && w.ym <= shiftYm(cur, 2)).map((w) => ({ id: w.id, title: fullTitle(w), ym: w.ym, date: w.date || '', price: w.price, slot: w.status === 'slot', wait: w.status === 'wait', taskId: w.taskId || '' })) };
   }
   const fullTitle = (w) => w.title + (w.sub ? '　' + w.sub : '');
   // RECON の作品名との結びつけ。手で選んであればそれ、なければ題名を含むもの（完全版・特別編どうしは取り違えない）
@@ -57,6 +58,54 @@
   async function panelOnly(today) {
     try { if ((await indexedDB.databases()).some((d) => d.name === 'sideops_plan')) { const db = await openDb(), r = await read(db); db.close(); send(r.works, r.cfg, today); } } finally { post({ type: 'sideops:panel-done' }); }
   }
+
+  const newId = (p) => p + '_' + Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => (b % 36).toString(36)).join('');
+  const make = (t, o) => ({ id: newId('w'), to: 'note', title: '', sub: '', typeId: t.id, kind: t.name, color: t.color, price: t.price, sale: t.sale, saleDays: t.saleDays, value: t.value, level: t.level, status: 'plan', date: '', createdAt: Date.now(), ...o });
+  const slotFor = (cfg, w) => make(cfg.types.find((t) => t.id === 'full') || TYPES.find((t) => t.id === 'full'), { title: w.title, sub: '完全版', ym: shiftYm(w.ym, 1), status: 'slot', parentId: w.id });
+
+  /* ---------- DONE MORE とのつなぎ（2026-12-29。done-more.html から使う） ----------
+     タスクに公開先を付けると作品ができ、完了にすると「公開の確認待ち」になる。確認（公開前のチェック）と「公開済み」にするのは BACKROOM だけ。
+     - 作品の id はタスクの id から決める（2台で同じタスクを保存しても、作品が2つにならない）
+     - 公開済みの作品は、DONE MORE からは決して変えない
+     - 日付と題名は「DONE MORE 側で変わったとき」だけ写す（BACKROOM で直した値を、完了にしただけで戻さない） */
+  const workId = (taskId) => 'dm_' + taskId;
+  async function withDb(fn) { const db = await openDb(); try { return await fn(db); } finally { db.close(); } }
+  const planExists = async () => (await indexedDB.databases()).some((d) => d.name === 'sideops_plan');
+  async function commit(db, puts, dels) {
+    if (!puts.length && !dels.length) return;
+    const t = db.transaction('works', 'readwrite'), s = t.objectStore('works'), now = Date.now(); puts.forEach((w) => s.put({ ...w, updatedAt: now })); dels.forEach((id) => s.delete(id));
+    await new Promise((ok, ng) => { t.oncomplete = ok; t.onerror = t.onabort = () => ng(t.error || new Error('保存できませんでした')); });
+  }
+  const link = {
+    async types() { return (await planExists()) ? withDb(async (db) => (await read(db)).cfg.types) : TYPES; },
+    // task：{ id, done, date, pub: { typeId, title } }。戻り値：{ was, now, dateChanged, work }（was・now：none／plan／wait／done）
+    async apply(task, today) {
+      return withDb(async (db) => {
+        const { works, cfg } = await read(db), id = workId(task.id), old = works.find((w) => w.id === id), { typeId, title } = task.pub, date = task.date, puts = [], dels = [];
+        if (old && old.status === 'done') { if (old.linkDone !== task.done) { await commit(db, [{ ...old, linkDone: task.done }], []); } return { was: 'done', now: 'done', work: old, dateChanged: !!date && date !== old.linkDate }; }
+        const type = cfg.types.find((t) => t.id === typeId), base = type || cfg.types[0];
+        let w = old ? { ...old, taskId: task.id } : make(base, { id, taskId: task.id, title, date, ym: (date || today).slice(0, 7) });
+        if (old && type && old.typeId !== typeId) { const m = make(type, {}); ['typeId', 'kind', 'color', 'price', 'sale', 'saleDays', 'value', 'level'].forEach((k) => { w[k] = m[k]; }); }
+        const dateChanged = !!old && !!date && date !== old.linkDate; if (dateChanged) { w.date = date; w.ym = date.slice(0, 7); }
+        if (old && title !== old.linkTitle) w.title = title;
+        Object.assign(w, { linkDate: date, linkTitle: title, linkDone: task.done, status: task.done ? 'wait' : 'plan', waitAt: task.done ? (old && old.status === 'wait' && old.waitAt) || today : '' });
+        puts.push(w);
+        // 完全版の枠：型に合わせて作る・消す・動かす（「予定にする」を押した後の枠には触れない）
+        const slot = works.find((x) => x.parentId === id), follow = !!(type && type.follow);
+        if (!slot && follow && (!old || old.typeId !== typeId)) puts.push(slotFor(cfg, w));
+        else if (slot && slot.status === 'slot') { if (!follow && old && old.typeId !== typeId) dels.push(slot.id); else if (slot.title !== w.title || slot.ym !== shiftYm(w.ym, 1)) puts.push({ ...slot, title: w.title, ym: shiftYm(w.ym, 1), date: slot.ym === shiftYm(w.ym, 1) ? slot.date : '' }); }
+        await commit(db, puts, dels); send(works.filter((x) => !dels.includes(x.id) && !puts.some((y) => y.id === x.id)).concat(puts), cfg, today);
+        return { was: old ? old.status : 'none', now: w.status, work: w, dateChanged };
+      });
+    },
+    // タスクを消した・公開先を外した：作品は残し、つながりだけを切る。戻り値：残した作品
+    async cut(taskIds, today) {
+      if (!taskIds.length || !(await planExists())) return [];
+      return withDb(async (db) => { const { works, cfg } = await read(db), ids = new Set(taskIds), hit = works.filter((w) => w.taskId && ids.has(w.taskId)).map((w) => ({ ...w, taskId: '' })); await commit(db, hit, []); if (hit.length) send(works.filter((w) => !hit.some((x) => x.id === w.id)).concat(hit), cfg, today); return hit; });
+    },
+    async count(taskIds) { if (!taskIds.length || !(await planExists())) return 0; const ids = new Set(taskIds); return withDb(async (db) => (await read(db)).works.filter((w) => w.taskId && ids.has(w.taskId)).length); },
+    fullTitle,
+  };
 
   /* ---------- 画面。ctx：backroom.js の部品 ---------- */
   function create(ctx) {
@@ -90,8 +139,8 @@
 
     /* ---- 棚 ---- */
     function item(w) {
-      const e = saleEnd(w), t = today(), late = w.status !== 'done' && whenOf(w) < t;
-      const st = w.status === 'done' ? '✓ 公開済み' : late ? '公開日を過ぎています' : w.status === 'slot' ? '自動でできた枠' : w.date ? `あと${C.diffDays(t, w.date)}日` : '日は未定';
+      const e = saleEnd(w), t = today(), late = ['plan', 'slot'].includes(w.status) && whenOf(w) < t;
+      const st = w.status === 'done' ? '✓ 公開済み' : w.status === 'wait' ? '公開の確認待ち（押して確認）' : late ? '公開日を過ぎています' : w.status === 'slot' ? '自動でできた枠' : w.date ? `あと${C.diffDays(t, w.date)}日` : '日は未定';
       return h('button', { type: 'button', class: `plItem ${w.status}${late ? ' late' : ''}`, style: `--c:${w.color}`, onclick: () => workForm(w.id) }, h('b', {}, fullTitle(w)), h('span', {}, `${w.date ? md(w.date) : mn(w.ym)}　${w.kind}・${priceText(w)}`), h('span', { class: 'plSt' }, st + (e ? (e >= t ? `・セールは${md(e)}まで` : '・セール終了') : '')), w.status === 'done' ? salesLine(w) : null);
     }
     function gauge(p, x) {
@@ -116,16 +165,13 @@
     }
     function view() {
       const cur = today().slice(0, 7), next = shiftYm(cur, 1), ms = Array.from(new Set([...works.map((w) => w.ym), shiftYm(cur, -1), shiftYm(cur, 2)])).sort(); // 作品がなくても、前月と翌々月は開けるようにしておく
-      return [h('section', { class: 'card plCard' }, h('div', { class: 'plTop' }, h('h2', {}, '番組表'), h('div', { class: 'acts' }, btn('型を変える', typesForm), btn('＋ 作品を足す', () => addForm(), 'primary'))),
+      return [h('section', { class: 'card plCard' }, h('div', { class: 'plTop' }, h('h2', {}, '公開計画'), h('div', { class: 'acts' }, btn('型を変える', typesForm), ctx.recon() && btn('RECON から入れる', importForm), btn('＋ 作品を足す', () => addForm(), 'primary'))),
         shortage(cur), shortage(next),
         h('div', { class: 'plLegend' }, ...cfg.types.map((t) => h('span', {}, h('i', { style: `background:${t.color}` }), t.name))),
         fold('past', '前月以前', ms.filter((m) => m < cur).reverse()), shelf([cur, next]), fold('future', '翌々月以降', ms.filter((m) => m > next)))];
     }
 
     /* ---- 足す ---- */
-    const make = (t, o) => ({ id: uid('w'), title: '', sub: '', typeId: t.id, kind: t.name, color: t.color, price: t.price, sale: t.sale, saleDays: t.saleDays, value: t.value, level: t.level, status: 'plan', date: '', createdAt: Date.now(), ...o });
-    const fullType = () => typeOf('full') || TYPES.find((t) => t.id === 'full');
-    const slotFor = (w) => make(fullType(), { title: w.title, sub: '完全版', ym: shiftYm(w.ym, 1), status: 'slot', parentId: w.id });
     const brief = (t) => (t.price ? `${yen(t.price)}円${t.sale ? `→${t.saleDays}日間 ${yen(t.sale)}円` : ''}` : `会員専用・${yen(t.value)}円分`);
     function addForm() {
       const cur = today().slice(0, 7); let tid = cfg.types[0].id, touched = false;
@@ -137,9 +183,28 @@
         const done = dn.box.checked; if (done && (d.value || m.value + '-01') > today()) throw new Error('まだ来ていない日の作品は、公開済みにできません');
         if (works.some((w) => w.title === title && w.ym === m.value && w.typeId === tid)) throw new Error('同じ月に、同じ作品がもうあります');
         const was = sums(works, cfg, m.value)[2], w = make(q, { title, ym: m.value, date: d.value, status: done ? 'done' : 'plan' });
-        await write((s) => { s.put(stamp(w)); if (q.follow) s.put(stamp(slotFor(w))); }); setGuard(null); closeM(); await ctx.refresh();
+        await write((s) => { s.put(stamp(w)); if (q.follow) s.put(stamp(slotFor(cfg, w))); }); setGuard(null); closeM(); await ctx.refresh();
         const now = sums(works, cfg, m.value)[2]; toast(now.all !== was.all ? `${mn(w.ym)}のプレミアムの見返り ${(was.all / was.fee).toFixed(1)}倍 → ${(now.all / now.fee).toFixed(1)}倍` : '足しました');
       }, 'primary')); setGuard(() => touched && !!t.value.trim()); t.focus();
+    }
+
+    /* ---- RECON から：売れたことのある作品のうち、まだ公開計画にないもの ---- */
+    function importForm() {
+      const R = ctx.recon(), used = new Set(works.flatMap((w) => linksOf(w, R.workNames))), cur = today().slice(0, 7), m = new Map();
+      R.txs.forEach((x) => { if (used.has(x.content)) return; const e = m.get(x.content) || { name: x.content, n: 0, yen: 0, price: 0, first: x.date }; e.n++; e.yen += x.amount; e.price = Math.max(e.price, x.price || 0); if (x.date < e.first) e.first = x.date; m.set(x.content, e); });
+      const list = Array.from(m.values()).sort((a, b) => (a.first < b.first ? 1 : -1)), picks = new Map(), box = h('div', { class: 'plImport' }), old = check('半年より前の作品も出す', false, { onchange: () => fill() }), n = h('p', { class: 'hint' });
+      const guess = (p) => (cfg.types.find((t) => t.price && t.price === p) || {}).id || '';
+      const count = () => { n.textContent = `選んだ作品：${picks.size}件`; go.disabled = !picks.size; };
+      const fill = () => { const a = list.filter((e) => old.box.checked || picks.has(e.name) || e.first.slice(0, 7) >= shiftYm(cur, -6)); box.replaceChildren(...a.map((e) => {
+        const sel = h('select', { class: 'field-select', 'aria-label': `${e.name} の型` }, h('option', { value: '' }, '型を選ぶ'), ...cfg.types.map((t) => h('option', { value: t.id }, t.name))); sel.value = picks.get(e.name) || guess(e.price);
+        const c = check('', picks.has(e.name), { onchange: () => { if (c.box.checked) picks.set(e.name, sel.value); else picks.delete(e.name); count(); } }); c.lastChild.append(e.name, h('small', { class: 'dim' }, `最初に売れた日 ${e.first}・${masked() ? '•••' : yen(e.price)}円・${e.n}本`)); sel.onchange = () => { picks.set(e.name, sel.value); c.box.checked = true; count(); };
+        return h('div', { class: 'plImp' }, c, sel); }), ...(a.length ? [] : [h('p', {}, '入れられる作品はありません。')])); };
+      const go = btn('選んだ作品を入れる', async () => {
+        const no = Array.from(picks).filter(([, t]) => !typeOf(t)); if (no.length) throw new Error(`型を選んでいない作品があります：${no[0][0]}`);
+        const add = []; picks.forEach((tid, name) => { const e = m.get(name), q = typeOf(tid), w = make(q, { title: name.slice(0, 80), date: e.first, ym: e.first.slice(0, 7), price: e.price || q.price, status: 'done', links: [name] }); if (w.sale >= w.price) { w.sale = 0; w.saleDays = 0; } add.push(w); if (q.follow && shiftYm(w.ym, 1) >= cur) add.push(slotFor(cfg, w)); });
+        await write((s) => add.forEach((w) => s.put(stamp(w)))); setGuard(null); closeM(); await ctx.refresh(); toast(`${picks.size}作品を入れました`);
+      }, 'primary', true);
+      modal('RECON から入れる', [h('p', { class: 'hint' }, '売れたことのある作品だけが出ます（会員専用の作品は「＋ 作品を足す」から）。公開日は、最初に売れた日を仮に入れます。値段は、売れた中でいちばん高い額です。違うときは、入れた後に直せます。'), old, box, n], go); fill(); count(); setGuard(() => picks.size > 0);
     }
 
     /* ---- 1つの作品：公開前の確認・売上・直す ---- */
@@ -156,16 +221,17 @@
           const fill = () => { const k = squash(q.value); list.replaceChildren(...R.workNames.filter((n) => L.has(n) || (k ? squash(n).includes(k) : false)).slice(0, 40).map((n) => check(n, L.has(n), { onchange: (e) => { if (e.target.checked) L.add(n); else L.delete(n); } }))); }; q.oninput = fill; fill();
           out.push(h('details', { open: !L.size }, h('summary', {}, `RECON の作品名（${L.size}件${Array.isArray(w.links) ? '' : '・自動'}）`), q, list, btn('この結びつきで保存', async () => { await write((x) => x.put(stamp({ ...w, links: Array.from(L) }))); await ctx.refresh(); workForm(id); })));
         }
-        modal(fullTitle(w), out, btn2('公開前に戻す', 'もう一度押すと戻ります', async () => { await write((x) => x.put(stamp({ ...w, status: 'plan' }))); closeM(); await ctx.refresh(); }), edit); return;
+        modal(fullTitle(w), out, btn2('公開前に戻す', 'もう一度押すと戻ります', async () => { await write((x) => x.put(stamp({ ...w, status: w.taskId && w.linkDone ? 'wait' : 'plan', waitAt: w.taskId && w.linkDone ? w.date : '' }))); closeM(); await ctx.refresh(); }), edit); return;
       }
       const yes = PLANS.slice(w.level).map((x) => `「${x}」`).join(''), no = PLANS.slice(0, w.level).map((x) => `「${x}」`).join('');
       const L = [w.price ? [`値段を ${yen(w.price)}円 にした`, w.sale ? `${w.saleDays}日間だけ ${yen(w.sale)}円。終わる日も入れる` : '値引きなし'] : ['単品では売らない設定にした', '会員専用の記事'], [`読めるプランに${yes}を入れた`, w.price ? 'ここを忘れると、いちばん大事な人に単品を買わせてしまいます' : '', 1], no && [`${no}は入れていない`, ''], ['「エグゼクティブ」は入れていない', 'プレミアムをやめた後も読めてしまうのを防ぎます'], w.price && ['有料ラインの位置を見た', '']].filter(Boolean);
       const pub = btn('公開した', async () => {
-        const t = today(), moved = w.ym !== t.slice(0, 7), n = { ...w, status: 'done', date: t, ym: t.slice(0, 7) }; await write((x) => x.put(stamp(n))); closeM(); await ctx.refresh();
-        const f = works.filter((x) => x.status !== 'done').sort(byDate)[0]; toast(`公開おめでとうございます！${moved ? `${mn(n.ym)}の作品にしました。` : ''}${f ? `次は「${fullTitle(f)}」（${f.date ? md(f.date) : mn(f.ym)}）` : ''}`);
+        const t = (w.status === 'wait' && w.waitAt) || today(), moved = w.ym !== t.slice(0, 7), n = { ...w, status: 'done', date: t, ym: t.slice(0, 7) }; const sl = slotOf(id);
+        await write((x) => { x.put(stamp(n)); if (moved && sl && sl.status === 'slot') x.put(stamp({ ...sl, ym: shiftYm(n.ym, 1), date: '' })); }); closeM(); await ctx.refresh();
+        const f = works.filter((x) => x.status !== 'done').sort(byDate)[0]; toast(`公開おめでとうございます！${moved ? `${mn(n.ym)}の作品にしました。` : ''}${f ? `次は「${fullTitle(f)}」（${f.date ? md(f.date) : mn(f.ym)}）` : ''}${w.taskId && w.status === 'plan' ? '　DONE MORE のタスクは、まだ完了になっていません。' : ''}`);
       }, 'primary', true);
       const cks = L.map(([t, s, k]) => { const c = check('', false, { onchange: () => { pub.disabled = cks.some((x) => !x.box.checked); } }); c.lastChild.append(t, s ? h('small', { class: 'dim' }, s) : ''); c.classList.add('plCk'); if (k) c.classList.add('key'); return c; });
-      modal(fullTitle(w), [sub, w.status === 'slot' && h('div', { class: 'note' }, '自動でできた枠です。出すと決めたら「予定にする」、出さないなら「直す」から消してください。'), h('p', { class: 'hint' }, 'note の設定を見ながら、全部にチェックを入れると「公開した」が押せます。'), ...cks].filter(Boolean), edit, w.status === 'slot' && btn('予定にする', async () => { await write((x) => x.put(stamp({ ...w, status: 'plan' }))); closeM(); await ctx.refresh(); }), pub);
+      modal(fullTitle(w), [sub, w.status === 'wait' && h('div', { class: 'note' }, `DONE MORE で完了になりました（${w.waitAt}）。note の設定を確かめて「公開した」を押すと、公開済みになります。`), w.status === 'slot' && h('div', { class: 'note' }, '自動でできた枠です。出すと決めたら「予定にする」、出さないなら「直す」から消してください。'), h('p', { class: 'hint' }, 'note の設定を見ながら、全部にチェックを入れると「公開した」が押せます。'), ...cks].filter(Boolean), edit, w.status === 'slot' && btn('予定にする', async () => { await write((x) => x.put(stamp({ ...w, status: 'plan' }))); closeM(); await ctx.refresh(); }), pub);
     }
     const intOf = (el, label, max = 100000) => { const n = Number(el.value || 0); if (!Number.isInteger(n) || n < 0 || n > max) throw new Error(`${label}を確かめてください`); return n; };
     const num = (v) => input(v, { type: 'number', min: 0, step: 10, inputMode: 'numeric' });
@@ -175,7 +241,7 @@
       const t = input(w.title, { maxLength: 80 }), s = input(w.sub, { maxLength: 40, placeholder: '前後編・完全版 など' }), ym = input(w.ym, { type: 'month' }), d = input(w.date, { type: 'date' }), p = num(w.price), sa = num(w.sale), sd = num(w.saleDays), v = num(w.value), lv = levelSel(w.level), child = slotOf(id), slot = child && child.status === 'slot' ? child : null;
       d.addEventListener('change', () => { if (C.isDate(d.value)) ym.value = d.value.slice(0, 7); });
       const body = h('div', {}, field('作品名', t), field('副題', s), h('div', { class: 'two' }, field('公開する月', ym), field('公開日（決まっていれば）', d), field('値段（0＝会員専用）', p), field('セールの値段（0＝なし）', sa), field('セールの日数', sd), field('見返りの額', v), field('読めるプラン', lv))); body.addEventListener('input', () => { touched = true; });
-      modal('作品を直す', [body, slot && h('p', { class: 'hint' }, '月を変えると、完全版の枠もその翌月に動きます。')].filter(Boolean), btn2('消す', slot ? 'もう一度押すと、完全版の枠ごと消えます' : 'もう一度押すと消えます', async () => { await write((x) => { x.delete(id); if (slot) x.delete(slot.id); }); setGuard(null); closeM(); await ctx.refresh(); toast('消しました'); }),
+      modal('作品を直す', [w.taskId && h('p', { class: 'hint' }, 'DONE MORE のタスクとつながっています。ここで直しても、DONE MORE の日付や名前は変わりません。'), body, slot && h('p', { class: 'hint' }, '月を変えると、完全版の枠もその翌月に動きます。')].filter(Boolean), btn2('消す', slot ? 'もう一度押すと、完全版の枠ごと消えます' : 'もう一度押すと消えます', async () => { await write((x) => { x.delete(id); if (slot) x.delete(slot.id); }); setGuard(null); closeM(); await ctx.refresh(); toast('消しました'); }),
         btn('保存', async () => {
           if (!t.value.trim()) throw new Error('作品名を入れてください'); if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym.value)) throw new Error('公開する月を確かめてください'); if (d.value && d.value.slice(0, 7) !== ym.value) throw new Error('公開日と月が合っていません');
           const n = { ...w, title: t.value.trim(), sub: s.value.trim(), ym: ym.value, date: d.value, price: intOf(p, '値段'), sale: intOf(sa, 'セールの値段'), saleDays: intOf(sd, 'セールの日数', 365), value: intOf(v, '見返りの額'), level: Number(lv.value) };
@@ -202,5 +268,5 @@
     }
     return { load, view, open: workForm };
   }
-  g.BRPlan = { create, panelOnly, sums, feedOf, linksOf, shiftYm };
+  g.BRPlan = { create, link, panelOnly, sums, feedOf, linksOf, shiftYm };
 })(globalThis);
