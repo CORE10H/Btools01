@@ -834,6 +834,26 @@
   .tp-due.is-over { background: var(--magenta); color: #fff; }
   .tp-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(0, 0, 0, .65); }
   .tp-bar i { display: block; height: 100%; background: var(--tp-color, var(--cyan)); }
+  /* 文字の見せ方 B〜E（既定は A＝上の指定。js/task-panel.js の setLook） */
+  .tp-look { font-family: var(--font-display); font-size: 11px; font-weight: 700; line-height: 1; color: var(--label-color); background: none; border: 1px solid var(--line); padding: 2px 5px; cursor: pointer; }
+  .tp-look:hover { color: var(--cyan); border-color: var(--cyan-dim); }
+  .tp-list:not([data-look="A"]) .tp-card::before { background: none; }
+  .tp-list:not([data-look="A"]) .tp-card:first-child .tp-tx { top: auto; }
+  /* B 下だけ暗く */
+  .tp-list[data-look="B"] .tp-card:not(.is-noimg)::before { background: linear-gradient(180deg, rgba(5, 7, 10, 0) 22%, rgba(5, 7, 10, .72) 56%, rgba(5, 7, 10, .96)); }
+  /* C 帯の台紙 */
+  .tp-list[data-look="C"] .tp-tx { background: #0b131b; border-top: 2px solid var(--tp-color, var(--cyan)); color: #f5f9fa; }
+  .tp-list[data-look="C"] .tp-card:first-child .tp-name, .tp-list[data-look="E"] .tp-card:first-child .tp-name { -webkit-line-clamp: 1; }
+  /* D 名札の台紙：文字の所だけ */
+  .tp-list[data-look="D"] .tp-tx { padding: 4px 3px 4px 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+  .tp-list[data-look="D"] .tp-name { max-width: 100%; background: #f5f9fa; color: #05070a; padding: 1px 5px; }
+  .tp-list[data-look="D"] .tp-card:first-child .tp-name { padding: 1px 7px; font-size: 13px; }
+  .tp-list[data-look="D"] .tp-task { max-width: 100%; background: #05070a; color: #e6eef1; padding: 1px 7px; opacity: 1; }
+  /* E すりガラスの台紙 */
+  .tp-list[data-look="E"] .tp-card { border-radius: 8px; }
+  .tp-list[data-look="E"] .tp-tx { left: 4px; right: 4px; bottom: 6px; padding: 1px 6px 2px; color: #f5f9fa; background: rgba(5, 9, 13, .62); backdrop-filter: blur(9px) saturate(1.2); -webkit-backdrop-filter: blur(9px) saturate(1.2); border: 1px solid rgba(255, 255, 255, .2); border-radius: 6px; }
+  .tp-list[data-look="E"] .tp-card:first-child .tp-tx { left: 6px; right: 6px; bottom: 8px; padding: 4px 8px 5px; }
+  .tp-list[data-look="E"] .tp-due { border-radius: 4px; }
   .tp-empty { grid-column: 1 / -1; font-size: 11px; line-height: 1.7; color: var(--text-faint); padding: 10px 2px; }
   .tp-empty button { display: block; margin-top: 8px; font: inherit; color: var(--cyan); background: none; border: 1px solid var(--cyan-dim); padding: 5px 10px; cursor: pointer; }
 

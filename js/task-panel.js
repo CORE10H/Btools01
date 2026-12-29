@@ -253,6 +253,23 @@
   // 「＋」：いちばん上のカードのプロジェクトを選んだ状態で、タスクの入力画面を開く（プロジェクトは中で変えられる）
   document.getElementById('tpAdd').addEventListener('click', (ev) => { const p = sorted()[0]; go(ev, { action: 'add', projectId: p ? p.id : '' }); });
 
+  // 文字の見せ方 A〜E（モックの5案。2026-12-29）：見出しの右の文字を押すたびに次へ。この端末だけに覚える
+  const LOOKS = { A: '全体を暗く', B: '下だけ暗く', C: '帯の台紙', D: '名札の台紙', E: 'すりガラスの台紙' };
+  const LOOK_KEY = 'sideops_taskpanel_look';
+  const lookBtn = document.getElementById('tpLook');
+  function setLook(k) {
+    list.dataset.look = k;
+    lookBtn.textContent = k;
+    lookBtn.title = `文字の見せ方：${k} ${LOOKS[k]}（押すと次へ）`;
+    lookBtn.setAttribute('aria-label', lookBtn.title);
+  }
+  setLook((() => { try { const k = localStorage.getItem(LOOK_KEY); return Object.prototype.hasOwnProperty.call(LOOKS, k) ? k : 'A'; } catch (e) { return 'A'; } })());
+  lookBtn.addEventListener('click', () => {
+    const ks = Object.keys(LOOKS), k = ks[(ks.indexOf(list.dataset.look) + 1) % ks.length];
+    setLook(k);
+    try { localStorage.setItem(LOOK_KEY, k); } catch (e) { /* 覚えられなくても今は変わる */ }
+  });
+
   // 日付が変わったら「あと◯日」を描き直す
   let shownDay = today();
   setInterval(() => { if (today() !== shownDay) { shownDay = today(); render(); refresh(); } }, 60 * 1000);
