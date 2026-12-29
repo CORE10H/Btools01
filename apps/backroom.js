@@ -187,7 +187,7 @@
   const check = (label, on, o = {}) => { const i = h('input', { type: 'checkbox', checked: !!on, ...o }); return Object.assign(h('label', { class: 'check' }, i, h('span', {}, label)), { box: i }); };
   async function refresh() { await load(); draw(); }
   function draw() {
-    $('tabs').replaceChildren(...TABS.map(([k, t]) => h('button', { type: 'button', class: 'tab', role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; draw(); scrollTo(0, 0); } }, t)));
+    $('tabs').replaceChildren(...TABS.map(([k, t]) => h('button', { type: 'button', class: 'tab', role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; plan.home(); draw(); scrollTo(0, 0); } }, t)));
     const top = [];
     if (cfg.dirty) top.push(h('div', { class: 'note bad' }, '会員の変更が、まだ閲覧ページに届いていません。', h('div', { class: 'acts' }, btn('もう一度送る', async () => { try { await pushMembers(); toast('届きました'); } finally { await refresh(); } }), btn2('この端末の内容で上書き', 'もう一度押すと上書き', async () => { await pushMembers(true); await log('この端末の会員一覧で上書き'); await refresh(); toast('上書きしました'); }))));
     if (!R) top.push(h('div', { class: 'note' }, 'RECON のデータが見つかりません。RECON で販売履歴とメンバー一覧を取り込んでください。'));
@@ -352,13 +352,13 @@
       card('確認用の閲覧者', 'note から中身の確認を求められたときに渡す、14日だけのパスです。', rv ? row(rv.pass, `${rv.until} の前日まで`, btn2('止める', 'もう一度押すと止まります', async () => { await setCfg({ review: null }); try { await pushMembers(); } finally { await refresh(); } })) : h('div', { class: 'acts' }, btn('作る', async () => { await setCfg({ review: { viewId: uid('m'), pass: C.newPass(), until: C.addDays(today(), 14) } }); try { await pushMembers(); await log('確認用の閲覧者を作成'); } finally { await refresh(); } }))),
       masked() && !peek ? card('記録', '名前を伏せているので、出していません。') : card('記録', null, ...logs.slice().sort((a, b) => b.t - a.t).slice(0, 60).map((l) => h('div', {}, h('span', { class: 'dim' }, l.at + '　'), l.text)), !logs.length && h('p', { class: 'hint' }, 'まだありません。'))];
   }
-  plan = globalThis.BRPlan.create({ h, btn, btn2, field, input, check, card, modal, closeM, toast, uid, today, C, refresh, setGuard: (f) => { guard = f; }, recon: () => R, masked: () => masked() && !peek });
+  plan = globalThis.BRPlan.create({ h, btn, btn2, field, input, check, card, modal, closeM, toast, uid, today, C, refresh, redraw: () => { if (tab === 'plan') draw(); }, setGuard: (f) => { guard = f; }, recon: () => R, masked: () => masked() && !peek });
   addEventListener('storage', (e) => { if (e.key === 'sideops_mask') { peek = false; if ($('modal').classList.contains('is-open') && masked()) { guard = null; closeM(); } draw(); } });
   // 本体のINTEL・タスクパネル・通知から：公開計画を開く（作品の指定があれば、その作品も）
   addEventListener('message', (e) => {
     if (e.source !== parent || parent === window || !e.data || e.data.type !== 'sideops:panel-open' || e.data.version !== 1) return;
     if ($('modal').classList.contains('is-open')) { toast('開いている画面を閉じてから、もう一度押してください'); return; }
-    tab = 'plan'; draw(); scrollTo(0, 0); if (typeof e.data.planId === 'string' && e.data.planId) plan.open(e.data.planId);
+    tab = 'plan'; plan.home(); draw(); scrollTo(0, 0); if (typeof e.data.planId === 'string' && e.data.planId) plan.open(e.data.planId);
   });
   if (DEMO) DEMO.bar($('demo'), refresh);
   addEventListener('focus', () => { if (!working && !$('modal').classList.contains('is-open') && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) refresh(); }); // RECON で取り込んで戻ってきたとき

@@ -163,12 +163,26 @@
       const fill = () => { opened[key] = d.open; if (d.open && !body.firstChild) for (let i = 0; i < yms.length; i += 2) body.append(shelf(yms.slice(i, i + 2))); };
       d.addEventListener('toggle', fill); if (opened[key]) { d.open = true; fill(); } return d;
     }
+    // PC：全部の月を1枚の表に並べ、左右に動かす（左が過去・右が未来）。はじめは今月と来月が見える位置
+    const narrow = matchMedia('(max-width:560px)'); let at = null; // at：左端に見えている月（描き直しても動かさない）
+    narrow.addEventListener('change', () => ctx.redraw());
+    function strip(yms) {
+      const cur = today().slice(0, 7), box = h('div', { class: 'plScroll', tabIndex: 0, role: 'region', 'aria-label': '公開計画の表（左右に動かせます）' }, shelf(yms)), step = () => box.querySelector('.plHd').getBoundingClientRect().width + 1;
+      const idx = () => Math.round(box.scrollLeft / step()), go = (i, smooth) => box.scrollTo({ left: Math.max(0, i) * step(), behavior: smooth ? 'smooth' : 'instant' });
+      const nav = (t, label, fn) => h('button', { type: 'button', class: 'btn', 'aria-label': label, onclick: fn }, t);
+      const prev = nav('‹ 前の月', '前の月へ', () => go(idx() - 1, true)), home = nav('今月', '今月へ戻る', () => go(yms.indexOf(cur), true)), next = nav('次の月 ›', '次の月へ', () => go(idx() + 1, true));
+      const up = () => { const i = idx(); at = yms[i]; prev.disabled = i <= 0; next.disabled = i >= yms.length - 2; home.disabled = at === cur; };
+      box.addEventListener('scroll', up, { passive: true });
+      const late = works.some((w) => w.ym < cur && ['plan', 'slot', 'wait'].includes(w.status));
+      queueMicrotask(() => { if (!box.isConnected) return; go(yms.indexOf(yms.includes(at) ? at : cur)); up(); }); // 画面に入った直後（描く前）に位置を合わせる
+      return [h('div', { class: 'plNav' }, prev, late ? h('span', { class: 'tag warn' }, '前の月に、公開していない作品があります') : null, h('span', { class: 'plNavMid' }), home, next), box];
+    }
     function view() {
       const cur = today().slice(0, 7), next = shiftYm(cur, 1), ms = Array.from(new Set([...works.map((w) => w.ym), shiftYm(cur, -1), shiftYm(cur, 2)])).sort(); // 作品がなくても、前月と翌々月は開けるようにしておく
       return [h('section', { class: 'card plCard' }, h('div', { class: 'plTop' }, h('h2', {}, '公開計画'), h('div', { class: 'acts' }, btn('型を変える', typesForm), ctx.recon() && btn('RECON から入れる', importForm), btn('＋ 作品を足す', () => addForm(), 'primary'))),
         shortage(cur), shortage(next),
         h('div', { class: 'plLegend' }, ...cfg.types.map((t) => h('span', {}, h('i', { style: `background:${t.color}` }), t.name))),
-        fold('past', '前月以前', ms.filter((m) => m < cur).reverse()), shelf([cur, next]), fold('future', '翌々月以降', ms.filter((m) => m > next)))];
+        ...(narrow.matches ? [fold('past', '前月以前', ms.filter((m) => m < cur)), shelf([cur, next]), fold('future', '翌々月以降', ms.filter((m) => m > next))] : strip(Array.from(new Set([...ms, cur, next])).sort())))];
     }
 
     /* ---- 足す ---- */
@@ -266,7 +280,7 @@
         await write((_, st) => st.put({ key: 'main', value: { types, fees: fe, goals: go } })); setGuard(null); closeM(); await ctx.refresh(); toast('保存しました');
       }, 'primary')); setGuard(() => touched);
     }
-    return { load, view, open: workForm };
+    return { load, view, open: workForm, home: () => { at = null; } };
   }
   g.BRPlan = { create, link, panelOnly, sums, feedOf, linksOf, shiftYm };
 })(globalThis);
