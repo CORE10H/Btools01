@@ -3199,8 +3199,9 @@
       body.appendChild(timeEl);
       row.appendChild(dot);
       row.appendChild(body);
-      row.addEventListener('click', () => {
+      row.addEventListener('click', (ev) => {
         markLogRead(item.id);
+        if (item.open && window.SideOpsTaskPanel) window.SideOpsTaskPanel.open(ev, item.open);
         if (item.url) window.open(item.url, '_blank', 'noopener,noreferrer');
       });
       listEl.appendChild(row);
@@ -3243,6 +3244,8 @@
       maskTitle: entry.maskTitle ? String(entry.maskTitle).slice(0, LOG_TEXT_MAX) : '',
       body: '', url: '', source: entry.source === 'mail' ? 'mail' : 'app', timeMs: Date.now(), isUnread: true,
       group: typeof entry.group === 'string' ? entry.group.slice(0, 80) : '', count: 1,
+      // 押したら DONE MORE のその項目を開く（締切の知らせ。2026-12-29）
+      ...(entry.open ? { open: { projectId: String(entry.open.projectId || '').slice(0, 80), taskId: String(entry.open.taskId || '').slice(0, 80) } } : {}),
     };
     if (!logLoaded) { if (!logPendingApp.some((x) => x.id === item.id)) logPendingApp.push(item); return; }
     if (logItems.some((n) => n.id === item.id)) return; // 同じ出来事は1回だけ

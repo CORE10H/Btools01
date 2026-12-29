@@ -14,6 +14,7 @@
      2) 受け付けるのは、Stageに開いている DONE MORE か、自分で開いた見えない iframe からだけ。値は1つずつ確かめる
      3) 文字は textContent だけ。画像は大きさと種類を確かめる
      4) 裏の iframe は20秒で必ず消す
+     （締切の知らせのフールプルーフは「締切の知らせ」に書いた）
      5) DONE MORE がもう開いていれば開き直さない（入力中の内容を消さない）
    ===================================================================== */
 (() => {
@@ -79,6 +80,7 @@
     return a.slice(0, 500).filter((p) => p && typeof p.id === 'string' && p.id).map((p) => ({
       id: p.id.slice(0, 80), name: str(p.name, 80) || '（名前なし）', due: /^\d{4}-\d{2}-\d{2}$/.test(p.due) ? p.due : '', taskId: str(p.taskId, 80), task: str(p.task, 80),
       done: num(p.done), total: num(p.total), complete: p.complete === true, color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '', order: num(p.order), img: str(p.img, 300),
+      dues: (Array.isArray(p.dues) ? p.dues : []).slice(0, 21).filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date)).map((x) => ({ id: str(x.id, 80), title: str(x.title, 80), date: x.date })),
     }));
   }
   const reply = (win, msg) => { try { win.postMessage({ version: 1, ...msg }, location.origin && location.origin !== 'null' ? location.origin : '*'); } catch (e) { /* 閉じたあと */ } };
@@ -97,6 +99,7 @@
       drop.forEach((id) => { URL.revokeObjectURL(imgs.get(id).url); imgs.delete(id); });
       save((s) => { s.put({ key: 'feed', projects: items, at: Date.now() }); drop.forEach((id) => s.delete('img:' + id)); });
       render();
+      if (fromHidden) checkDue();
       const need = items.filter((p) => p.img && (!imgs.has(p.id) || imgs.get(p.id).key !== p.img)).map((p) => p.id);
       if (need.length) reply(e.source, { type: 'sideops:panel-need', ids: need });
       else if (fromHidden) endHidden();
@@ -131,6 +134,63 @@
     hiddenTimer = setTimeout(endHidden, HIDDEN_MS);
   }
   window.addEventListener('sideops:sync-applied', (e) => { if (e.detail && e.detail.dbs.includes(APP_DB)) { endHidden(); refresh(); } });
+
+  /* ===================== 締切の知らせ（2026-12-29） =====================
+     - 前日と当日に1回ずつ、通知パネルへ。まとめて1行（「明日が締切：3件（…）」）。キャラクターに言わせることもできる
+     - 確かめるのは、裏で作り直した最新の要約が届いたときだけ（起動時・日付が変わったとき・同期の後）。
+       DONE MORE で編集している最中には出さない（締切を入れたとたんに「明日が締切」と言わない）
+     - 知らせたものは、その日のうちは覚えておき、開き直しても繰り返さない。日付を変えたら、また知らせる */
+  const DUE_CFG = 'sideops_due_cfg', DUE_SEEN = 'sideops_due_seen'; // localStorage（この端末だけ）
+  const readLs = (k) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } };
+  const writeLs = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存できなければ次も知らせる */ } };
+  function dueCfg() { const c = readLs(DUE_CFG); return { on: c.on !== false, mascot: typeof c.mascot === 'string' && /^[a-z0-9]{0,40}$/.test(c.mascot) ? c.mascot : 'default' }; }
+  const dueWord = (x) => (x.title ? `「${x.title}」（${x.name}）` : `「${x.name}」`);
+  function checkDue() {
+    const cfg = dueCfg(), H = window.SideOpsHost;
+    if (!cfg.on || !H || !H.log) return;
+    const day = today(), old = readLs(DUE_SEEN);
+    const seen = new Set(old.day === day && Array.isArray(old.keys) ? old.keys : []);
+    const fresh = [[], []]; // 0：今日、1：明日
+    items.forEach((p) => p.dues.forEach((x) => {
+      const n = dayNo(x.date) - day, key = `${p.id}|${x.id}|${x.date}`;
+      if ((n !== 0 && n !== 1) || seen.has(key)) return;
+      seen.add(key);
+      fresh[n].push({ ...x, name: p.name, pid: p.id });
+    }));
+    if (!fresh[0].length && !fresh[1].length) return;
+    writeLs(DUE_SEEN, { day, keys: Array.from(seen).slice(-1000) });
+    const line = (a, w) => (a.length === 1 ? `${w}が締切：${dueWord(a[0])}` : `${w}が締切：${a.length}件（${a.slice(0, 3).map((x) => x.title || x.name).join('・')}${a.length > 3 ? ' ほか' : ''}）`);
+    const at = Date.now();
+    [1, 0].forEach((n) => { // 今日の分が上に来るように、後から出す
+      const a = fresh[n];
+      if (a.length) setTimeout(() => H.log({ id: `due-${day}-${n}-${at}`, title: line(a, n ? '明日' : '今日'), open: a.length === 1 ? { projectId: a[0].pid, taskId: a[0].id } : { projectId: '', taskId: '' } }), n ? 0 : 40); // 同じ時刻だと順番が決まらないので、少しずらす
+    });
+    if (cfg.mascot && window.SideOpsMascot) {
+      const say = (a, w) => (a.length === 1 ? `${w}が締切だよ！${a[0].title || a[0].name}` : `${w}が締切のものが${a.length}件あるよ！`);
+      window.SideOpsMascot.show({ char: cfg.mascot, text: fresh[0].length ? say(fresh[0], '今日') + (fresh[1].length ? `（明日は${fresh[1].length}件）` : '') : say(fresh[1], '明日') });
+    }
+  }
+  function initDueUi() {
+    const on = document.getElementById('dueOn'), sel = document.getElementById('dueMascot');
+    if (!on || !sel) return;
+    const store = () => writeLs(DUE_CFG, { on: on.checked, mascot: sel.value });
+    const fill = async () => {
+      const c = dueCfg(), M = window.SideOpsMascot;
+      on.checked = c.on;
+      const cs = M ? await M.list() : [];
+      sel.textContent = '';
+      const add = (v, t) => { const o = el('option', '', t); o.value = v; sel.append(o); };
+      add('', '出さない'); add('default', 'イルカ'); add('random', 'おまかせ（毎回変わる）');
+      cs.forEach((x) => add(x.id, x.name));
+      if (![...sel.options].some((o) => o.value === c.mascot)) add(c.mascot, '（この端末にないキャラクター：イルカで代用）');
+      sel.value = c.mascot;
+    };
+    on.addEventListener('change', store);
+    sel.addEventListener('change', store);
+    const ov = document.getElementById('settingsOverlay'); // 開くたびに、足したキャラクターを選択肢へ
+    if (ov) new MutationObserver(() => { if (ov.classList.contains('is-open')) fill(); }).observe(ov, { attributes: true, attributeFilter: ['class'] });
+    fill();
+  }
 
   /* ===================== 開く ===================== */
   function go(ev, msg) {
@@ -195,8 +255,11 @@
 
   // 日付が変わったら「あと◯日」を描き直す
   let shownDay = today();
-  setInterval(() => { if (today() !== shownDay) { shownDay = today(); render(); } }, 60 * 1000);
+  setInterval(() => { if (today() !== shownDay) { shownDay = today(); render(); refresh(); } }, 60 * 1000);
 
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initDueUi); else initDueUi();
   load().then(() => setTimeout(refresh, 1500)); // 起動の処理と重ならないように少し待つ
-  window.SideOpsTaskPanel = { refresh, items: () => sorted(), hasHidden: () => !!hidden };
+  // 通知を押したとき（js/main.js）：1件ならその項目、まとめた知らせなら一覧
+  const open = (ev, o) => go(ev, o.projectId ? { action: 'open', projectId: o.projectId, taskId: o.taskId } : { action: 'list' });
+  window.SideOpsTaskPanel = { refresh, open, items: () => sorted(), hasHidden: () => !!hidden };
 })();

@@ -1067,8 +1067,12 @@
     const pd = p.schedType === 'deadline' && isDate(p.deadline) ? p.deadline : p.schedType === 'period' && isDate(p.periodEnd) ? p.periodEnd : '';
     const byTask = first && (!pd || dateOf(first) <= pd);
     const next = byTask ? first : undone[0];
+    // 締切の知らせ用：これからの締切（今日以降）。早い順に20件まで
+    const today = todayStr();
+    const dues = undone.filter((t) => dateOf(t) >= today).sort((a, b) => dateOf(a).localeCompare(dateOf(b))).slice(0, 20).map((t) => ({ id: t.id, title: String(t.title || '').slice(0, 80), date: dateOf(t) }));
+    if (pd && pd >= today && !isComplete(p)) dues.push({ id: '', title: '', date: pd });
     return { id: p.id, name: String(p.name || '').slice(0, 80), due: byTask ? dateOf(first) : pd, taskId: next ? next.id : '', task: next ? String(next.title || '').slice(0, 80) : '',
-      done: list.length - undone.length, total: list.length, complete: isComplete(p), color: brandColor(p), order: i, img: imageKey(images.get(p.id)) };
+      done: list.length - undone.length, total: list.length, complete: isComplete(p), color: brandColor(p), order: i, img: imageKey(images.get(p.id)), dues };
   }
   function sendPanelFeed() { if (inHost && db) toHost({ type: 'sideops:panel-feed', panel: 'tasks', feed: 'tasks', data: { projects: orderedProjects().slice(0, 500).map(panelItem) } }); }
   let panelTimer = 0;
