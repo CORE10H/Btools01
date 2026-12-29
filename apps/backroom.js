@@ -181,6 +181,14 @@
   // 伏せているあいだ、名前の並ぶタブは中身を作らない（隠し忘れが出ないように、部分ではなく丸ごと）
   const covered = () => card('名前を伏せています', '本体の設定（⚙）の「金額と名前を伏せる」が入っています。', h('div', { class: 'acts' }, btn('この画面を閉じるまで見せる', () => { peek = true; draw(); })));
   const card = (t, hint, ...k) => { const m = typeof t === 'string' && /^(\d)\. (.+)$/.exec(t); return h('section', { class: 'card', id: m ? 'step' + m[1] : '' }, h('h2', {}, ...(m ? [h('span', { class: 'num' }, m[1]), m[2]] : [t].flat())), hint && h('p', { class: 'hint' }, hint), ...k); };
+  // 触ると止まる設定は、いつも畳んでおく。2回押すと開く。タブを移る・アプリを閉じる（隠れる）と、また畳む
+  const opened = new Set(); let foldT = 0;
+  const fold = () => { opened.clear(); clearInterval(foldT); foldT = 0; };
+  const locked = (t, hint, now, ...k) => opened.has(t)
+    ? card(t, hint, ...k, h('div', { class: 'acts foldEnd' }, btn('畳む', () => { opened.delete(t); draw(); })))
+    : card(t, null, h('p', { class: 'lockNow' }, now), h('div', { class: 'acts' }, btn2('変更する', 'もう一度押すと開きます', async () => {
+      opened.add(t); draw(); if (!foldT) foldT = setInterval(() => { if (frameElement && !frameElement.getClientRects().length) { fold(); draw(); } }, 1000);
+    })));
   const row = (main, sub, ...acts) => h('div', { class: 'row' }, h('div', { class: 'grow' }, ...[main].flat(), sub && h('small', {}, sub)), h('div', { class: 'acts' }, ...acts));
   const nameOf = (p) => h('span', {}, p.name + ' ', p.protected && h('span', { class: 'tag ok' }, '保護'), p.guest && h('span', { class: 'tag dim' }, 'ゲスト'));
   const field = (label, el) => h('label', { class: 'field' }, h('span', {}, label), el);
@@ -188,7 +196,7 @@
   const check = (label, on, o = {}) => { const i = h('input', { type: 'checkbox', checked: !!on, ...o }); return Object.assign(h('label', { class: 'check' }, i, h('span', {}, label)), { box: i }); };
   async function refresh() { await load(); draw(); }
   function draw() {
-    $('tabs').replaceChildren(...TABS.map(([k, t]) => h('button', { type: 'button', class: 'tab', role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; plan.home(); draw(); scrollTo(0, 0); } }, t)));
+    $('tabs').replaceChildren(...TABS.map(([k, t]) => h('button', { type: 'button', class: 'tab', role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; fold(); plan.home(); draw(); scrollTo(0, 0); } }, t)));
     const top = [];
     if (cfg.dirty) top.push(h('div', { class: 'note bad' }, '会員の変更が、まだ閲覧ページに届いていません。', h('div', { class: 'acts' }, btn('もう一度送る', async () => { try { await pushMembers(); toast('届きました'); } finally { await refresh(); } }), btn2('この端末の内容で上書き', 'もう一度押すと上書き', async () => { await pushMembers(true); await log('この端末の会員一覧で上書き'); await refresh(); toast('上書きしました'); }))));
     if (!R) top.push(h('div', { class: 'note' }, 'RECON のデータが見つかりません。RECON で販売履歴とメンバー一覧を取り込んでください。'));
@@ -344,8 +352,9 @@
   function vConf() {
     const pick = (label, opts, key) => h('div', { class: 'field' }, h('span', {}, label), ...(opts.length ? opts : cfg[key]).map((o) => check(o, cfg[key].includes(o), { onchange: (e) => run(async () => { await setCfg({ [key]: e.target.checked ? [...cfg[key], o] : cfg[key].filter((x) => x !== o) }); await refresh(); }) })), !opts.length && h('p', { class: 'hint' }, 'RECON に取り込むと、ここに出ます。'));
     const u = input(cfg.url || SITE_URL, { type: 'url', placeholder: 'https://…' }), k = input(cfg.key, { type: 'password', autocomplete: 'off' }), s = input(cfg.siteName, { maxLength: 60 }), tg = input(cfg.tagline, { maxLength: 120, placeholder: '例：続けてくださる方だけの、奥の部屋' }), t = h('textarea', { class: 'field-textarea', style: 'min-height:240px', value: cfg.template }), rv = cfg.review && today() < cfg.review.until ? cfg.review : null;
-    return [card('プレミアムの見分け方', 'エグゼクティブの条件になるプランを選びます。', pick('販売履歴の作品名', R ? R.names : [], 'salePlans'), pick('メンバー一覧のプラン名', R ? R.plans : [], 'memberPlans')),
-      card('閲覧ページ', '管理キーは、この端末の中に保存します。', field('場所（URL）', u), field('管理キー', k), h('div', { class: 'acts' }, btn('管理キーを新しく作ってコピー', async () => { const v = Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, '0')).join(''); await navigator.clipboard.writeText(v); k.value = v; toast('コピーしました。閲覧ページの側にも同じ管理キーを入れてから、保存してください'); }), btn('保存してつながるか試す', async () => { await setCfg({ url: u.value.trim().replace(/\/+$/, ''), key: k.value.trim() }); const r = await api('GET', 'status'); await pushMembers(); await pushSite(); await refresh(); toast(`つながりました（会員 ${r.members.length}人・記事 ${r.articles.length}本）`); }, 'primary'))),
+    const sel = [...new Set([...cfg.salePlans, ...cfg.memberPlans])];
+    return [locked('プレミアムの見分け方', 'エグゼクティブの条件になるプランを選びます。', cfg.salePlans.length && cfg.memberPlans.length ? '選択中：' + sel.join('、') : 'まだ決まっていません。', pick('販売履歴の作品名', R ? R.names : [], 'salePlans'), pick('メンバー一覧のプラン名', R ? R.plans : [], 'memberPlans')),
+      locked('閲覧ページ', '管理キーは、この端末の中に保存します。', cfg.url && cfg.key ? `${cfg.url}（管理キーは保存済み）` : 'まだつながっていません。', field('場所（URL）', u), field('管理キー', k), h('div', { class: 'acts' }, btn('管理キーを新しく作ってコピー', async () => { const v = Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, '0')).join(''); await navigator.clipboard.writeText(v); k.value = v; toast('コピーしました。閲覧ページの側にも同じ管理キーを入れてから、保存してください'); }), btn('保存してつながるか試す', async () => { await setCfg({ url: u.value.trim().replace(/\/+$/, ''), key: k.value.trim() }); const r = await api('GET', 'status'); await pushMembers(); await pushSite(); opened.delete('閲覧ページ'); await refresh(); toast(`つながりました（会員 ${r.members.length}人・記事 ${r.articles.length}本）`); }, 'primary'))),
       card('閲覧ページの見た目', cfg.siteDirty ? '変更がまだ閲覧ページに届いていません。' : null, h('div', { class: 'looks', role: 'radiogroup', 'aria-label': '見た目' }, ...LOOKS.map(([k, t, d]) => h('button', { type: 'button', class: 'look ' + k, role: 'radio', 'aria-checked': String(cfg.look === k), onclick: () => run(async () => { await setCfg({ look: k }); try { await pushSite(); toast(`「${t}」にしました`); } finally { await refresh(); } }) }, h('span', { class: 'sw', 'aria-hidden': 'true' }), h('b', {}, t), h('small', {}, d)))),
         field('閲覧ページの名前', s), field('入口のひとこと（パスを入れる前の人にも見えます）', tg), h('div', { class: 'acts' }, btn('保存', async () => { await setCfg({ siteName: s.value.trim() || DEF.siteName, tagline: tg.value.trim() }); await pushSite(); await refresh(); toast('閲覧ページに反映しました'); }, 'primary'))),
       card('18歳以上の確認に出す画像', '18歳以上向けの記事を開く前に出します。確認の前に見える絵なので、だれが見てもよいものにしてください。', ageUrl && h('img', { class: 'agePrev', src: ageUrl, alt: '今の画像' }), h('div', { class: 'acts' }, h('input', { type: 'file', accept: 'image/*', 'aria-label': '画像を選ぶ', onchange: (e) => run(async () => { const f = e.target.files[0]; if (!f) return; await put('settings', { key: 'ageImage', blob: await shrink(f) }); try { await pushSite(); toast('画像を反映しました'); } finally { await refresh(); } }) }), ageUrl && btn2('画像を外す', 'もう一度押すと外れます', async () => { await del('settings', 'ageImage'); try { await pushSite(); } finally { await refresh(); } }))),
@@ -359,7 +368,7 @@
   addEventListener('message', (e) => {
     if (e.source !== parent || parent === window || !e.data || e.data.type !== 'sideops:panel-open' || e.data.version !== 1) return;
     if ($('modal').classList.contains('is-open')) { toast('開いている画面を閉じてから、もう一度押してください'); return; }
-    tab = 'plan'; plan.home(); draw(); scrollTo(0, 0); if (typeof e.data.planId === 'string' && e.data.planId) plan.open(e.data.planId);
+    tab = 'plan'; fold(); plan.home(); draw(); scrollTo(0, 0); if (typeof e.data.planId === 'string' && e.data.planId) plan.open(e.data.planId);
   });
   if (DEMO) DEMO.bar($('demo'), refresh);
   addEventListener('focus', () => { if (!working && !$('modal').classList.contains('is-open') && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) refresh(); }); // RECON で取り込んで戻ってきたとき
