@@ -66,7 +66,7 @@
       const rd = new Map(readers.map((r) => [r.id, r])), am = new Map(al.map((a) => [a.id, a]));
       const refunded = new Set(tx.filter((x) => x.kind === 'refund').map((x) => x.ptx));
       const sales = tx.filter((x) => x.kind === 'sale' && !refunded.has(x.ptx));
-      const accounts = new Map(), pending = [];
+      const accounts = new Map(), pending = [], atOf = (x) => x.paidAt || x.date + 'T00:00:00+09:00';
       for (const x of sales) {
         if (!cfg.salePlans.includes(x.contentName)) continue;
         const a = am.get(JSON.stringify(['buyerTx', x.id])); let gid = null, name = '', noteId = '';
@@ -75,8 +75,8 @@
         else if (x.buyerStatus === 'unidentifiable') { pending.push(x); continue; }
         else { const n = am.get(JSON.stringify(['buyer', x.buyerKey])); gid = n && rd.has(n.readerId) ? 'r:' + n.readerId : 'n:' + x.buyerKey; }
         const r = gid[0] === 'r' ? rd.get(gid.slice(2)) : null; name = r ? r.name : x.buyerName; noteId = (r && r.noteId) || '';
-        if (!accounts.has(gid)) accounts.set(gid, { gid, name, noteId, pays: [] });
-        accounts.get(gid).pays.push(x.date);
+        if (!accounts.has(gid)) accounts.set(gid, { gid, name, noteId, pays: [], ats: [] });
+        accounts.get(gid).pays.push(x.date); accounts.get(gid).ats.push(atOf(x));
       }
       const planNames = new Set(cfg.salePlans);
       const ms = st.find((s) => s.key === 'membership'), snaps = ((ms && ms.value && ms.value.snapshots) || []).slice().sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -84,8 +84,10 @@
       snaps.forEach((s) => s.members.forEach((m) => planNames.add(m.plan)));
       const txs = sales.filter((x) => !planNames.has(x.contentName)).map((x) => {
         const a = am.get(JSON.stringify(['buyerTx', x.id])) || am.get(JSON.stringify(['buyer', x.buyerKey])), r = a && rd.get(a.readerId), name = r ? r.name : x.buyerName || '名前なし', noteId = (r && r.noteId) || '';
-        const s = snaps.filter((q) => q.date <= x.date).at(-1);
-        return { content: x.contentName, date: x.date, amount: x.amount || 0, price: x.priceRaw || 0, gid: r ? 'r:' + r.id : 'n:' + x.buyerKey, name, premium: !!(s && cfg.memberPlans.length && C.diffDays(s.date, x.date) <= 35 && snapHas(s, { name, noteId })) };
+        // 同じ人の別のアカウントの支払いも合わせて見る（毎月入り直す人がいるため）
+        const gid = r ? 'r:' + r.id : 'n:' + x.buyerKey, p = persons.find((q) => (q.links || []).includes(gid)), ats = (p ? p.links : [gid]).flatMap((g) => (accounts.get(g) || { ats: [] }).ats);
+        const lists = cfg.memberPlans.length ? snaps.map((s) => ({ date: s.date, present: snapHas(s, { name, noteId }) ? true : noteId && !(p && p.links.length > 1) ? false : null })) : [];
+        return { content: x.contentName, date: x.date, amount: x.amount || 0, price: x.priceRaw || 0, gid, name, premium: C.premiumAt(atOf(x), ats, lists, p && p.quitDate) };
       });
       const last = im.reduce((m, x) => Math.max(m, x.importedAt || 0), 0);
       return { txs, workNames: Array.from(new Set(txs.map((x) => x.content))).sort(), accounts, pending: pending.sort((a, b) => (a.date < b.date ? -1 : 1)), snaps, readers, names: Array.from(new Set(sales.map((x) => x.contentName))).sort(), plans: Array.from(new Set(snaps.flatMap((s) => s.members.map((m) => m.plan)))).filter(Boolean),

@@ -89,6 +89,21 @@
     const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('backroom:' + normPass(s)));
     return Array.from(new Uint8Array(h), (b) => b.toString(16).padStart(2, '0')).join('');
   }
+  /* 買った時点でプレミアムだったか。だったなら理由の文、違う・分からないなら空（間違った警告を出さない側に倒す）
+     at・pays：日時（同じ形の文字）。lists：メンバー一覧 { date, present:true／false／null（分からない）}。quit：退会日
+     1回の支払いは1か月分。買ったより後の支払い（後から入会）は数えない。支払いの後に退会した・一覧から消えた人も数えない */
+  function premiumAt(at, pays, lists, quit) {
+    const day = at.slice(0, 10), last = pays.filter((p) => p < at).sort().at(-1);
+    if (last) {
+      const d = last.slice(0, 10);
+      if (day > addMonths(d, 1) || (quit && quit >= d && quit < day) || lists.some((l) => l.present === false && l.date > d && l.date < day)) return '';
+      return `${d} にプレミアムの支払い`;
+    }
+    // 支払いの記録がない人：買った日の前と後、両方の一覧にいるときだけ
+    const s = lists.slice().sort((a, b) => (a.date < b.date ? -1 : 1)), a = s.filter((l) => l.date < day).at(-1), b = s.find((l) => l.date >= day);
+    return a && b && a.present && b.present && diffDays(a.date, day) <= SEEN_DAYS && diffDays(day, b.date) <= SEEN_DAYS && !(quit && quit >= a.date && quit < day) ? `${a.date} と ${b.date} のメンバー一覧にいる` : '';
+  }
+
   const PAID_LINE = 'このラインより上のエリアが無料で表示されます';
   function articleProblems(a) {
     const out = [];
@@ -99,5 +114,5 @@
     if (String(a.body || '').includes(PAID_LINE)) out.push('note の有料ラインの文が残っています');
     return out;
   }
-  g.BRCore = { isDate, addDays, diffDays, addMonths, inviteDate, removalDate, extendTo, streak, evaluate, inviteDue, removalBlocks, isMass, newPass, normPass, hashPass, articleProblems };
+  g.BRCore = { isDate, addDays, diffDays, addMonths, inviteDate, removalDate, extendTo, streak, evaluate, inviteDue, removalBlocks, isMass, premiumAt, newPass, normPass, hashPass, articleProblems };
 })(globalThis);

@@ -127,7 +127,7 @@
       const R = ctx.recon(); if (!R || !R.txs) return null;
       const L = new Set(linksOf(w, R.workNames)); if (!L.size) return null;
       const tx = R.txs.filter((x) => L.has(x.content)), who = new Map();
-      tx.forEach((x) => { const e = who.get(x.gid) || { name: x.name, n: 0, premium: false }; e.n++; e.premium = e.premium || x.premium; who.set(x.gid, e); });
+      tx.forEach((x) => { const e = who.get(x.gid) || { name: x.name, n: 0, premium: '' }; e.n++; if (x.premium && !e.premium) e.premium = `${x.date} に購入／${x.premium}`; who.set(x.gid, e); });
       return { n: tx.length, yen: tx.reduce((s, x) => s + x.amount, 0), who: Array.from(who.values()), premium: Array.from(who.values()).filter((x) => x.premium).length };
     }
     const nameText = (e) => e.name + (e.n > 1 ? `×${e.n}` : '');
@@ -229,7 +229,7 @@
         const R = ctx.recon(), s = salesOf(w), out = [sub];
         if (s && s.n) out.push(h('p', { class: 'plBig' }, `${s.n}本・${masked() ? '•••' : yen(s.yen)}円`), h('p', {}, masked() ? '買った人の名前は伏せています。' : '買った人：' + s.who.map(nameText).join('、')));
         else out.push(h('p', {}, !w.price ? '会員専用なので、単品の売上はありません。' : s ? 'まだ売れていません。' : 'RECON の作品名と結びついていません。下から選んでください。'));
-        if (s && s.premium) out.push(h('div', { class: 'note bad' }, `プレミアムの人が${s.premium}人、単品を買っています。note の記事の設定で「プレミアム」が読めるプランに入っているか確かめてください。`));
+        if (s && s.premium) out.push(h('div', { class: 'note bad' }, `プレミアムの人が${s.premium}人、単品を買っています。note の記事の設定で「プレミアム」が読めるプランに入っているか確かめてください。`, !masked() && h('ul', { class: 'plWhy' }, ...s.who.filter((x) => x.premium).map((x) => h('li', {}, `${x.name}：${x.premium}`)))));
         if (R && w.price) {
           const L = new Set(linksOf(w, R.workNames)), q = input('', { placeholder: '作品名でさがす', 'aria-label': '作品名でさがす' }), list = h('div', { class: 'plLinks' });
           const fill = () => { const k = squash(q.value); list.replaceChildren(...R.workNames.filter((n) => L.has(n) || (k ? squash(n).includes(k) : false)).slice(0, 40).map((n) => check(n, L.has(n), { onchange: (e) => { if (e.target.checked) L.add(n); else L.delete(n); } }))); }; q.oninput = fill; fill();
