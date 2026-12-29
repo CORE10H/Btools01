@@ -3006,7 +3006,7 @@
           不正なエントリは1件ずつスキップ（全体を巻き込んで落とさない）
        4) 取得間隔は下限1分・上限30分にクランプ（相手サービスへの過負荷防止）
        5) id をキーに重複排除。id が無い/空文字のエントリは受け付けない
-       6) 保持件数の上限（50件）を超えたら古いものから自動削除
+       6) 保持件数の上限（200件）を超えたら古いものから自動削除
        7) タブが非表示（他タブ・最小化）の間はポーリングを停止し、
           復帰時に即時1回だけ確認する
        8) 通知本文の表示は textContent 経由のみ（innerHTML不使用）。
@@ -3017,7 +3017,7 @@
   const LOG_DB_VERSION = 1;
   const LOG_STORE = 'items';
   const LOG_SETTINGS_STORE = 'settings';
-  const LOG_MAX_ITEMS = 50;
+  const LOG_MAX_ITEMS = 200; // 2026-12-29：50 → 200（スクロールで履歴を見られるようにしたため）
   const LOG_MIN_INTERVAL_MIN = 1;
   const LOG_MAX_INTERVAL_MIN = 30;
   const LOG_DEFAULT_INTERVAL_MIN = 5;
@@ -3117,9 +3117,55 @@
     return `${d.getMonth() + 1}/${d.getDate()}`;
   }
 
+  /* ---- 履歴のスクロール（2026-12-29） ----
+     描き直しても読んでいた場所を保つ（いちばん上に見えている行を覚えて、同じ高さに戻す）。
+     下を読んでいる間に届いた分は、勝手に先頭へ戻さず「↑ 新着N件」で知らせる */
+  let logTopSeenMs = 0;     // 先頭を見ていたときの、いちばん新しい通知の時刻
+  const LOG_TOP_PX = 8;     // これ以内なら「先頭を見ている」とみなす
+  function logDayLabel(ms) {
+    const d = new Date(ms), t = new Date();
+    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((day(t) - day(d)) / 86400000);
+    if (diff <= 0) return '今日';
+    if (diff === 1) return '昨日';
+    return (d.getFullYear() === t.getFullYear() ? '' : d.getFullYear() + '/') + `${d.getMonth() + 1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}）`;
+  }
+  function updateLogChrome() {
+    const listEl = document.getElementById('logList');
+    const pill = document.getElementById('logNewPill');
+    if (!listEl || !pill) return;
+    if (listEl.scrollTop <= LOG_TOP_PX) logTopSeenMs = logItems.reduce((m, n) => Math.max(m, n.timeMs), 0);
+    const above = logItems.filter((n) => n.timeMs > logTopSeenMs).length;
+    pill.hidden = above === 0;
+    pill.textContent = `↑ 新着${above}件`;
+    const unread = logItems.filter((n) => n.isUnread).length;
+    document.getElementById('logUnread').textContent = unread ? `未読${unread}` : '';
+    document.getElementById('logReadAll').hidden = unread === 0;
+  }
+  async function markAllLogRead() {
+    const list = logItems.filter((n) => n.isUnread);
+    list.forEach((n) => { n.isUnread = false; });
+    renderLogPanel();
+    for (const n of list) { try { await logPut(LOG_STORE, n); } catch (err) { console.error('通知の既読状態の保存に失敗しました', err); } }
+  }
+  function initLogScroll() {
+    const listEl = document.getElementById('logList');
+    if (!listEl) return;
+    listEl.addEventListener('scroll', updateLogChrome, { passive: true });
+    document.getElementById('logNewPill').addEventListener('click', () => { listEl.scrollTop = 0; updateLogChrome(); });
+    document.getElementById('logReadAll').addEventListener('click', markAllLogRead);
+  }
+
   function renderLogPanel() {
     const listEl = document.getElementById('logList');
     if (!listEl) return;
+    // 読んでいた場所：いちばん上に見えている行と、そのずれ
+    const keepTop = listEl.scrollTop;
+    let anchor = null;
+    if (keepTop > LOG_TOP_PX) {
+      const row = Array.from(listEl.querySelectorAll('.log-item')).find((e) => e.offsetTop + e.offsetHeight > keepTop);
+      if (row) anchor = { id: row.dataset.id, delta: row.offsetTop - keepTop };
+    }
     listEl.textContent = '';
 
     if (logItems.length === 0) {
@@ -3128,12 +3174,23 @@
       // 外部の取得元が未登録なら、その案内も出す（アプリ内の出来事は登録しなくても出る）
       empty.textContent = logSourceUrl ? '新着はありません' : '新着はありません（メールなど外部の通知は、設定で取得元を登録すると届きます）';
       listEl.appendChild(empty);
+      updateLogChrome();
       return;
     }
 
     const sorted = logItems.slice().sort((a, b) => b.timeMs - a.timeMs);
+    let lastDay = '';
     for (const item of sorted) {
+      const dayLabel = logDayLabel(item.timeMs);
+      if (dayLabel !== lastDay) {
+        lastDay = dayLabel;
+        const sep = document.createElement('div');
+        sep.className = 'log-day';
+        sep.textContent = dayLabel;
+        listEl.appendChild(sep);
+      }
       const row = document.createElement('div');
+      row.dataset.id = item.id;
       const sourceClass = item.source ? ` log-source-${item.source}` : '';
       row.className = 'log-item' + (item.isUnread ? ' is-unread' : '') + sourceClass;
       const dot = document.createElement('div');
@@ -3156,6 +3213,11 @@
       });
       listEl.appendChild(row);
     }
+    if (anchor) {
+      const row = Array.from(listEl.querySelectorAll('.log-item')).find((e) => e.dataset.id === anchor.id);
+      listEl.scrollTop = row ? row.offsetTop - anchor.delta : keepTop;
+    }
+    updateLogChrome();
   }
 
   async function markLogRead(id) {
@@ -3532,6 +3594,7 @@
     logLoaded = true;
     await flushPendingAppLogs();
     renderLogPanel();
+    initLogScroll();
     initLogSettingsUi();
     startLogPolling();
   }).catch((err) => {

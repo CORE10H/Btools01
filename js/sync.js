@@ -43,7 +43,7 @@
   // SIDE-OPSの版（yyyymmddnn の数値）。どれかのアプリでデータの形（レコードの
   // 項目・DBの版）を変えたら必ず上げる。自分より新しい版の端末が書いたファイルを
   // 見つけたら同期を止める（古い版が新しい項目を知らずに上書きして消すのを防ぐ）
-  const SYNC_APP_BUILD = 2026122901; // 2026-12-29：BACKROOM を追加。2026122701＝ 2026-12-27：DISCOTICA に立ち絵・壁紙・改行位置・アルバムのメモ・作詞作曲・曲の画像
+  const SYNC_APP_BUILD = 2026122902; // 2026-12-29：通知のキャラクター（sideops_mascot）・メールのルールに mascot・happy。2026122901＝BACKROOM を追加
   const FORMAT_VERSION = 1;
   const SYNC_DB_NAME = 'sideops_sync';
   const SYNC_DB_VERSION = 3; // 2：同期の記録（journal）を追加、3：同期のログ（runlog。かかった時間）を追加
@@ -102,6 +102,8 @@
     { name: 'sideops_pasteup', label: 'PASTEUP', version: 1 },
     // BACKROOM（2026-12-29）：会員の名前・渡したパス・管理キーを含む
     { name: 'sideops_backroom', label: 'BACKROOM', version: 1, sensitive: true },
+    // 通知のキャラクターの画像（2026-12-29。js/mascot.js）。めったに変わらず画像が大きいので、設定とは別のDBにしてある
+    { name: 'sideops_mascot', label: '通知のキャラクター', version: 1 },
     // REELWORKS（2026-11-30）：編集の中身（sideops_reelworks）は小さいが、素材の動画・音声がその端末にしかないので、わざと入れない（端末ごと）
   ];
   const RULE_BY_NAME = new Map(DB_RULES.map((r) => [r.name, r]));

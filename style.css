@@ -929,7 +929,19 @@
     overflow: hidden;
     min-height: 0;
     position: relative;
+    display: flex;
+    flex-direction: column;
   }
+  /* 履歴のスクロール（2026-12-29）：見出しは固定、一覧だけが動く */
+  .log-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; position: relative; padding: 0 6px 20px 0; scrollbar-width: thin; scrollbar-color: var(--line) transparent; outline: none; }
+  .log-list:focus-visible { box-shadow: 0 0 0 1px var(--cyan-dim) inset; }
+  .log-head { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .log-unread { color: var(--amber); }
+  .log-readall { margin-left: auto; background: transparent; border: 1px solid var(--line); color: var(--text-dim); font-family: var(--font-body); font-size: 10px; padding: 1px 8px; cursor: pointer; }
+  .log-readall[hidden], .log-newpill[hidden] { display: none; }
+  .log-day { font-size: 10px; color: var(--text-faint); padding: 8px 0 2px; }
+  .log-day:first-child { padding-top: 0; }
+  .log-newpill { position: absolute; top: 34px; left: 50%; transform: translateX(-50%); z-index: 2; font-size: 11px; padding: 3px 12px; background: var(--cyan); color: var(--bg); border: none; border-radius: 999px; cursor: pointer; }
   .log-panel::after {
     content: '';
     position: absolute;
@@ -945,6 +957,51 @@
   .log-item.is-unread .log-dot { background: var(--cyan); box-shadow: 0 0 5px var(--cyan); }
   /* アプリ内の出来事（SIDE-OPSの中で起きたこと）は琥珀色、外部の通知は水色（2026-11-26） */
   .log-item.log-source-app.is-unread .log-dot { background: var(--amber); box-shadow: 0 0 5px var(--amber); }
+  /* ===== 通知のキャラクター（js/mascot.js。2026-12-29）：通知パネルの中だけに重ねる ===== */
+  .mascot-layer { position: absolute; inset: 0; overflow: hidden; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .7s; background: radial-gradient(ellipse at 50% 45%, rgba(var(--panel-rgb), .93), rgba(var(--panel-rgb), .6)); }
+  .mascot-layer.is-in { opacity: 1; }
+  .mascot-layer:not(.is-in) { transition-delay: .8s; }
+  .mascot-layer.is-still { transition: none; }
+  .mascot-actor { position: absolute; left: 50%; top: 46%; width: min(66%, 190px); margin-left: calc(min(66%, 190px) / -2); cursor: pointer; pointer-events: auto; }
+  .mascot-pic svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--cyan) 65%, transparent)); }
+  .mascot-img { display: block; width: 100%; height: auto; max-height: 200px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,.45)); }
+  .msc-body { fill: color-mix(in srgb, var(--cyan) 16%, var(--panel)); stroke: var(--cyan); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .msc-line { fill: none; stroke: var(--cyan); stroke-width: 1.6; stroke-linecap: round; }
+  .msc-soft { opacity: .45; }
+  .msc-eye { fill: var(--cyan); }
+  .mascot-layer .msc-tail { transform-origin: 32px 61px; animation: mscTail .5s ease-in-out infinite alternate; }
+  .mascot-layer .msc-fin { transform-origin: 92px 68px; animation: mscFin .9s ease-in-out infinite alternate; }
+  .mascot-actor.is-hover .mascot-pic { animation: mscHover 1.8s ease-in-out infinite alternate; }
+  .mascot-actor.is-hover .msc-tail { animation-duration: 1.1s; }
+  @keyframes mscTail { from { transform: scaleY(.72) rotate(-9deg); } to { transform: scaleY(1.05) rotate(11deg); } }
+  @keyframes mscFin { from { transform: rotate(-8deg); } to { transform: rotate(14deg); } }
+  @keyframes mscHover { from { transform: translateY(-5px) rotate(-2deg); } to { transform: translateY(7px) rotate(2deg); } }
+  .mascot-bubble { position: absolute; left: 50%; bottom: 56%; transform: translate(-50%, 8px) scale(.9); transform-origin: 60% 100%; width: max-content; max-width: 88%; padding: 10px 14px; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--bg); background: var(--cyan); border-radius: 12px; opacity: 0; transition: opacity .25s, transform .25s; overflow-wrap: anywhere; cursor: pointer; }
+  .mascot-bubble::after { content: ''; position: absolute; left: 60%; top: 100%; border: 7px solid transparent; border-top-color: var(--cyan); border-bottom: 0; }
+  .mascot-bubble.is-in { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .mascot-foam { position: absolute; bottom: -14px; border: 1px solid var(--cyan); border-radius: 50%; opacity: 0; animation: mscFoam 4s linear infinite; }
+  @keyframes mscFoam { 10% { opacity: .55; } 80% { opacity: .3; } to { transform: translateY(-340px); opacity: 0; } }
+  .mascot-layer.is-still .msc-tail, .mascot-layer.is-still .msc-fin, .mascot-layer.is-still .mascot-pic { animation: none; }
+  body.mascot-testing .settings-overlay { opacity: 0; pointer-events: none; transition: opacity .25s; }
+  /* 登録の画面 */
+  .mail-tag.is-mascot { color: var(--cyan); border-color: var(--cyan); }
+  .mail-mascot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+  .mail-mascot .mail-input { width: auto; }
+  .mail-mascot [hidden] { display: none; }
+  .mascot-list { display: grid; gap: 6px; margin-top: 8px; }
+  .mascot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line-soft); }
+  .mascot-thumb { width: 48px; height: 40px; object-fit: contain; display: flex; align-items: center; flex-shrink: 0; }
+  .mascot-thumb svg { width: 100%; }
+  .mascot-name { flex: 1; min-width: 90px; display: flex; flex-direction: column; font-size: 12px; color: var(--text); overflow-wrap: anywhere; }
+  .mascot-form:not(:empty) { display: grid; gap: 10px; margin-top: 10px; padding: 12px; border: 1px solid var(--cyan-dim); }
+  .mascot-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; }
+  .mascot-slot { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 1px dashed var(--line); font-size: 12px; color: var(--text); text-align: center; cursor: pointer; }
+  .mascot-slot:focus-within { border-color: var(--cyan); }
+  .mascot-slot input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .mascot-slot.is-lock { opacity: .45; cursor: default; }
+  .mascot-slot-pic { width: 64px; height: 60px; display: flex; align-items: center; justify-content: center; font-size: 22px; color: var(--text-faint); }
+  .mascot-slot-pic .mascot-thumb { width: 100%; height: 100%; }
+  #mascotAdd[hidden] { display: none; }
   /* 設定の「メールの通知」と「定型文変換」の画面（2026-11-29） */
   .mail-status { font-size: 11px; color: var(--text-dim); margin: 6px 0; }
   .mail-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }

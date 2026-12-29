@@ -18,6 +18,7 @@ GitHub Pages で公開：https://core10h.github.io/Btools01/
 - 戻る操作（モーダル・Stageを1つずつ閉じる）：`js/back-nav.js`。ホーム画面に追加したときの設定：`manifest.webmanifest`・`icons/`
 - 一時メモ（画面に浮かぶ書き付け。保存・同期しない。「ノートへ」で FIELDNOTES＝メモアプリに保存できる）：`js/temp-memo.js`（`docs/core/claude_一時メモ_仕様書.md`）
 - 画面に浮かぶ戻るボタンと時計（スマホの画面でアプリを開いている間）：`js/float-ui.js`（`docs/core/claude_メインステージ_仕様書.md`）
+- メールの通知（Outlook.com）と定型文変換：`js/mail-notify.js`。通知パネルに出てくるキャラクター：`js/mascot.js`（どちらも `docs/core/claude_ダッシュボードパネル群_仕様書.md`）。確認は `D:\dev\40_LAB\sideops_sync_verify\mail_e2e.dart`
 - 個別アプリ：`apps/*.html`（Stage に iframe で読み込む）。カバー画像は `apps/img/`
 - 本体テーマをアプリに伝える仕組み：`apps/sideops-theme-bridge.js`（postMessage）
 - 永続化はすべて IndexedDB（DB名は `sideops_*`）

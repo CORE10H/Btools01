@@ -206,10 +206,10 @@
       senders: ['note.com'],  // 指定した送り主（ドメイン or メールアドレス）
       rules: [
         r('d1', '記事が高評価されました！', '記事が高評価されました'),
-        r('d2', '{名前}さんからメッセージが届きました', 'メッセージが届きました', { flash: true }),
+        r('d2', '{名前}さんからメッセージが届きました', 'メッセージが届きました', { flash: true, mascot: 'default' }),
         r('d3', '{名前}さんにスキされました！', '記事にスキがつきました', { body: '{名前}さんが「{記事}」にスキしました！', group: true, record: 'like' }),
         r('d4', '{名前}さんにフォローされました！', 'フォローされました', { group: true }),
-        r('d5', '記事が購入されました！', '記事が売れました', { flash: true }),
+        r('d5', '記事が購入されました！', '記事が売れました', { flash: true, mascot: 'default', happy: true }),
         r('d6', 'フォローされました！', 'フォローされました', { group: true }),
         r('d7', 'メンバーシップに参加者が増えました！', 'メンバーシップの参加者が増えました'),
       ],
@@ -273,6 +273,8 @@
       on: x.on !== false, name: str(x.name, 20), from: str(x.from, 100), subject: str(x.subject, 200), body: str(x.body, 200),
       text: str(x.text, 120), action: x.action === 'hide' ? 'hide' : 'notify', group: x.group === true, record: x.record === 'like' ? 'like' : '',
       flash: x.flash === true, // 届いたらINTELパネルを点滅させる（2026-12-13）
+      // 通知のキャラクター（js/mascot.js。2026-12-29）：''＝出さない・'default'＝イルカ・'random'＝おまかせ・それ以外＝足したキャラクターの id
+      mascot: typeof x.mascot === 'string' && /^[a-z0-9]{1,40}$/.test(x.mascot) ? x.mascot : '', happy: x.happy === true,
     };
   }
   // ---- 通知する送り主（2026-12-15。ユーザー：「ドメインを指定して通知させる方法も欲しい」） ----
@@ -336,6 +338,22 @@
       entry.groupMaskTitle = entry.groupTitle; // まとめた行には名前を出さない
     }
     return { entry, hit };
+  }
+
+  // ---- 通知のキャラクター（2026-12-29） ----
+  // 吹き出しの文：通知の文と同じ（「知らせない」ルールでも、キャラクターだけ出すことはできる）
+  function mascotText(hit) {
+    return { text: fill(hit.rule.text, hit.caps, false) || 'メールが届きました', maskText: fill(hit.rule.text, hit.caps, true) || 'メールが届きました' };
+  }
+  // 1回の確認で何通あっても、出てくるのは1回。同じルールなら「（3件）」（名前は出さない）、違うルールが混ざれば「ほか2件」
+  function showMascot(shows) {
+    const M = window.SideOpsMascot;
+    if (!M || !shows.length) return;
+    const a = shows.find((s) => s.rule.happy) || shows[0];
+    const same = shows.every((s) => s.rule.id === a.rule.id);
+    const plain = a.rule.text.replace(PLACE_RE, '') || 'メールが届きました';
+    const tail = same ? `（${shows.length}件）` : ` ほか${shows.length - 1}件`;
+    M.show({ char: a.rule.mascot, happy: a.rule.happy, text: shows.length > 1 ? (same ? plain : a.text) + tail : a.text, maskText: shows.length > 1 ? (same ? plain : a.maskText) + tail : a.maskText });
   }
 
   let rulesCfg = defaultRules();
@@ -444,6 +462,7 @@
       let latest = state.lastAt;
       let fresh = 0;
       let wantFlash = false;
+      const shows = []; // キャラクターで知らせるメール
       for (const raw of list) {
         if (!raw || typeof raw.id !== 'string' || seen.has(raw.id)) continue;
         const mail = {
@@ -462,12 +481,14 @@
         if (res && H) H.log(res.entry || res);
         const fh = senderAllowed(rulesCfg, mail) ? applyRules(rulesCfg, mail) : null; // 「知らせない」ルールでも、点滅だけさせることはできる（一覧にない送り主は光らせない）
         if (fh && fh.rule.flash) wantFlash = true;
+        if (fh && fh.rule.mascot) shows.push({ rule: fh.rule, ...mascotText(fh) });
         const hit = res && res.hit;
         if (hit && hit.rule.record === 'like' && hit.bodyHit && hit.caps['名前'] && hit.caps['記事']) {
           addToInbox({ id: 'mail:' + mail.id.slice(0, 200), at: mail.at, name: hit.caps['名前'], title: hit.caps['記事'] });
         }
       }
       if (wantFlash && H && H.flashIntel) H.flashIntel();
+      showMascot(shows);
       state.seen = state.seen.slice(-SEEN_MAX);
       state.lastAt = latest;
       state.lastCheckAt = Date.now();
@@ -644,6 +665,7 @@
         if (rule.group) tags.append(el('span', 'mail-tag', 'まとめる'));
         if (rule.record === 'like') tags.append(el('span', 'mail-tag', 'スキを記録'));
         if (rule.flash) tags.append(el('span', 'mail-tag is-flash', '点滅'));
+        if (rule.mascot) tags.append(el('span', 'mail-tag is-mascot', 'キャラクター'));
         if (ruleError(rule)) tags.append(el('span', 'mail-tag is-err', '要確認'));
       };
       tagsUpdate();
@@ -683,7 +705,31 @@
         });
         fl.append(fi, document.createTextNode(' 届いたらINTELパネルを点滅させる（売れた・メッセージなど、見逃したくないもの）'));
         const opts = el('div', 'mail-rule-opts');
-        opts.append(act, grp, fl);
+        // キャラクターで知らせる（2026-12-29）
+        const mc = el('div', 'mail-mascot');
+        const ml = el('label', 'mail-check'); const ms = el('select', 'mail-input'); ms.dataset.k = 'mascot';
+        const addOpt = (v, t) => { const o = el('option', '', t); o.value = v; ms.append(o); };
+        addOpt('', '出さない'); addOpt('default', 'イルカ'); addOpt('random', 'おまかせ（毎回変わる）');
+        ms.value = ['', 'default', 'random'].includes(rule.mascot) ? rule.mascot : '';
+        ml.append(document.createTextNode('キャラクターで知らせる '), ms);
+        const hl = el('label', 'mail-check'); const hi = el('input'); hi.type = 'checkbox'; hi.checked = rule.happy; hi.dataset.k = 'happy';
+        hl.append(hi, document.createTextNode(' 喜ぶ動きを付ける'));
+        const tb = el('button', 'mail-mini', '試しに出す'); tb.type = 'button';
+        const sync2 = () => { hl.hidden = tb.hidden = !rule.mascot; };
+        sync2();
+        if (window.SideOpsMascot) window.SideOpsMascot.list().then((cs) => {
+          cs.forEach((c) => addOpt(c.id, c.name));
+          if (rule.mascot && !Array.from(ms.options).some((o) => o.value === rule.mascot)) addOpt(rule.mascot, '（この端末にないキャラクター：イルカで代用）');
+          ms.value = rule.mascot;
+        });
+        ms.addEventListener('change', () => { rule.mascot = ms.value; sync2(); refresh(); scheduleRulesSave(); });
+        hi.addEventListener('change', () => { rule.happy = hi.checked; scheduleRulesSave(); });
+        tb.addEventListener('click', () => {
+          const t = { rule, caps: {} };
+          if (window.SideOpsMascot) window.SideOpsMascot.show({ char: rule.mascot, happy: rule.happy, ...mascotText(t), test: true });
+        });
+        mc.append(ml, hl, tb);
+        opts.append(act, grp, fl, mc);
         ed.append(opts);
         // 詳しい設定（ふだんは閉じておく）
         const more = el('details', 'mail-more');
@@ -743,6 +789,7 @@
     if (blocked) lines.splice(0, lines.length, '→ 知らせません', '（「指定した送り主だけ」にしていて、この差出人は一覧にありません。☁ → メールの通知 →「通知するメール」で足せます）');
     if (!blocked && noFrom && rulesCfg.senderMode === 'list') lines.push('※ 差出人を入れていないので、「指定した送り主だけ」の絞り込みは見ずに試しています');
     if (!blocked && hit && hit.rule.flash) lines.push('INTELパネルを点滅させます');
+    if (!blocked && hit && hit.rule.mascot) lines.push('キャラクターで知らせます');
     if (noFrom && hit && hit.rule.from) lines.push(`※ 差出人を入れていないので、「送り主に含む文字（${hit.rule.from}）」は見ずに試しています`);
     if (entry && entry.maskTitle && entry.maskTitle !== entry.title) lines.push(`伏せたとき：${entry.maskTitle}`);
     if (hit && hit.rule.record === 'like') lines.push(hit.bodyHit && hit.caps['名前'] && hit.caps['記事'] ? `記録：${hit.caps['名前']} が「${hit.caps['記事']}」にスキ` : '記録：本文の冒頭が合わないため、記録しません（「差出人・本文も入れる」に本文の冒頭を貼ると確かめられます）');
@@ -897,5 +944,9 @@
     const login = await loginStatus();
     return { login, account: state.account || '', enabled: !!state.enabled, intervalMin: state.intervalMin, lastCheckAt: state.lastCheckAt || 0, expiresAt: refresh && Number.isFinite(refresh.expiresAt) ? refresh.expiresAt : 0 };
   }
-  window.SideOpsMail = { info, login: () => { say('Microsoftのログイン画面へ移ります…'); startLogin(); }, checkPattern, matchPattern, applyRules: (mail) => applyRules(rulesCfg, mail), toLogEntry: (mail) => toLogEntry(rulesCfg, mail), defaultRules, checkNow, get rules() { return rulesCfg; } };
+  window.SideOpsMail = {
+    // キャラクターの画面（js/mascot.js）から：使っているルールの数・消したときにイルカへ戻す
+    mascotUse: (id) => rulesCfg.rules.filter((r) => r.mascot === id).length,
+    mascotGone: (id) => { rulesCfg.rules.forEach((r) => { if (r.mascot === id) r.mascot = 'default'; }); renderRules(); scheduleRulesSave(); },
+    info, login: () => { say('Microsoftのログイン画面へ移ります…'); startLogin(); }, checkPattern, matchPattern, applyRules: (mail) => applyRules(rulesCfg, mail), toLogEntry: (mail) => toLogEntry(rulesCfg, mail), defaultRules, checkNow, get rules() { return rulesCfg; } };
 })();
