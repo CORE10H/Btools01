@@ -713,7 +713,7 @@
         ms.value = ['', 'default', 'random'].includes(rule.mascot) ? rule.mascot : '';
         ml.append(document.createTextNode('キャラクターで知らせる '), ms);
         const hl = el('label', 'mail-check'); const hi = el('input'); hi.type = 'checkbox'; hi.checked = rule.happy; hi.dataset.k = 'happy';
-        hl.append(hi, document.createTextNode(' 喜ぶ動きを付ける'));
+        hl.append(hi, document.createTextNode(' 喜ぶ（足したキャラクターなら「売れたとき」の動画）'));
         const tb = el('button', 'mail-mini', '試しに出す'); tb.type = 'button';
         const sync2 = () => { hl.hidden = tb.hidden = !rule.mascot; };
         sync2();

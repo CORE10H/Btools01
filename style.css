@@ -1045,6 +1045,16 @@
   .mascot-foam { position: absolute; bottom: -14px; border: 1px solid var(--cyan); border-radius: 50%; opacity: 0; animation: mscFoam 4s linear infinite; }
   @keyframes mscFoam { 10% { opacity: .55; } 80% { opacity: .3; } to { transform: translateY(-340px); opacity: 0; } }
   .mascot-layer.is-still .msc-tail, .mascot-layer.is-still .msc-fin, .mascot-layer.is-still .mascot-pic { animation: none; }
+  /* 9:16の枠（2026-12-30。動画・1枚絵） */
+  .mascot-layer.is-frame { display: flex; align-items: center; justify-content: center; background: rgba(var(--panel-rgb), .78); transition: opacity .3s; }
+  .mascot-layer.is-frame:not(.is-in) { transition-delay: .12s; }
+  .mascot-frame { position: relative; flex: none; overflow: hidden; border: 1px solid var(--cyan); background: linear-gradient(var(--bg), color-mix(in srgb, var(--cyan) 18%, var(--bg))); box-shadow: 0 0 22px color-mix(in srgb, var(--cyan) 30%, transparent); clip-path: inset(50% 0); transition: clip-path .38s cubic-bezier(.2, .8, .2, 1); cursor: pointer; pointer-events: auto; }
+  .mascot-frame.is-in { clip-path: inset(0); }
+  .mascot-layer.is-still .mascot-frame { transition: none; }
+  .mascot-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  img.mascot-media { object-fit: contain; object-position: 50% 100%; }
+  .mascot-live { position: absolute; left: 7px; top: 7px; padding: 1px 7px; font-size: 11px; letter-spacing: .06em; color: #7ff5e6; background: rgba(3, 8, 13, .72); }
+  .mascot-cap { position: absolute; left: 7px; right: 7px; bottom: 7px; min-height: 52px; max-height: 60%; overflow: hidden; padding: 7px 10px; font-size: 14px; font-weight: 600; line-height: 1.5; color: #fff; background: rgba(3, 8, 13, .84); border-left: 3px solid var(--cyan); overflow-wrap: anywhere; }
   body.mascot-testing .settings-overlay { opacity: 0; pointer-events: none; transition: opacity .25s; }
   /* 登録の画面 */
   .mail-tag.is-mascot { color: var(--cyan); border-color: var(--cyan); }
@@ -1064,6 +1074,17 @@
   .mascot-slot.is-lock { opacity: .45; cursor: default; }
   .mascot-slot-pic { width: 64px; height: 60px; display: flex; align-items: center; justify-content: center; font-size: 22px; color: var(--text-faint); }
   .mascot-slot-pic .mascot-thumb { width: 100%; height: 100%; }
+  .mascot-form .mascot-slot-pic { width: 63px; height: 112px; }
+  .mascot-form .mascot-slot-pic > canvas, .mascot-form .mascot-slot-pic > video { width: 100%; height: 100%; object-fit: cover; }
+  .mascot-h { font-size: 13px; color: var(--text); margin-top: 4px; }
+  .mail-field-hint.is-warn { color: var(--amber); }
+  .mascot-tune { display: flex; flex-wrap: wrap; gap: 10px; }
+  .mascot-live-view, .mascot-pad { width: 118px; height: 210px; border: 1px solid var(--line); flex: none; }
+  .mascot-pad { border-style: dashed; border-color: var(--cyan); touch-action: none; cursor: crosshair; }
+  .mascot-tune-side { flex: 1; min-width: 150px; display: grid; gap: 8px; align-content: start; }
+  .mascot-tune-side [aria-pressed="true"] { background: var(--cyan); color: var(--bg); }
+  .mascot-range { display: grid; grid-template-columns: 36px 1fr; align-items: center; gap: 8px; font-size: 12px; color: var(--text); }
+  .mascot-range input { width: 100%; accent-color: var(--cyan); }
   #mascotAdd[hidden] { display: none; }
   /* 設定の「メールの通知」と「定型文変換」の画面（2026-11-29） */
   .mail-status { font-size: 11px; color: var(--text-dim); margin: 6px 0; }
