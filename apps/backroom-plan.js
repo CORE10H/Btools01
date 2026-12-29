@@ -239,13 +239,17 @@
       }
       const yes = PLANS.slice(w.level).map((x) => `「${x}」`).join(''), no = PLANS.slice(0, w.level).map((x) => `「${x}」`).join('');
       const L = [w.price ? [`値段を ${yen(w.price)}円 にした`, w.sale ? `${w.saleDays}日間だけ ${yen(w.sale)}円。終わる日も入れる` : '値引きなし'] : ['単品では売らない設定にした', '会員専用の記事'], [`読めるプランに${yes}を入れた`, w.price ? 'ここを忘れると、いちばん大事な人に単品を買わせてしまいます' : '', 1], no && [`${no}は入れていない`, ''], ['「エグゼクティブ」は入れていない', 'プレミアムをやめた後も読めてしまうのを防ぎます'], w.price && ['有料ラインの位置を見た', '']].filter(Boolean);
+      // 公開日は画面で決める（黙って今日にしない）。はじめの値：ここで直した日 → DONE MORE で完了にした日 → 過ぎた予定日 → 今日。前の月で日が未定なら空にして、入れてもらう
+      const past = w.date && w.date <= today(), edited = w.status === 'wait' && past && w.date !== w.linkDate;
+      const pd = input(edited ? w.date : w.status === 'wait' && w.waitAt ? w.waitAt : past ? w.date : w.ym < today().slice(0, 7) ? '' : today(), { type: 'date', max: today() });
       const pub = btn('公開した', async () => {
-        const t = (w.status === 'wait' && w.waitAt) || today(), moved = w.ym !== t.slice(0, 7), n = { ...w, status: 'done', date: t, ym: t.slice(0, 7) }; const sl = slotOf(id);
+        const t = pd.value; if (!C.isDate(t)) throw new Error('公開した日を入れてください'); if (t > today()) throw new Error('まだ来ていない日は、公開した日にできません');
+        const moved = w.ym !== t.slice(0, 7), n = { ...w, status: 'done', date: t, ym: t.slice(0, 7) }; const sl = slotOf(id);
         await write((x) => { x.put(stamp(n)); if (moved && sl && sl.status === 'slot') x.put(stamp({ ...sl, ym: shiftYm(n.ym, 1), date: '' })); }); closeM(); await ctx.refresh();
-        const f = works.filter((x) => x.status !== 'done').sort(byDate)[0]; toast(`公開おめでとうございます！${moved ? `${mn(n.ym)}の作品にしました。` : ''}${f ? `次は「${fullTitle(f)}」（${f.date ? md(f.date) : mn(f.ym)}）` : ''}${w.taskId && w.status === 'plan' ? '　DONE MORE のタスクは、まだ完了になっていません。' : ''}`);
+        const f = works.filter((x) => x.status !== 'done').sort(byDate)[0]; toast(`${md(t)}の公開にしました。おめでとうございます！${moved ? `${mn(n.ym)}の作品にしました。` : ''}${f ? `次は「${fullTitle(f)}」（${f.date ? md(f.date) : mn(f.ym)}）` : ''}${w.taskId && w.status === 'plan' ? '　DONE MORE のタスクは、まだ完了になっていません。' : ''}`);
       }, 'primary', true);
       const cks = L.map(([t, s, k]) => { const c = check('', false, { onchange: () => { pub.disabled = cks.some((x) => !x.box.checked); } }); c.lastChild.append(t, s ? h('small', { class: 'dim' }, s) : ''); c.classList.add('plCk'); if (k) c.classList.add('key'); return c; });
-      modal(fullTitle(w), [sub, w.status === 'wait' && h('div', { class: 'note' }, `DONE MORE で完了になりました（${w.waitAt}）。note の設定を確かめて「公開した」を押すと、公開済みになります。`), w.status === 'slot' && h('div', { class: 'note' }, '自動でできた枠です。出すと決めたら「予定にする」、出さないなら「直す」から消してください。'), h('p', { class: 'hint' }, 'note の設定を見ながら、全部にチェックを入れると「公開した」が押せます。'), ...cks].filter(Boolean), edit, w.status === 'slot' && btn('予定にする', async () => { await write((x) => x.put(stamp({ ...w, status: 'plan' }))); closeM(); await ctx.refresh(); }), pub);
+      modal(fullTitle(w), [sub, w.status === 'wait' && h('div', { class: 'note' }, `DONE MORE で完了になりました（${w.waitAt}）。note の設定を確かめて「公開した」を押すと、公開済みになります。`), w.status === 'slot' && h('div', { class: 'note' }, '自動でできた枠です。出すと決めたら「予定にする」、出さないなら「直す」から消してください。'), h('p', { class: 'hint' }, 'note の設定を見ながら、全部にチェックを入れると「公開した」が押せます。'), ...cks, field('公開した日', pd), h('p', { class: 'hint' }, 'この日の月に並びます。前に公開した作品なら、その日に直してください。')].filter(Boolean), edit, w.status === 'slot' && btn('予定にする', async () => { await write((x) => x.put(stamp({ ...w, status: 'plan' }))); closeM(); await ctx.refresh(); }), pub);
     }
     const intOf = (el, label, max = 100000) => { const n = Number(el.value || 0); if (!Number.isInteger(n) || n < 0 || n > max) throw new Error(`${label}を確かめてください`); return n; };
     const num = (v) => input(v, { type: 'number', min: 0, step: 10, inputMode: 'numeric' });
