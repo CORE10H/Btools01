@@ -131,6 +131,12 @@
     if (id === 'random') { const i = Math.floor(Math.random() * (list.length + 1)); return i ? list[i - 1] : null; }
     return list.find((c) => c.id === id) || null; // 見つからなければイルカ
   }
+  // 重ねる場所：コスト・純利益のカードの上端から、通知パネルの下端まで（カードがなければ通知パネルだけ）。パネルは clip-path で切れるので、右の列に置く
+  function place(panel, layer) {
+    const cost = document.getElementById('intelCost');
+    layer.style.top = (cost && cost.offsetParent === panel.offsetParent ? cost : panel).offsetTop + 'px';
+    panel.parentElement.append(layer);
+  }
   /* ---- 9:16の枠（動画が主役・1枚絵がサブ） ---- */
   // 動画を読み込む。映せる状態になった <video> か null（この端末で再生できない・壊れている・4秒待っても来ない）
   function loadVideo(url) {
@@ -170,10 +176,10 @@
       frame.append(media, el('div', 'mascot-live', o.happy ? 'GOOD NEWS' : 'NOTICE'), cap);
       frame.title = '押すと閉じます';
       layer.append(frame);
-      panel.append(layer);
+      place(panel, layer);
       const over = Math.max(0, Math.ceil(panel.getBoundingClientRect().bottom - window.innerHeight)); // パネルの下が画面の外に出ているぶんは使わない（字幕が切れるため）
       layer.style.paddingBottom = over + 'px';
-      const pw = layer.clientWidth - 10, ph = Math.max(240, layer.clientHeight - over - 12), w = Math.floor(Math.min(pw, ph * 9 / 16, 360)); // パネルに収まるいちばん大きい9:16
+      const pw = layer.clientWidth - 10, ph = Math.max(240, layer.clientHeight - over - 12), w = Math.floor(Math.min(pw, ph * 9 / 16, 360)); // 重ねる場所に収まるいちばん大きい9:16
       frame.style.width = w + 'px'; frame.style.height = Math.floor(w * 16 / 9) + 'px';
       if (o.test) document.body.classList.add('mascot-testing');
       let gone = false;
@@ -231,7 +237,7 @@
       b.style.cssText = `left:${(5 + Math.random() * 90).toFixed(1)}%;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;animation-duration:${(2.6 + Math.random() * 2.6).toFixed(2)}s;animation-delay:${(Math.random() * 3).toFixed(2)}s`;
       layer.append(b);
     }
-    panel.append(layer);
+    place(panel, layer);
     if (o.test) document.body.classList.add('mascot-testing'); // 試すとき：手前の設定の画面を、出ている間だけ消して見せる（終わったら戻る）
     try {
       const w = layer.clientWidth, h = layer.clientHeight;

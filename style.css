@@ -1020,8 +1020,8 @@
   .log-item.is-unread .log-dot { background: var(--cyan); box-shadow: 0 0 5px var(--cyan); }
   /* アプリ内の出来事（SIDE-OPSの中で起きたこと）は琥珀色、外部の通知は水色（2026-11-26） */
   .log-item.log-source-app.is-unread .log-dot { background: var(--amber); box-shadow: 0 0 5px var(--amber); }
-  /* ===== 通知のキャラクター（js/mascot.js。2026-12-29）：通知パネルの中だけに重ねる ===== */
-  .mascot-layer { position: absolute; inset: 0; overflow: hidden; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .7s; background: radial-gradient(ellipse at 50% 45%, rgba(var(--panel-rgb), .93), rgba(var(--panel-rgb), .6)); }
+  /* ===== 通知のキャラクター（js/mascot.js。2026-12-29）：コスト・純利益のカードと通知パネルに重ねる（上端は js の place） ===== */
+  .mascot-layer { position: absolute; inset: 0; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); overflow: hidden; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .7s; background: radial-gradient(ellipse at 50% 45%, rgba(var(--panel-rgb), .93), rgba(var(--panel-rgb), .6)); }
   .mascot-layer.is-in { opacity: 1; }
   .mascot-layer:not(.is-in) { transition-delay: .8s; }
   .mascot-layer.is-still { transition: none; }
@@ -1046,7 +1046,7 @@
   @keyframes mscFoam { 10% { opacity: .55; } 80% { opacity: .3; } to { transform: translateY(-340px); opacity: 0; } }
   .mascot-layer.is-still .msc-tail, .mascot-layer.is-still .msc-fin, .mascot-layer.is-still .mascot-pic { animation: none; }
   /* 9:16の枠（2026-12-30。動画・1枚絵） */
-  .mascot-layer.is-frame { display: flex; align-items: center; justify-content: center; background: rgba(var(--panel-rgb), .78); transition: opacity .3s; }
+  .mascot-layer.is-frame { display: flex; align-items: flex-start; padding-top: 6px; justify-content: center; background: rgba(var(--panel-rgb), .78); transition: opacity .3s; }
   .mascot-layer.is-frame:not(.is-in) { transition-delay: .12s; }
   .mascot-frame { position: relative; flex: none; overflow: hidden; border: 1px solid var(--cyan); background: linear-gradient(var(--bg), color-mix(in srgb, var(--cyan) 18%, var(--bg))); box-shadow: 0 0 22px color-mix(in srgb, var(--cyan) 30%, transparent); clip-path: inset(50% 0); transition: clip-path .38s cubic-bezier(.2, .8, .2, 1); cursor: pointer; pointer-events: auto; }
   .mascot-frame.is-in { clip-path: inset(0); }
