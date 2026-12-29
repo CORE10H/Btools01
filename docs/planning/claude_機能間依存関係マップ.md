@@ -85,8 +85,8 @@ MANUSCRIPTは章の公開URLからnote記事ID（`n`から始まる不変の文�
 ### note連携 → RECON → INTELパネル（ダッシュボードパネル群）
 note連携で設計したINTELパネルの内部データ（readers/works/transactions）は、**正本をRECON（`sideops_recon`）に移した**（2026-09-30）。3層構造・完全一致・隔離の考え方はそのまま引き継ぎ、ブランド軸・決済種別の3択などを加えている（`アプリ_RECON_仕様書.md`）。INTELパネルは、RECONの段階2で`sideops:panel-feed`により「集計済みの要約」（月別×ブランドの合計など。個人名なし）を受け取り、本体の`sideops_settings`に保存して売上枠・コスト枠に表示する（2026-11-26実装。コストと手数料の概算もRECONの☰で入力して一緒に送る）。MANUSCRIPTも同じ仕組みで「今月公開した章」を送り、2枠目に表示する（`feed:intel-writing`）。本体は受け取った要約の前回との差から、LOGパネルにアプリ内の出来事（売上の節目・取込の催促・先月のまとめ・章の公開）を流す。RECONは取込・取消のときに`sideops:log-event`も送る（2026-11-26、`ダッシュボードパネル群_仕様書.md`「LOG」）。本体がRECONのDBを直接読む設計にはしない（versionchangeのブロック・空のDBを作ってしまう罠のため）。`sideops:panel-feed`はDONE MORE→タスクパネルの連携にも流用する想定。
 
-### タスクパネル（ダッシュボードパネル群） → DONE MORE
-タスクパネルは表示のみでデータを持たず、DONE MORE側のDB（`sideops_donemore`）と連携する設計だが未実装。連携するときは、RECON→INTELと同じ`sideops:panel-feed`（アプリが要約を送り、本体が検証して保存する方式）を使う。
+### タスクパネル（ダッシュボードパネル群） ⇄ DONE MORE（2026-12-29 実装）
+`js/task-panel.js` は表示だけで、DONE MORE（`sideops_donemore`）を直接読まない。DONE MORE が `sideops:panel-feed`（`panel: 'tasks'`）と画像を送り、本体は `sideops_taskpanel` に控える。押すと `SideOpsHost.openApp()` で開き、`sideops:panel-open` で項目を伝える。同期で受け取ったときは `js/sync.js` の `sideops:sync-applied` をきっかけに裏で作り直す。**DONE MORE のデータの形・`write()`・`openProjPanel`／`openTaskEdit` を変えたら `taskpanel_e2e.dart` で確かめる**。
 
 ### 画像の見え方（apps/sideops-frame.js） → MANUSCRIPT・SCAFFOLD・Discotica・LIBRARIUM・FIELDNOTES（カードの背景。2026-12-19〜）・アプリランチャー
 2026-10-07〜。カバー画像などを決まった比率の枠に出すときの「見え方」（`{ ar, z, cx, cy }`）の計算と、調整の画面をまとめた共通部品。各アプリは見え方を自分のレコードに保存し、表示のたびに`applyImg()`（`<img>`）か`bgStyle()`（背景画像）で枠に合わせる。保存する値の意味（`z`=1が枠いっぱい、`cx`・`cy`が枠の中心に来る位置）を変えると、全アプリの保存済みの見え方がずれるので変えない。調整の画面（`.sideops-frame-overlay`）はテーマブリッジがモーダルとして数える（戻るボタンで閉じる）。PROMPTGALLERYは同じ考え方の実装を自分の中に持っている（共通部品より前に作ったため。値の形は同じ）

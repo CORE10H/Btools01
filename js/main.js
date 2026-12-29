@@ -987,15 +987,7 @@
     });
   }
 
-  document.querySelectorAll('.task .check').forEach(chk => {
-    chk.addEventListener('click', () => chk.closest('.task').classList.toggle('done'));
-  });
-  document.querySelectorAll('.task-filter button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-    });
-  });
+  // タスクパネル（DONE MORE の玄関）は js/task-panel.js（2026-12-29）
 
   /* ===================== VERTICAL COVER FLOW LOGIC =====================
      旧方式（固定配列のハードコード）はここに保険として残す。
@@ -3288,6 +3280,15 @@
   }
   window.SideOpsHost = {
     flashIntel,
+    // 先天的アプリをStageに開く（タスクパネルから。2026-12-29）。もう開いていれば 'already'（開き直さない＝入力中の内容を消さない）。
+    // ランチャーにカードがあればその設定（大きさ・名前）で開く。なくても開ける
+    openApp: (src, name, ev) => {
+      if (stageFrame && stageFeedSrc === src && stageEl.classList.contains('is-open')) return 'already';
+      if (BackNav && BackNav.busy()) return '';
+      const card = cards.find((c) => { const a = findAppForCard(c); return a && a.type === 'builtin' && a.src === src; });
+      openStage(ev, { name: (card && card.overlayText && card.overlayText.trim()) || name, src, type: 'builtin', empty: false }, card ? card.id : null);
+      return 'opened';
+    },
     log: (entry) => addAppLog(entry),
     isMasked: () => intelMask,
     // いまStageに開いている先天的アプリの src（win がそのiframeのときだけ。それ以外は null）

@@ -215,6 +215,10 @@
   .st-labels span.is-today { color: var(--cyan); font-weight: 600; }
   .st-recent-head { font-size: 11px; color: var(--text-dim); margin-bottom: 6px; }
   .st-recent { border: 1px solid var(--line-soft); max-height: 32vh; overflow-y: auto; }
+  /* タスクパネル（玄関）で選んだタスク（2026-12-29） */
+  .t-row.is-target { box-shadow: inset 3px 0 0 var(--cyan), inset 0 0 0 1px var(--cyan-dim); animation: tTarget 1s ease-in-out 3; }
+  @keyframes tTarget { 50% { background: var(--cyan-dim); } }
+  @media (prefers-reduced-motion: reduce) { .t-row.is-target { animation: none; background: var(--cyan-dim); } }
   .st-row { display: flex; gap: 8px; align-items: baseline; padding: 6px 10px; border-bottom: 1px solid var(--line-soft); font-size: 11.5px; }
   .st-row:last-child { border-bottom: none; }
   .st-row .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -785,7 +789,7 @@
       const tx = db.transaction(storeNames, 'readwrite');
       const st = (n) => tx.objectStore(n);
       try { fn(st); } catch (e) { try { tx.abort(); } catch (_) {} reject(e); return; }
-      tx.oncomplete = () => resolve();
+      tx.oncomplete = () => { resolve(); schedulePanelFeed(); };
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error || new Error('書き込みが中止されました'));
     });
@@ -1031,11 +1035,84 @@
     db = d;
     db.onversionchange = () => { db.close(); showToast('DONE MORE が新しくなりました。開き直してください', true); };
     await loadAll();
-    renderAll();
+    if (!PANEL_ONLY) renderAll();
+    sendPanelFeed();
+    if (!PANEL_ONLY) toHost({ type: 'sideops:panel-ready' });
   }).catch((err) => {
     console.error('DONE MORE用DBの初期化に失敗しました', err);
     boardView.innerHTML = `<div class="empty-state"><div class="big">保存機能を利用できません</div>
       <div class="small">このブラウザ／モードではIndexedDBが利用できないため、保存されません。プライベートブラウジングモードなどをご確認ください。</div></div>`;
+  });
+
+  /* =====================================================================
+     SIDE-OPS のタスクパネル（玄関）との受け渡し（2026-12-29。本体側は js/task-panel.js）
+       送る：sideops:panel-feed（feed: 'tasks'）… プロジェクトの要約。起動時と、書き込みのたび
+             sideops:panel-image … カードの画像を 400×225 に縮めたもの。本体が「足りない」と言った分だけ
+             sideops:panel-ready … 開いた直後。本体が「この項目を開いて」を返してくる
+       受け取る：sideops:panel-need（ids）・sideops:panel-open（action・projectId・taskId）
+     ?panel=1 で開いたとき（本体が裏で控えを作り直すとき）は、画面を描かずに送るだけ
+  ===================================================================== */
+  const PANEL_ONLY = new URLSearchParams(location.search).get('panel') === '1';
+  const inHost = window.parent !== window;
+  function toHost(msg) {
+    if (!inHost) return;
+    try { window.parent.postMessage({ version: 1, ...msg }, location.origin && location.origin !== 'null' ? location.origin : '*'); } catch (e) { console.warn('タスクパネルへ送れませんでした', e); }
+  }
+  const imageKey = (r) => (r && r.blob ? `${r.updatedAt || 0}|${r.blob.size}|${JSON.stringify(r.thumb || null)}`.slice(0, 300) : '');
+  // カードに出すタスク：日付のある未完了のうちいちばん早いもの。プロジェクトの締切の方が早い・日付がなければ、並びの先頭の未完了
+  function panelItem(p, i) {
+    const list = tasksOfProject(p.id), undone = list.filter((t) => !t.done);
+    const dateOf = (t) => t.endDate || t.startDate;
+    const first = undone.filter(dateOf).sort((a, b) => dateOf(a).localeCompare(dateOf(b)))[0];
+    const pd = p.schedType === 'deadline' && isDate(p.deadline) ? p.deadline : p.schedType === 'period' && isDate(p.periodEnd) ? p.periodEnd : '';
+    const byTask = first && (!pd || dateOf(first) <= pd);
+    const next = byTask ? first : undone[0];
+    return { id: p.id, name: String(p.name || '').slice(0, 80), due: byTask ? dateOf(first) : pd, taskId: next ? next.id : '', task: next ? String(next.title || '').slice(0, 80) : '',
+      done: list.length - undone.length, total: list.length, complete: isComplete(p), color: brandColor(p), order: i, img: imageKey(images.get(p.id)) };
+  }
+  function sendPanelFeed() { if (inHost && db) toHost({ type: 'sideops:panel-feed', panel: 'tasks', feed: 'tasks', data: { projects: orderedProjects().slice(0, 500).map(panelItem) } }); }
+  let panelTimer = 0;
+  function schedulePanelFeed() { clearTimeout(panelTimer); panelTimer = setTimeout(sendPanelFeed, 150); }
+  async function sendPanelImage(id) {
+    const r = images.get(id);
+    if (!r || !r.blob) return;
+    try {
+      const bmp = await createImageBitmap(r.blob);
+      const c = document.createElement('canvas'); c.width = 400; c.height = 225;
+      const F = window.SideOpsFrame, L = F.layout(F.normalize(r.thumb) || { ar: bmp.width / bmp.height, z: 1, cx: .5, cy: .5 }, COVER_ASPECT);
+      const g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.fillStyle = '#0e1620'; g.fillRect(0, 0, 400, 225);
+      g.drawImage(bmp, L.left * 4, L.top * 2.25, L.W * 4, L.H * 2.25);
+      bmp.close();
+      const blob = await new Promise((res) => c.toBlob(res, 'image/webp', .82));
+      if (blob) toHost({ type: 'sideops:panel-image', id, key: imageKey(r), blob });
+    } catch (e) { console.warn('カードの画像を縮められませんでした', id, e); }
+  }
+  // 押された項目を開く。入力の途中（タスクの編集など）は閉じずに知らせる
+  function openFromPanel(m) {
+    if (isOpen(confirmOverlay) || layerStack.some((l) => l.el !== projOverlay)) { showToast('開いている画面を閉じてから、もう一度選んでください', true); return; }
+    if (m.action === 'add') {
+      if (isOpen(projOverlay)) { pmMode = 'normal'; closeProjPanel(); }
+      if (getProject(m.projectId)) openTaskEdit(null, m.projectId); else openProjEdit(null);
+      return;
+    }
+    if (m.action === 'list') { if (isOpen(projOverlay)) { pmMode = 'normal'; closeProjPanel(); } return; }
+    if (!getProject(m.projectId)) { showToast('そのプロジェクトは見つかりません（消したか、まだ同期していません）', true); sendPanelFeed(); return; }
+    openProjPanel(m.projectId);
+    if (!m.taskId) return;
+    const row = Array.from(pmList.querySelectorAll('[data-edit]')).find((b) => b.dataset.edit === m.taskId);
+    if (!row) { showToast('そのタスクは見つかりません', true); sendPanelFeed(); return; }
+    const box = row.closest('.t-row');
+    box.classList.add('is-target');
+    box.scrollIntoView({ block: 'center' });
+    row.focus({ preventScroll: true });
+  }
+  if (inHost) window.addEventListener('message', (e) => {
+    const m = e.data;
+    if (e.source !== window.parent || !m || m.version !== 1 || !db) return;
+    if (m.type === 'sideops:panel-need' && Array.isArray(m.ids)) (async () => { for (const id of m.ids.slice(0, 500)) await sendPanelImage(id); toHost({ type: 'sideops:panel-done' }); })();
+    if (m.type === 'sideops:panel-open' && !PANEL_ONLY) openFromPanel(m);
   });
 
   async function loadAll() {

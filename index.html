@@ -77,34 +77,9 @@
 
     <div class="panel task-panel-left">
       <span class="panel-corner"></span>
-      <div class="mini-head">// タスク / ToDo</div>
-      <div class="task-filter">
-        <button class="active">すべて</button>
-        <button>締切間近</button>
-        <button>完了</button>
-      </div>
-      <div class="task-list">
-        <div class="task">
-          <div class="check"></div>
-          <div class="title">新作の企画メモをまとめる</div>
-          <span class="due soon">9/18</span>
-        </div>
-        <div class="task">
-          <div class="check"></div>
-          <div class="title">エッセイ第4回の初稿を書く</div>
-          <span class="due soon">9/19</span>
-        </div>
-        <div class="task">
-          <div class="check"></div>
-          <div class="title">広告クリエイティブのA/Bテスト設定</div>
-          <span class="due">9/24</span>
-        </div>
-        <div class="task done">
-          <div class="check"></div>
-          <div class="title">先週分の購入履歴をExcelに転記</div>
-          <span class="due">済</span>
-        </div>
-      </div>
+      <!-- DONE MORE の玄関（2026-12-29。js/task-panel.js）：見るだけ。押すとその項目が開いた状態で DONE MORE が出る -->
+      <div class="tp-head"><button class="tp-title" id="tpTitle" type="button" title="DONE MORE を開く">// タスク / ToDo</button><span class="tp-over" id="tpOver"></span><button class="tp-add" id="tpAdd" type="button" title="タスクを足す" aria-label="タスクを足す">＋</button></div>
+      <div class="tp-list" id="tpList"></div>
     </div>
   </div>
 
@@ -820,6 +795,7 @@
 <script src="js/sync-gdrive.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/sync-handoff.js"></script>
+<script src="js/task-panel.js"></script>
 <script src="js/mascot.js"></script>
 <script src="js/mail-notify.js"></script>
 </body>

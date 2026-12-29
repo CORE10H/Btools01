@@ -2083,6 +2083,8 @@
       cloudQuota: report.cloudQuota || prevStatus.cloudQuota || null,
       usageHist: pushHist(prevStatus.usageHist, report.cloudQuota, report.cloudUsage, nowTs),
     });
+    // 受け取ったDBを本体のほかの部品へ知らせる（js/task-panel.js が控えを作り直す。2026-12-29）
+    if (report.appliedDbs.length) window.dispatchEvent(new CustomEvent('sideops:sync-applied', { detail: { dbs: report.appliedDbs.slice() } }));
     try { await checkCloudQuota(); } catch (e) { console.warn('容量の注意を確かめられませんでした', e); }
     // 終わった（または期限が切れた）一時端末を仲間から外す（2026-12-10）。その端末のデータを全部取り込み済みのときだけ。
     // 取り込めていない分があれば（DBの版が違う等）残して、次の同期でまた確かめる
