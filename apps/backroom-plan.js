@@ -109,14 +109,13 @@
       return h('div', { class: 'note' + (bad.length ? ' bad' : ' fine') }, bad.length ? `${mn(ym)}：${bad.map((x) => `${PLANS[x.p]}があと${yen(x.left)}円分`).join('、')} 足りません。` : `${mn(ym)}：どのプランも目標に届く予定です。`);
     }
     function fold(key, title, yms) {
-      if (!yms.length) return null;
       const n = works.filter((w) => yms.includes(w.ym)).length, late = works.some((w) => yms.includes(w.ym) && w.status !== 'done' && whenOf(w) < today());
       const body = h('div'), d = h('details', { class: 'plFold' }, h('summary', {}, `${title}（${n}作品）`, late ? h('span', { class: 'tag warn' }, '公開していない作品があります') : null), body);
       const fill = () => { opened[key] = d.open; if (d.open && !body.firstChild) for (let i = 0; i < yms.length; i += 2) body.append(shelf(yms.slice(i, i + 2))); };
       d.addEventListener('toggle', fill); if (opened[key]) { d.open = true; fill(); } return d;
     }
     function view() {
-      const cur = today().slice(0, 7), next = shiftYm(cur, 1), ms = Array.from(new Set(works.map((w) => w.ym))).sort();
+      const cur = today().slice(0, 7), next = shiftYm(cur, 1), ms = Array.from(new Set([...works.map((w) => w.ym), shiftYm(cur, -1), shiftYm(cur, 2)])).sort(); // 作品がなくても、前月と翌々月は開けるようにしておく
       return [h('section', { class: 'card plCard' }, h('div', { class: 'plTop' }, h('h2', {}, '番組表'), h('div', { class: 'acts' }, btn('型を変える', typesForm), btn('＋ 作品を足す', () => addForm(), 'primary'))),
         shortage(cur), shortage(next),
         h('div', { class: 'plLegend' }, ...cfg.types.map((t) => h('span', {}, h('i', { style: `background:${t.color}` }), t.name))),
