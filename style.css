@@ -854,6 +854,8 @@
   .tp-list[data-look="E"] .tp-tx { left: 4px; right: 4px; bottom: 6px; padding: 1px 6px 2px; color: #f5f9fa; background: rgba(5, 9, 13, .62); backdrop-filter: blur(9px) saturate(1.2); -webkit-backdrop-filter: blur(9px) saturate(1.2); border: 1px solid rgba(255, 255, 255, .2); border-radius: 6px; }
   .tp-list[data-look="E"] .tp-card:first-child .tp-tx { left: 6px; right: 6px; bottom: 8px; padding: 4px 8px 5px; }
   .tp-list[data-look="E"] .tp-due { border-radius: 4px; }
+  .tp-card.is-plan { background-image: linear-gradient(135deg, #5a4214, #1d1710 70%); }
+  .tp-pub { position: absolute; left: 0; top: 0; padding: 1px 6px; font-size: 10px; font-weight: 700; color: #1d1505; background: #dcb667; }
   .tp-empty { grid-column: 1 / -1; font-size: 11px; line-height: 1.7; color: var(--text-faint); padding: 10px 2px; }
   .tp-empty button { display: block; margin-top: 8px; font: inherit; color: var(--cyan); background: none; border: 1px solid var(--cyan-dim); padding: 5px 10px; cursor: pointer; }
 
@@ -941,6 +943,29 @@
   .intel-legend .lg-name { font-size: 11px; color: var(--text-dim); display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .intel-legend .lg-dot { width: 7px; height: 7px; border-radius: 1px; flex-shrink: 0; }
   .intel-legend .lg-pct { font-family: var(--font-display); font-size: 12px; font-weight: 600; color: var(--text); flex-shrink: 0; }
+
+  /* 見返り達成度（番組表。2026-12-29） */
+  #intelPlan { cursor: pointer; justify-content: space-between; padding: 8px 10px; gap: 8px; }
+  #intelPlan:focus-visible { outline: 2px solid var(--cyan); outline-offset: -3px; }
+  .ip-ring { display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
+  .ip-c { position: relative; width: 30px; height: 30px; }
+  .ip-ring.is-big .ip-c { width: 68px; height: 68px; }
+  .ip-c svg { width: 100%; height: 100%; transform: rotate(-90deg); display: block; }
+  .ip-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 10px; font-weight: 700; color: var(--text); }
+  .is-big .ip-num { font-size: 21px; }
+  .is-big .ip-num span { font-size: 10px; margin-top: 8px; }
+  .ip-name { margin-top: 2px; font-size: 7px; line-height: 1.2; color: var(--text-dim); white-space: nowrap; }
+  .is-big .ip-name { font-size: 10px; margin-top: 3px; color: var(--text); }
+  .ip-text { flex: 1; min-width: 0; white-space: nowrap; line-height: 1.3; }
+  .ip-day { font-size: 11px; color: var(--text-dim); }
+  .ip-day b { font-family: var(--font-display); font-size: 14px; color: var(--text); margin: 0 1px; }
+  .ip-title { margin-top: 3px; font-size: 14px; font-weight: 700; color: var(--text); }
+  .ip-rest { font-size: 15px; font-weight: 700; color: var(--amber); }
+  .ip-rest.is-ok { color: var(--cyan); }
+  .ip-rest.is-ng { color: var(--magenta); }
+  .ip-rest small { font-size: 9px; font-weight: 400; margin-left: 1px; color: var(--text-dim); }
+  .ip-sub { font-size: 9px; color: var(--text-faint); white-space: normal; }
+  .ip-mini { display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; }
 
   /* cost/profit: side-by-side */
   .cost-profit-row {

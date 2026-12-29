@@ -37,6 +37,9 @@
   let loaded = false;
   let pending = null;         // 開いたら選ぶ項目
   let hidden = null;          // 裏の iframe
+  const PLAN_SRC = 'apps/backroom.html'; // 番組表（公開日。2026-12-29）
+  const PLAN_DAYS = 31;       // これより先の公開日は、まだ並べない
+  let pendingPlan = null;
 
   /* ===================== 控えの保存 ===================== */
   let dbP = null;
@@ -88,6 +91,11 @@
     const m = e.data;
     if (!m || m.version !== 1 || typeof m.type !== 'string' || !m.type.startsWith('sideops:panel-')) return;
     const H = window.SideOpsHost;
+    if (m.type === 'sideops:panel-ready' && H && H.stageSrcOf(e.source) === PLAN_SRC) {
+      const t = pendingPlan; pendingPlan = null;
+      if (t && Date.now() - t.at < PENDING_MS) reply(e.source, { type: 'sideops:panel-open', planId: t.id });
+      return;
+    }
     const fromHidden = !!hidden && e.source === hidden.contentWindow;
     if (!fromHidden && !(H && H.stageSrcOf(e.source) === SRC)) return;
     if (m.type === 'sideops:panel-feed' && m.panel === 'tasks') {
@@ -157,13 +165,20 @@
       seen.add(key);
       fresh[n].push({ ...x, name: p.name, pid: p.id });
     }));
+    (H.planUpcoming ? H.planUpcoming() : []).forEach((w) => { // 番組表の公開日
+      if (!w.date) return;
+      const n = dayNo(w.date) - day, key = `plan|${w.id}|${w.date}`;
+      if ((n !== 0 && n !== 1) || seen.has(key)) return;
+      seen.add(key);
+      fresh[n].push({ id: '', title: `${w.title} の公開`, name: '番組表', pid: '', plan: w.id });
+    });
     if (!fresh[0].length && !fresh[1].length) return;
     writeLs(DUE_SEEN, { day, keys: Array.from(seen).slice(-1000) });
     const line = (a, w) => (a.length === 1 ? `${w}が締切：${dueWord(a[0])}` : `${w}が締切：${a.length}件（${a.slice(0, 3).map((x) => x.title || x.name).join('・')}${a.length > 3 ? ' ほか' : ''}）`);
     const at = Date.now();
     [1, 0].forEach((n) => { // 今日の分が上に来るように、後から出す
       const a = fresh[n];
-      if (a.length) setTimeout(() => H.log({ id: `due-${day}-${n}-${at}`, title: line(a, n ? '明日' : '今日'), open: a.length === 1 ? { projectId: a[0].pid, taskId: a[0].id } : { projectId: '', taskId: '' } }), n ? 0 : 40); // 同じ時刻だと順番が決まらないので、少しずらす
+      if (a.length) setTimeout(() => H.log({ id: `due-${day}-${n}-${at}`, title: line(a, n ? '明日' : '今日'), open: a.length === 1 && a[0].plan ? { planId: a[0].plan } : a.length === 1 ? { projectId: a[0].pid, taskId: a[0].id } : { projectId: '', taskId: '' } }), n ? 0 : 40); // 同じ時刻だと順番が決まらないので、少しずらす
     });
     if (cfg.mascot && window.SideOpsMascot) {
       const say = (a, w) => (a.length === 1 ? `${w}が締切だよ！${a[0].title || a[0].name}` : `${w}が締切のものが${a.length}件あるよ！`);
@@ -201,6 +216,14 @@
     else if (r) pending = { at: Date.now(), msg };
   }
 
+  function openPlan(ev, id) {
+    const H = window.SideOpsHost;
+    if (!H) return;
+    const r = H.openApp(PLAN_SRC, 'BACKROOM', ev);
+    if (r === 'already') H.postToStage({ type: 'sideops:panel-open', version: 1, planId: id });
+    else if (r) pendingPlan = { at: Date.now(), id };
+  }
+
   /* ===================== 表示 ===================== */
   const dayNo = (s) => { const [y, m, d] = s.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); };
   const today = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); };
@@ -213,7 +236,15 @@
     if (n <= 30) return { text: `あと${n}日`, cls: n <= SOON_DAYS ? ' is-soon' : '' };
     return { text: `${Number(p.due.slice(5, 7))}/${Number(p.due.slice(8))}`, cls: '' };
   }
-  const sorted = () => items.slice().sort((a, b) => a.complete - b.complete || (a.due || '9999').localeCompare(b.due || '9999') || a.order - b.order);
+  // 番組表の作品もカードにして、締切と同じ並びに混ぜる。日が未定のものは、その月の終わりとして並べる
+  function planCards() {
+    const H = window.SideOpsHost;
+    return (H && H.planUpcoming ? H.planUpcoming() : []).map((w) => {
+      const [y, m] = w.ym.split('-').map(Number), due = w.date || `${w.ym}-${new Date(y, m, 0).getDate()}`;
+      return { plan: w.id, id: 'plan:' + w.id, name: w.title, due, dueText: w.date || dayNo(due) < today() ? '' : `${m}月中`, task: (w.slot ? '枠：出すか決める' : '公開する') + (w.price ? `　${w.price.toLocaleString('ja-JP')}円` : ''), done: 0, total: 0, complete: false, color: '#dcb667', order: 0 };
+    }).filter((p) => dayNo(p.due) - today() <= PLAN_DAYS);
+  }
+  const sorted = () => items.concat(planCards()).sort((a, b) => a.complete - b.complete || (a.due || '9999').localeCompare(b.due || '9999') || a.order - b.order);
   let soon = 0;
   function renderSoon() { clearTimeout(soon); soon = setTimeout(render, 60); }
   function render() {
@@ -241,7 +272,15 @@
       bar.append(fill);
       c.append(tx);
       const d = dueInfo(p);
-      if (d) c.append(el('span', 'tp-due' + d.cls, d.text));
+      if (d) c.append(el('span', 'tp-due' + d.cls, p.dueText || d.text));
+      if (p.plan) {
+        c.classList.add('is-plan');
+        c.append(el('span', 'tp-pub', '公開'));
+        c.title = `${p.name}\n${p.task}（番組表）`;
+        c.addEventListener('click', (ev) => openPlan(ev, p.plan));
+        list.append(c);
+        continue;
+      }
       c.append(bar);
       c.title = `${p.name}\n${p.complete ? 'すべて完了' : p.task ? '次：' + p.task : 'タスクなし'}（${p.done}/${p.total}）`;
       c.addEventListener('click', (ev) => go(ev, { action: 'open', projectId: p.id, taskId: p.complete ? '' : p.taskId }));
@@ -251,7 +290,7 @@
   }
   document.getElementById('tpTitle').addEventListener('click', (ev) => go(ev, { action: 'list' }));
   // 「＋」：いちばん上のカードのプロジェクトを選んだ状態で、タスクの入力画面を開く（プロジェクトは中で変えられる）
-  document.getElementById('tpAdd').addEventListener('click', (ev) => { const p = sorted()[0]; go(ev, { action: 'add', projectId: p ? p.id : '' }); });
+  document.getElementById('tpAdd').addEventListener('click', (ev) => { const p = sorted().find((x) => !x.plan); go(ev, { action: 'add', projectId: p ? p.id : '' }); });
 
   // 文字の見せ方 A〜E（モックの5案。2026-12-29）：見出しの右の文字を押すたびに次へ。この端末だけに覚える
   const LOOKS = { A: '全体を暗く', B: '下だけ暗く', C: '帯の台紙', D: '名札の台紙', E: 'すりガラスの台紙' };
@@ -277,6 +316,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initDueUi); else initDueUi();
   load().then(() => setTimeout(refresh, 1500)); // 起動の処理と重ならないように少し待つ
   // 通知を押したとき（js/main.js）：1件ならその項目、まとめた知らせなら一覧
-  const open = (ev, o) => go(ev, o.projectId ? { action: 'open', projectId: o.projectId, taskId: o.taskId } : { action: 'list' });
-  window.SideOpsTaskPanel = { refresh, open, items: () => sorted(), hasHidden: () => !!hidden };
+  window.addEventListener('sideops:plan-changed', renderSoon);
+  const open = (ev, o) => o.planId ? openPlan(ev, o.planId) : go(ev, o.projectId ? { action: 'open', projectId: o.projectId, taskId: o.taskId } : { action: 'list' });
+  window.SideOpsTaskPanel = { refresh, open, openPlan, items: () => sorted(), hasHidden: () => !!hidden };
 })();

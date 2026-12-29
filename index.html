@@ -117,8 +117,8 @@
     <!-- 中身は js/main.js「INTEL」が、アプリから届いた要約で描く（2026-11-26。それまでのダミーの値は外した） -->
     <!-- 1. 売上（RECON） -->
     <div class="panel intel-card" id="intelSales"><span class="panel-corner"></span></div>
-    <!-- 2. 執筆（MANUSCRIPT：今月公開した章） -->
-    <div class="panel intel-card" id="intelWriting"><span class="panel-corner"></span></div>
+    <!-- 2. 見返り達成度（BACKROOM の番組表。押すと開く） -->
+    <div class="panel intel-card" id="intelPlan" role="button" tabindex="0" aria-label="見返り達成度（押すと番組表を開く）"><span class="panel-corner"></span></div>
     <!-- 3. コスト / 純利益（RECONの☰「コスト・手数料」） -->
     <div class="panel intel-card" id="intelCost"><span class="panel-corner"></span></div>
   </div>
@@ -260,9 +260,9 @@
     <!-- INTELパネル（2026-11-26。この端末だけの設定） -->
     <div class="settings-row settings-row-col">
       <div class="settings-row-label">INTELパネル</div>
-      <div class="settings-row-hint">売上はRECON、公開した章はMANUSCRIPT、コストと手数料はRECONの☰「コスト・手数料」から届きます。アプリを開くたびに新しくなります。画面を人に見せるときは金額を伏せられます（この端末だけの設定）。</div>
+      <div class="settings-row-hint">売上はRECON、見返り達成度はBACKROOMの番組表、コストと手数料はRECONの☰「コスト・手数料」から届きます。アプリを開くたびに新しくなります。画面を人に見せるときは、金額と名前をまとめて伏せられます（INTEL・通知パネルの金額と、BACKROOMの会員・購入者の名前と売上。この端末だけの設定）。</div>
       <div class="float-setting-checks">
-        <label class="float-setting-check"><input type="checkbox" id="intelMaskToggle"> 金額を伏せる</label>
+        <label class="float-setting-check"><input type="checkbox" id="intelMaskToggle"> 金額と名前を伏せる</label>
       </div>
     </div>
 

@@ -2592,16 +2592,16 @@
      ---------------------------------------------------------------------
      - 届け方：Stageの中のアプリが postMessage で { type: 'sideops:panel-feed', version: 1, panel: 'intel', feed, data } を送る。
        受け付けるのは、いまStageに開いている先天的アプリ（builtin）が、その feed の送り元と決めたアプリのときだけ
-       （売上 sales ← RECON、執筆 writing ← MANUSCRIPT）。インポートしたアプリ・別のアプリからは受け付けない
+       （売上 sales ← RECON、執筆 writing ← MANUSCRIPT（バックアップ忘れの知らせだけに使う）、番組表 plan ← BACKROOM）。インポートしたアプリ・別のアプリからは受け付けない
      - 値は1つずつ確かめてから sideops_settings に保存する（key: 'feed:intel'＝売上・コスト、'feed:intel-writing'＝執筆）。
        アプリを閉じていても、保存済みの要約で表示できる。同期の対象には入れていない（端末ごと。アプリのデータは同期されるので、
        その端末でアプリを開けば作り直される）
      - 本体はアプリのDBを直接読まない（versionchangeのブロック・空のDBを作ってしまう罠のため）
-     - 表示：1枠目 売上（前月の同じ日までと比べる）、2枠目 執筆（今月公開した章）、3枠目 コスト（手数料の概算を含む）／純利益
+     - 表示：1枠目 売上（前月の同じ日までと比べる）、2枠目 見返り達成度（番組表。2026-12-29 までは「今月の公開章」）、3枠目 コスト（手数料の概算を含む）／純利益
      - 文字はすべて textContent で入れる（届いた表示名にHTMLが入っていても実行されない）
      ===================================================================== */
-  const INTEL_FEED_KEYS = { sales: 'feed:intel', writing: 'feed:intel-writing' };
-  const INTEL_FEED_SOURCES = { sales: 'apps/recon.html', writing: 'apps/manuscript.html' };
+  const INTEL_FEED_KEYS = { sales: 'feed:intel', writing: 'feed:intel-writing', plan: 'feed:intel-plan' };
+  const INTEL_FEED_SOURCES = { sales: 'apps/recon.html', writing: 'apps/manuscript.html', plan: 'apps/backroom.html' };
   const INTEL_RE_YM = /^\d{4}-(0[1-9]|1[0-2])$/;
   const INTEL_RE_YMD = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
   const INTEL_RE_ID = /^[\w-]{1,64}$/;
@@ -2611,7 +2611,7 @@
   const INTEL_MAX_YEN = 1e12;
   const INTEL_LEGEND_ROWS = 3;
   let stageFeedSrc = null;   // いまStageに開いている先天的アプリの src（それ以外は null）
-  let intelFeeds = { sales: null, writing: null }; // { receivedAt, data }
+  let intelFeeds = { sales: null, writing: null, plan: null }; // { receivedAt, data }
   let intelMask = false;     // 金額を伏せる（この端末だけ）
 
   function intelNum(v, min, max) { return typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null; }
@@ -2654,6 +2654,17 @@
       .map((m) => ({ ym: m.ym, published: intelInt(m.published, 0, 1e6) || 0 }));
     return { today: d.today, months, daily: intelDaily(d.daily), waiting: intelInt(d.waiting, 0, 1e6) || 0, drafting: intelInt(d.drafting, 0, 1e6) || 0 };
   }
+  // 番組表（BACKROOM）：月ごとの見返りの合計と、まだ公開していない作品（タスクパネル用）
+  function sanitizePlanFeed(d) {
+    if (!d || typeof d !== 'object' || !INTEL_RE_YMD.test(d.today) || !Array.isArray(d.months) || !Array.isArray(d.upcoming)) return null;
+    const months = d.months.slice(0, 12).filter((m) => m && INTEL_RE_YM.test(m.ym) && Array.isArray(m.plans) && m.plans.length === 3).map((m) => ({
+      ym: m.ym, plans: m.plans.map((p) => ({ fee: intelInt(p && p.fee, 1, 1e6) || 1, goal: intelNum(p && p.goal, 0.1, 100) || 1, done: intelInt(p && p.done, 0, 1e9) || 0, all: intelInt(p && p.all, 0, 1e9) || 0 })),
+    }));
+    const upcoming = d.upcoming.slice(0, 100).filter((w) => w && INTEL_RE_ID.test(w.id) && typeof w.title === 'string' && INTEL_RE_YM.test(w.ym)).map((w) => ({
+      id: w.id, title: w.title.slice(0, 120), ym: w.ym, date: INTEL_RE_YMD.test(w.date) ? w.date : '', price: intelInt(w.price, 0, 1e6) || 0, slot: w.slot === true,
+    }));
+    return { today: d.today, months, upcoming };
+  }
   // バックアップ忘れの状態（LOGパネル用）。base：日数を数え始める時刻（0＝知らせない）・last：最後に書き出した時刻・alertDays：知らせるまでの日数
   function intelBackup(v) {
     if (!v || typeof v !== 'object') return null;
@@ -2662,23 +2673,42 @@
     return base === null || last === null || alertDays === null ? null : { base, last, alertDays };
   }
   const INTEL_SANITIZE = {
+    plan: sanitizePlanFeed,
     sales: (d) => { const r = sanitizeSalesFeed(d); if (r) r.backup = intelBackup(d.backup); return r; },
     writing: (d) => { const r = sanitizeWritingFeed(d); if (r) r.backup = intelBackup(d.backup); return r; },
   };
 
   window.addEventListener('message', (e) => {
-    if (!stageFrame || e.source !== stageFrame.contentWindow) return;
+    const fromHidden = !!planFrame && e.source === planFrame.contentWindow;
+    if (!fromHidden && (!stageFrame || e.source !== stageFrame.contentWindow)) return;
     const msg = e.data;
+    if (fromHidden && msg && msg.type === 'sideops:panel-done') { endPlanFrame(); return; }
     if (!msg || msg.type !== 'sideops:panel-feed' || msg.version !== 1 || msg.panel !== 'intel') return;
     const feed = msg.feed;
-    if (!Object.prototype.hasOwnProperty.call(INTEL_FEED_SOURCES, feed) || stageFeedSrc !== INTEL_FEED_SOURCES[feed]) return;
+    if (!Object.prototype.hasOwnProperty.call(INTEL_FEED_SOURCES, feed) || (fromHidden ? feed !== 'plan' : stageFeedSrc !== INTEL_FEED_SOURCES[feed])) return;
     const data = INTEL_SANITIZE[feed](msg.data);
     if (!data) { console.warn('INTEL：形の合わない要約を受け取らなかった', feed); return; }
     const before = intelFeeds[feed] ? intelFeeds[feed].data : null;
     intelFeeds[feed] = { receivedAt: Date.now(), data };
-    try { logFromIntelFeed(feed, before, data); checkBackupLogs(); } catch (err) { console.error('LOGの出来事を作れませんでした', err); }
+    if (feed === 'plan') window.dispatchEvent(new CustomEvent('sideops:plan-changed'));
+    else try { logFromIntelFeed(feed, before, data); checkBackupLogs(); } catch (err) { console.error('LOGの出来事を作れませんでした', err); }
     renderIntel();
     saveIntelFeed(feed);
+  });
+
+  // 同期で番組表を受け取ったら、見えない iframe で BACKROOM に要約だけを送らせる（終わったら消す。20秒で必ず消す）
+  let planFrame = null, planFrameTimer = null;
+  function endPlanFrame() { clearTimeout(planFrameTimer); if (planFrame) { planFrame.remove(); planFrame = null; } }
+  window.addEventListener('sideops:sync-applied', (e) => {
+    if (!e.detail || !e.detail.dbs.includes('sideops_plan')) return;
+    endPlanFrame();
+    planFrame = document.createElement('iframe');
+    planFrame.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;top:-10px;border:0;visibility:hidden';
+    planFrame.setAttribute('aria-hidden', 'true');
+    planFrame.tabIndex = -1;
+    planFrame.src = INTEL_FEED_SOURCES.plan + '?panel=1';
+    document.body.append(planFrame);
+    planFrameTimer = setTimeout(endPlanFrame, 20000);
   });
 
   async function saveIntelFeed(feed) {
@@ -2706,6 +2736,7 @@
     }
     renderIntel();
     checkBackupLogs();
+    window.dispatchEvent(new CustomEvent('sideops:plan-changed'));
   }
 
   /* ---- 表示 ---- */
@@ -2838,32 +2869,47 @@
     else intelLegend(card, [{ name: '今月の売上なし', color: 'var(--line-soft)', value: '' }]);
   }
 
-  function renderIntelWriting(card, today, curYm) {
+  // 見返り達成度（番組表）。大きい輪＝プレミアム、小さい輪＝スタンダード・ライト。1周で目標。濃い色＝公開済み、薄い色＝予定も入れた分
+  const PLAN_LOOK = [['ライト', '#7fb8e8'], ['スタンダード', '#8fd0a0'], ['プレミアム', '#dcb667']];
+  function planRing(x, i, big) {
+    const NS = 'http://www.w3.org/2000/svg', target = x ? x.fee * x.goal : 1;
+    const wrap = intelEl('div', 'ip-ring' + (big ? ' is-big' : '')), box = intelEl('div', 'ip-c'), svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 36 36');
+    const arc = (stroke, part, opacity) => {
+      if (part <= 0) return;
+      const c = document.createElementNS(NS, 'circle');
+      [['cx', 18], ['cy', 18], ['r', 15.9], ['fill', 'none'], ['stroke', stroke], ['stroke-width', 4], ['pathLength', 100], ['stroke-dasharray', `${Math.min(100, part * 100).toFixed(2)} 100`], ['opacity', opacity]].forEach(([k, v]) => c.setAttribute(k, v));
+      svg.append(c);
+    };
+    arc('var(--line-soft)', 1, 1);
+    if (x) { arc(PLAN_LOOK[i][1], x.all / target, 0.35); arc(PLAN_LOOK[i][1], x.done / target, 1); }
+    const label = intelEl('div', 'ip-num', x ? (x.done / x.fee).toFixed(1) : '—');
+    if (big && x) label.append(intelEl('span', '', '倍'));
+    box.append(svg, label);
+    wrap.append(box, intelEl('div', 'ip-name', PLAN_LOOK[i][0]));
+    if (x) wrap.title = `${PLAN_LOOK[i][0]}：公開済み ${(x.done / x.fee).toFixed(1)}倍・予定も入れて ${(x.all / x.fee).toFixed(1)}倍（目標 ${x.goal}倍）`;
+    return wrap;
+  }
+  function renderIntelPlan(card, today, curYm) {
     card.textContent = '';
     card.append(intelEl('span', 'panel-corner'));
-    const f = intelFeeds.writing && intelFeeds.writing.data;
-    if (!f) {
-      intelLeft(card, '今月の公開章', '—', '', null, '未連携：MANUSCRIPTを開くと表示');
-      intelRing(card, 'WRITE', []);
-      return;
+    const f = intelFeeds.plan && intelFeeds.plan.data, m = f && f.months.find((x) => x.ym === curYm);
+    const p = m ? m.plans : [null, null, null], x = p[2];
+    const left = intelDaysIn(curYm) - today.day, tx = intelEl('div', 'ip-text');
+    const day = intelEl('div', 'ip-day', left ? 'あと' : '');
+    day.append(intelEl('b', '', left ? String(left) : '今日'), document.createTextNode(left ? '日' : 'が月末'));
+    tx.append(intelEl('div', 'ip-day', '月末まで'), day, intelEl('div', 'ip-title', '見返り達成度'));
+    if (!x) tx.append(intelEl('div', 'ip-sub', 'BACKROOMの番組表で表示'));
+    else {
+      const rest = x.fee * x.goal - x.done;
+      const line = intelEl('div', 'ip-rest' + (rest <= 0 ? ' is-ok' : x.all < x.fee * x.goal ? ' is-ng' : ''), rest <= 0 ? '達成！' : `残り+${(Math.ceil(rest / x.fee * 10 - 1e-9) / 10).toFixed(1)}倍`);
+      if (rest > 0) line.append(intelEl('small', '', `(${intelMask ? '•••' : String(Math.ceil(rest / 100) / 10)}千円)`));
+      line.title = rest <= 0 ? '' : x.all < x.fee * x.goal ? '予定している作品を全部公開しても、目標に届きません' : '予定どおり公開すれば、目標に届きます';
+      tx.append(line);
     }
-    const m = f.months.find((x) => x.ym === curYm);
-    const cur = m ? m.published : 0;
-    const cmp = intelCompare(f.daily, curYm, cur, today.day);
-    let delta = { dir: 'flat', text: '—', label: '前月比' };
-    if (cmp) {
-      const diff = cmp.cur - cmp.prev;
-      delta = { dir: diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat', text: `${diff > 0 ? '▲ +' : diff < 0 ? '▼ ' : '± '}${diff}本`, label: '前月比' };
-    }
-    intelLeft(card, '今月の公開章', String(cur), '本', delta, '', '',
-      'MANUSCRIPTで公開日を入れた章の数。前月の同じ日までと比べています。\n完成：完成にしたがまだ公開日のない章／推敲中：本文を貼ってまだ完成にしていない章');
-    const segs = [
-      { name: '公開', color: 'var(--cyan)', value: cur },
-      { name: '完成', color: 'var(--amber)', value: f.waiting },
-      { name: '推敲中', color: 'var(--magenta)', value: f.drafting },
-    ];
-    intelRing(card, 'WRITE', segs);
-    intelLegend(card, segs.map((x) => ({ name: x.name, color: x.color, value: `${x.value}本` })));
+    const mini = intelEl('div', 'ip-mini');
+    mini.append(planRing(p[1], 1), planRing(p[0], 0));
+    card.append(planRing(x, 2, true), tx, mini);
   }
 
   function renderIntelCost(card, today, curYm) {
@@ -2902,18 +2948,27 @@
     const today = intelToday();
     const curYm = today.ymd.slice(0, 7);
     const s = document.getElementById('intelSales');
-    const w = document.getElementById('intelWriting');
+    const w = document.getElementById('intelPlan');
     const c = document.getElementById('intelCost');
     if (s) renderIntelSales(s, today, curYm);
-    if (w) renderIntelWriting(w, today, curYm);
+    if (w) renderIntelPlan(w, today, curYm);
     if (c) renderIntelCost(c, today, curYm);
   }
   // 日付が変わったら比べる日もずれるので、10分ごとに描き直す（届いた値はそのまま）
   setInterval(renderIntel, 10 * 60 * 1000);
 
+  // 見返りの枠を押すと、BACKROOM の番組表が開く
+  const intelPlanCard = document.getElementById('intelPlan');
+  if (intelPlanCard) {
+    const openIt = (ev) => { if (window.SideOpsTaskPanel) window.SideOpsTaskPanel.openPlan(ev, ''); };
+    intelPlanCard.addEventListener('click', openIt);
+    intelPlanCard.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openIt(ev); } });
+  }
+
   const intelMaskToggle = document.getElementById('intelMaskToggle');
   function applyIntelMask(on) {
     intelMask = !!on;
+    try { localStorage.setItem('sideops_mask', intelMask ? '1' : '0'); } catch (err) { /* アプリ側の名前隠しだけが効かない */ }
     if (intelMaskToggle) intelMaskToggle.checked = intelMask;
     renderIntel();
     if (typeof renderLogPanel === 'function') renderLogPanel();
@@ -3245,7 +3300,7 @@
       body: '', url: '', source: entry.source === 'mail' ? 'mail' : 'app', timeMs: Date.now(), isUnread: true,
       group: typeof entry.group === 'string' ? entry.group.slice(0, 80) : '', count: 1,
       // 押したら DONE MORE のその項目を開く（締切の知らせ。2026-12-29）
-      ...(entry.open ? { open: { projectId: String(entry.open.projectId || '').slice(0, 80), taskId: String(entry.open.taskId || '').slice(0, 80) } } : {}),
+      ...(entry.open ? { open: { projectId: String(entry.open.projectId || '').slice(0, 80), taskId: String(entry.open.taskId || '').slice(0, 80), planId: String(entry.open.planId || '').slice(0, 80) } } : {}),
     };
     if (!logLoaded) { if (!logPendingApp.some((x) => x.id === item.id)) logPendingApp.push(item); return; }
     if (logItems.some((n) => n.id === item.id)) return; // 同じ出来事は1回だけ
@@ -3283,6 +3338,7 @@
   }
   window.SideOpsHost = {
     flashIntel,
+    planUpcoming: () => (intelFeeds.plan ? intelFeeds.plan.data.upcoming : []), // 番組表の、まだ公開していない作品（タスクパネル用）
     // 先天的アプリをStageに開く（タスクパネルから。2026-12-29）。もう開いていれば 'already'（開き直さない＝入力中の内容を消さない）。
     // ランチャーにカードがあればその設定（大きさ・名前）で開く。なくても開ける
     openApp: (src, name, ev) => {

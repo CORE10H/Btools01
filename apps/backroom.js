@@ -6,6 +6,10 @@
   'use strict';
   const C = globalThis.BRCore, DEMO = globalThis.BRDemo || null; // BRDemo は手元の試作（非公開の backroom リポジトリ）だけにある
   const today = () => (DEMO && DEMO.today()) || new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  // 本体が裏で開いたとき（?panel=1）は、番組表の要約を送るだけ。会員のDB・閲覧ページには触れない（2026-12-29）
+  if (new URLSearchParams(location.search).get('panel') === '1') { await globalThis.BRPlan.panelOnly(today()); return; }
+  // 金額と名前を伏せる（本体の⚙の設定）。localStorage で受け取るので、開いた瞬間から効く。外すとその場で戻る
+  let peek = false; const masked = () => { try { return localStorage.getItem('sideops_mask') === '1'; } catch { return false; } };
   const uid = (p) => p + '_' + Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => (b % 36).toString(36)).join('');
   const $ = (id) => document.getElementById(id);
   const norm = (s) => String(s || '').normalize('NFKC').replace(/\s+/g, ' ').trim();
@@ -39,7 +43,7 @@
     if (!(await indexedDB.databases()).some((d) => d.name === name)) return null;
     return new Promise((ok) => { const r = indexedDB.open(name); r.onupgradeneeded = () => r.transaction.abort(); r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); }; r.onerror = () => ok(null); });
   }
-  let persons = [], articles = [], images = [], logs = [], cfg = {}, R = null, tab = 'month', ageUrl = null;
+  let persons = [], articles = [], images = [], logs = [], cfg = {}, R = null, tab = 'month', plan = null, ageUrl = null;
   const DEF = { salePlans: [], memberPlans: [], url: '', key: '', siteName: 'EXECUTIVE ROOM', tagline: '', look: 'library', siteDirty: true, rev: 0, dirty: false, review: null, ignore: [],
     template: '{名前} 様\n\nいつもプレミアムプランをご継続いただき、ありがとうございます。\n感謝の気持ちとして、専用記事をお読みいただけるエグゼクティブプランへご招待します。\n\n閲覧ページ：{URL}\nあなた専用のパス：{パス}\n\n・プレミアムプランをご継続の間、追加料金なしでお読みいただけます。\n・退会された場合は、退会日の翌々月1日から見られなくなり、継続月数は数え直しになります。それまでに再加入されれば、そのまま継続になります。\n・パスはお一人ずつ違います。ほかの方には渡さないでください。' };
   const setCfg = async (o) => { Object.assign(cfg, o); await put('settings', { key: 'main', value: cfg }); };
@@ -48,6 +52,7 @@
     [persons, articles, images, logs] = await Promise.all(['persons', 'articles', 'images', 'log'].map(all));
     const st = await all('settings'), c = st.find((x) => x.key === 'main'), ag = st.find((x) => x.key === 'ageImage'); if (ageUrl) URL.revokeObjectURL(ageUrl); ageUrl = ag ? URL.createObjectURL(ag.blob) : null; cfg = { ...DEF, ...(c ? c.value : {}) };
     R = await readRecon();
+    await plan.load();
   }
 
   /* ---------- RECON を読む（購入者の決め方は recon.js の customerGidOf と同じ） ---------- */
@@ -72,9 +77,17 @@
         if (!accounts.has(gid)) accounts.set(gid, { gid, name, noteId, pays: [] });
         accounts.get(gid).pays.push(x.date);
       }
+      const planNames = new Set(cfg.salePlans);
       const ms = st.find((s) => s.key === 'membership'), snaps = ((ms && ms.value && ms.value.snapshots) || []).slice().sort((a, b) => (a.date < b.date ? -1 : 1));
+      // 番組表用：作品ごとの売上。プレミアムの人が単品を買っていれば印を付ける（記事のプランの設定もれに気づくため）
+      snaps.forEach((s) => s.members.forEach((m) => planNames.add(m.plan)));
+      const txs = sales.filter((x) => !planNames.has(x.contentName)).map((x) => {
+        const a = am.get(JSON.stringify(['buyerTx', x.id])) || am.get(JSON.stringify(['buyer', x.buyerKey])), r = a && rd.get(a.readerId), name = r ? r.name : x.buyerName || '名前なし', noteId = (r && r.noteId) || '';
+        const s = snaps.filter((q) => q.date <= x.date).at(-1);
+        return { content: x.contentName, date: x.date, amount: x.amount || 0, gid: r ? 'r:' + r.id : 'n:' + x.buyerKey, name, premium: !!(s && cfg.memberPlans.length && C.diffDays(s.date, x.date) <= 35 && snapHas(s, { name, noteId })) };
+      });
       const last = im.reduce((m, x) => Math.max(m, x.importedAt || 0), 0);
-      return { accounts, pending: pending.sort((a, b) => (a.date < b.date ? -1 : 1)), snaps, readers, names: Array.from(new Set(sales.map((x) => x.contentName))).sort(), plans: Array.from(new Set(snaps.flatMap((s) => s.members.map((m) => m.plan)))).filter(Boolean),
+      return { txs, workNames: Array.from(new Set(txs.map((x) => x.content))).sort(), accounts, pending: pending.sort((a, b) => (a.date < b.date ? -1 : 1)), snaps, readers, names: Array.from(new Set(sales.map((x) => x.contentName))).sort(), plans: Array.from(new Set(snaps.flatMap((s) => s.members.map((m) => m.plan)))).filter(Boolean),
         lastImport: last ? new Date(last + 9 * 3600000).toISOString().slice(0, 10) : null };
     } finally { d.close(); }
   }
@@ -159,11 +172,13 @@
   }
 
   /* ---------- 画面 ---------- */
-  const TABS = [['month', '今月'], ['people', '会員'], ['posts', '記事'], ['conf', '設定']];
+  const TABS = [['month', '今月'], ['plan', '番組表'], ['people', '会員'], ['posts', '記事'], ['conf', '設定']];
   const ST = { active: ['継続', 'ok'], check: ['要確認', 'warn'], grace: ['猶予中', 'warn'], remove: ['除外できる', 'bad'], rejoined: ['再加入', 'warn'], restart: ['数え直し', 'warn'], stopped: ['停止中', 'dim'] };
   const SG = { watch: '招待前', invited: 'エグゼクティブ', stopped: '停止' };
   const tagOf = (e) => h('span', { class: 'tag ' + ST[e.status][1] }, ST[e.status][0]);
   // 「1. データ」の形の見出しは、番号を丸に入れて出す
+  // 伏せているあいだ、名前の並ぶタブは中身を作らない（隠し忘れが出ないように、部分ではなく丸ごと）
+  const covered = () => card('名前を伏せています', '本体の設定（⚙）の「金額と名前を伏せる」が入っています。', h('div', { class: 'acts' }, btn('この画面を閉じるまで見せる', () => { peek = true; draw(); })));
   const card = (t, hint, ...k) => { const m = typeof t === 'string' && /^(\d)\. (.+)$/.exec(t); return h('section', { class: 'card', id: m ? 'step' + m[1] : '' }, h('h2', {}, ...(m ? [h('span', { class: 'num' }, m[1]), m[2]] : [t].flat())), hint && h('p', { class: 'hint' }, hint), ...k); };
   const row = (main, sub, ...acts) => h('div', { class: 'row' }, h('div', { class: 'grow' }, ...[main].flat(), sub && h('small', {}, sub)), h('div', { class: 'acts' }, ...acts));
   const nameOf = (p) => h('span', {}, p.name + ' ', p.protected && h('span', { class: 'tag ok' }, '保護'), p.guest && h('span', { class: 'tag dim' }, 'ゲスト'));
@@ -177,7 +192,7 @@
     if (cfg.dirty) top.push(h('div', { class: 'note bad' }, '会員の変更が、まだ閲覧ページに届いていません。', h('div', { class: 'acts' }, btn('もう一度送る', async () => { try { await pushMembers(); toast('届きました'); } finally { await refresh(); } }), btn2('この端末の内容で上書き', 'もう一度押すと上書き', async () => { await pushMembers(true); await log('この端末の会員一覧で上書き'); await refresh(); toast('上書きしました'); }))));
     if (!R) top.push(h('div', { class: 'note' }, 'RECON のデータが見つかりません。RECON で販売履歴とメンバー一覧を取り込んでください。'));
     else if (!cfg.salePlans.length || !cfg.memberPlans.length) top.push(h('div', { class: 'note' }, 'どれがプレミアムの支払いか、まだ決まっていません。「設定」で選んでください。'));
-    $('main').replaceChildren(...top, ...{ month: vMonth, people: vPeople, posts: vPosts, conf: vConf }[tab]());
+    $('main').replaceChildren(...top, ...(masked() && !peek && ['month', 'people'].includes(tab) ? [covered()] : { month: vMonth, plan: plan.view, people: vPeople, posts: vPosts, conf: vConf }[tab]()));
   }
 
   function vMonth() {
@@ -312,7 +327,7 @@
     });
     const up = () => { draft.imagesOk = !ok || ok.box.checked; const pr = C.articleProblems(draft); area.replaceChildren(...pr.map((x) => h('div', { class: 'note bad' }, x))); bt.disabled = pr.length > 0; }; if (ok) ok.box.onchange = up; up();
     const n = persons.filter((p) => p.stage === 'invited').length;
-    modal(`「${a.title}」を公開`, [h('p', {}, `見える人：エグゼクティブの会員 ${n}人（${persons.filter((p) => p.stage === 'invited').map((p) => p.name).join('、') || 'まだいません'}）`),
+    modal(`「${a.title}」を公開`, [h('p', {}, `見える人：エグゼクティブの会員 ${n}人（${masked() && !peek ? '名前は伏せています' : persons.filter((p) => p.stage === 'invited').map((p) => p.name).join('、') || 'まだいません'}）`),
       im.length ? h('div', { class: 'big' }, h('div', { class: 'thumbs' }, ...im.map((i, k) => h('figure', {}, h('img', { src: URL.createObjectURL(i.blob), alt: `画像${k + 1}` }))))) : null, im.length ? h('div', { class: 'hint' }, '見直す：体の一部だけを大きく写した構図・透け・下着姿・性的なポーズ。　載せない：露出（隠したものも）・性行為・未成年に見える人物の性的な表現。') : null, ok, area].filter(Boolean),
       a.publishedAt && btn2('公開をやめる', 'もう一度押すと消えます', async () => { await api('DELETE', 'articles/' + a.id); Object.assign(a, { publishedAt: null, changed: false }); await put('articles', a); await log(`公開をやめた：${a.title}`); closeM(); await refresh(); toast('閲覧ページから消しました'); }), bt);
   }
@@ -335,10 +350,19 @@
       card('18歳以上の確認に出す画像', '18歳以上向けの記事を開く前に出します。確認の前に見える絵なので、だれが見てもよいものにしてください。', ageUrl && h('img', { class: 'agePrev', src: ageUrl, alt: '今の画像' }), h('div', { class: 'acts' }, h('input', { type: 'file', accept: 'image/*', 'aria-label': '画像を選ぶ', onchange: (e) => run(async () => { const f = e.target.files[0]; if (!f) return; await put('settings', { key: 'ageImage', blob: await shrink(f) }); try { await pushSite(); toast('画像を反映しました'); } finally { await refresh(); } }) }), ageUrl && btn2('画像を外す', 'もう一度押すと外れます', async () => { await del('settings', 'ageImage'); try { await pushSite(); } finally { await refresh(); } }))),
       card('招待の文', '{名前}・{URL}・{パス} は、送る相手に合わせて入ります。', t, h('div', { class: 'acts' }, btn('保存', async () => { if (!t.value.includes('{URL}') || !t.value.includes('{パス}')) throw new Error('{URL} と {パス} は消さないでください'); await setCfg({ template: t.value }); toast('保存しました'); }, 'primary'))),
       card('確認用の閲覧者', 'note から中身の確認を求められたときに渡す、14日だけのパスです。', rv ? row(rv.pass, `${rv.until} の前日まで`, btn2('止める', 'もう一度押すと止まります', async () => { await setCfg({ review: null }); try { await pushMembers(); } finally { await refresh(); } })) : h('div', { class: 'acts' }, btn('作る', async () => { await setCfg({ review: { viewId: uid('m'), pass: C.newPass(), until: C.addDays(today(), 14) } }); try { await pushMembers(); await log('確認用の閲覧者を作成'); } finally { await refresh(); } }))),
-      card('記録', null, ...logs.slice().sort((a, b) => b.t - a.t).slice(0, 60).map((l) => h('div', {}, h('span', { class: 'dim' }, l.at + '　'), l.text)), !logs.length && h('p', { class: 'hint' }, 'まだありません。'))];
+      masked() && !peek ? card('記録', '名前を伏せているので、出していません。') : card('記録', null, ...logs.slice().sort((a, b) => b.t - a.t).slice(0, 60).map((l) => h('div', {}, h('span', { class: 'dim' }, l.at + '　'), l.text)), !logs.length && h('p', { class: 'hint' }, 'まだありません。'))];
   }
+  plan = globalThis.BRPlan.create({ h, btn, btn2, field, input, check, card, modal, closeM, toast, uid, today, C, refresh, setGuard: (f) => { guard = f; }, recon: () => R, masked: () => masked() && !peek });
+  addEventListener('storage', (e) => { if (e.key === 'sideops_mask') { peek = false; if ($('modal').classList.contains('is-open') && masked()) { guard = null; closeM(); } draw(); } });
+  // 本体のINTEL・タスクパネル・通知から：番組表を開く（作品の指定があれば、その作品も）
+  addEventListener('message', (e) => {
+    if (e.source !== parent || parent === window || !e.data || e.data.type !== 'sideops:panel-open' || e.data.version !== 1) return;
+    if ($('modal').classList.contains('is-open')) { toast('開いている画面を閉じてから、もう一度押してください'); return; }
+    tab = 'plan'; draw(); scrollTo(0, 0); if (typeof e.data.planId === 'string' && e.data.planId) plan.open(e.data.planId);
+  });
   if (DEMO) DEMO.bar($('demo'), refresh);
   addEventListener('focus', () => { if (!working && !$('modal').classList.contains('is-open') && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) refresh(); }); // RECON で取り込んで戻ってきたとき
   await load(); if (cfg.dirty && cfg.url && cfg.key) await pushMembers().catch(() => {}); if (cfg.siteDirty && cfg.url && cfg.key) await pushSite().catch(() => {}); // 前に届かなかった変更を送り直す
   await refresh(); document.documentElement.dataset.ready = '1';
+  if (parent !== window) parent.postMessage({ type: 'sideops:panel-ready', version: 1 }, location.origin && location.origin !== 'null' ? location.origin : '*');
 })();
