@@ -369,7 +369,33 @@
     <button class="temp-memo-btn danger" id="tempMemoClearBtn" type="button" title="中身を消す（2回押す）">消す</button>
     <button class="temp-memo-btn" id="tempMemoHideBtn" type="button" title="隠す（中身は残ります）" aria-label="隠す">－</button>
   </div>
-  <textarea class="temp-memo-text" id="tempMemoText" placeholder="ここに書いたものは保存されません。SIDE-OPSを閉じると消えます"></textarea>
+  <div class="temp-memo-body">
+    <textarea class="temp-memo-text" id="tempMemoText" placeholder="ここに書いたものは保存されません。SIDE-OPSを閉じると消えます"></textarea>
+    <div class="temp-memo-hits" id="tempMemoHits" aria-hidden="true"></div>
+  </div>
+  <!-- 知らせと選ぶボタン（読み込みの入れ方・書き出しの形・元に戻す）。中身は js/temp-memo.js が出す -->
+  <div class="temp-memo-notice" id="tempMemoNotice" role="status" hidden></div>
+  <div class="temp-memo-find" id="tempMemoFind" hidden>
+    <div class="temp-memo-find-row">
+      <input type="text" class="temp-memo-input" id="tempMemoFindQ" maxlength="200" placeholder="探す文字" aria-label="探す文字" autocomplete="off" spellcheck="false">
+      <span class="temp-memo-find-stat" id="tempMemoFindStat"></span>
+      <button class="temp-memo-btn" id="tempMemoPrevBtn" type="button" title="前へ（Shift+Enter）" aria-label="前へ">▲</button>
+      <button class="temp-memo-btn" id="tempMemoNextBtn" type="button" title="次へ（Enter）" aria-label="次へ">▼</button>
+    </div>
+    <div class="temp-memo-find-row">
+      <input type="text" class="temp-memo-input" id="tempMemoFindR" maxlength="2000" placeholder="置き換える文字（空なら消す）" aria-label="置き換える文字" autocomplete="off" spellcheck="false">
+      <button class="temp-memo-btn" id="tempMemoRepOneBtn" type="button" title="いま選んでいる1か所を置き換えて、次へ">置換</button>
+      <button class="temp-memo-btn accent" id="tempMemoRepAllBtn" type="button" title="見つかった所をすべて置き換える">すべて</button>
+    </div>
+    <label class="temp-memo-ci"><input type="checkbox" id="tempMemoFindCi">英字の大文字・小文字を区別しない</label>
+  </div>
+  <div class="temp-memo-foot" id="tempMemoFoot">
+    <span class="temp-memo-count" id="tempMemoCount" title="文字数（空白・改行は数えません）">0字</span>
+    <button class="temp-memo-btn" id="tempMemoLoadBtn" type="button" title="ファイル（.md・.txt・.novel）の文字を読み込む">読み込み</button>
+    <button class="temp-memo-btn" id="tempMemoExportBtn" type="button" title="ファイル（.txt・.md）に書き出す">書き出し</button>
+    <button class="temp-memo-btn" id="tempMemoFindBtn" type="button" title="文字の検索と置き換え" aria-expanded="false" aria-controls="tempMemoFind">検索</button>
+  </div>
+  <input type="file" id="tempMemoFile" accept=".md,.txt,.novel,text/plain,text/markdown" hidden>
   <div class="temp-memo-grip" id="tempMemoGrip" title="ドラッグで大きさを変える"></div>
 </aside>
 
@@ -799,6 +825,7 @@
 <script src="js/back-nav.js"></script>
 <script src="apps/sideops-frame.js"></script>
 <script src="js/main.js"></script>
+<script src="apps/sideops-novel.js"></script>
 <script src="js/temp-memo.js"></script>
 <script src="js/float-ui.js"></script>
 <script src="js/sync-onedrive.js"></script>

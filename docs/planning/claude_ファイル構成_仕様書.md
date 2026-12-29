@@ -57,6 +57,7 @@ sideops/
     │                            # （同期の「変えたよ」の印・戻る操作との連携も受け持つ）
     ├── sideops-frame.js         # 画像の「見え方」（枠合わせ）の共通部品（2026-10-07〜）。
     │                            # MANUSCRIPT・SCAFFOLD・Discotica・LIBRARIUM・本体（ランチャーのカバー）が読み込む
+    ├── sideops-novel.js         # .novel・テキストの読み方の共通部品（2026-12-30〜）。LIBRARIUM・本体（一時メモ）が読み込む
     ├── sideops-cutout.js        # 背景を色で消す計算（2026-12-27〜。PASTEUPの写し）。Discoticaの立ち絵が使う
     ├── prompt-gallery.html      # 画像生成プロンプト見本一覧（本実装済み）
     ├── prompt-gallery-red.html  # PROMPTGALLERYの微調整版（本実装済み。機能は本家と同一、

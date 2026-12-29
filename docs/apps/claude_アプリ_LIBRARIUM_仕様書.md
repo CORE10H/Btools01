@@ -7,7 +7,7 @@ AIのべりすとで書き出した作品（`.novel`）から**本文だけ**を
 - 名前：LIBRARIUM（ラテン語で「書庫」）。ユーザーが候補（NOVELSHELF・LIBRARIUM・STACKS・ARCHIVE）から選んだ
 - ランチャー表示名：`LIBRARIUM`（`BUILTIN_APP_CHOICES`）。カバー画像は`apps/img/librarium.jpg`（900×506。`D:\dev\40_LAB\sideops_sync_verify\cover_librarium.dart`が`icon_src/librarium.html`のキャンバスで描いて書き出したもの）
 - 1ファイル（HTML＋CSS＋JS）。外部ライブラリなし（ZIPの展開もブラウザの`DecompressionStream`を使う）
-- `<head>`で`sideops-theme-bridge.js`（テーマ・同期の印・戻るボタン）と`sideops-frame.js`（表紙の見え方）を読み込む
+- `<head>`で`sideops-theme-bridge.js`（テーマ・同期の印・戻るボタン）と`sideops-frame.js`（表紙の見え方）・`sideops-novel.js`（.novel・テキストの読み方。2026-12-30に共通部品へ。本体の一時メモも使う）を読み込む
 - 見た目（本棚の表紙・縦書きの題名・読む画面）はMANUSCRIPTの本棚・閲覧画面にそろえた
 
 ### MANUSCRIPTとの違い

@@ -91,6 +91,9 @@ note連携で設計したINTELパネルの内部データ（readers/works/transa
 ### 画像の見え方（apps/sideops-frame.js） → MANUSCRIPT・SCAFFOLD・Discotica・LIBRARIUM・FIELDNOTES（カードの背景。2026-12-19〜）・アプリランチャー
 2026-10-07〜。カバー画像などを決まった比率の枠に出すときの「見え方」（`{ ar, z, cx, cy }`）の計算と、調整の画面をまとめた共通部品。各アプリは見え方を自分のレコードに保存し、表示のたびに`applyImg()`（`<img>`）か`bgStyle()`（背景画像）で枠に合わせる。保存する値の意味（`z`=1が枠いっぱい、`cx`・`cy`が枠の中心に来る位置）を変えると、全アプリの保存済みの見え方がずれるので変えない。調整の画面（`.sideops-frame-overlay`）はテーマブリッジがモーダルとして数える（戻るボタンで閉じる）。PROMPTGALLERYは同じ考え方の実装を自分の中に持っている（共通部品より前に作ったため。値の形は同じ）
 
+### .novel の読み方（apps/sideops-novel.js） → LIBRARIUM・一時メモ（2026-12-30〜）
+LIBRARIUM の中にあった読み方（文字コード・本文の取り出し・思考の除去・会話の分け方）を共通部品にした。変えたら `librarium_e2e.dart` と `tempmemo_tools_e2e.dart` の両方で確かめる（`index.html` では `js/temp-memo.js` より前に読み込む）
+
 ### LIBRARIUM → AIのべりすとの .novel の形式
 LIBRARIUMは`.novel`（`<|endofsection|>`区切り。先頭が本文、7番目が題名、8番目が作品ID）を読む。形式はAIのべりすと側で変わりうる（公式の仕様は公開されていない。非公式Wikiの2023-06時点の情報による）。読めなくなったら、取り込みの確認に理由が出る。読み方は`apps/claude_アプリ_LIBRARIUM_仕様書.md`「.novel の読み方」。2026-10-08：チャットの作品は発言のアイコン（`chat_icon`の`<img>`）で分けて読む。アイコンの形が変わると、発言を分けられずに全部が1つの本文になる
 

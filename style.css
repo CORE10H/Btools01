@@ -689,9 +689,34 @@
   .temp-memo-text {
     flex: 1 1 auto; min-height: 0; width: 100%; resize: none;
     border: none; outline: none; background: transparent; color: var(--text);
-    font-family: var(--font-body); font-size: 13px; line-height: 1.7; padding: 8px 12px 16px 10px;
+    font-family: var(--font-body); font-size: 13px; line-height: 1.7; padding: 8px 12px 8px 10px;
   }
   .temp-memo-text::placeholder { color: var(--text-faint); }
+  /* 検索で見つけた所の印。カーソルが探す欄にある間、ブラウザは textarea の選択に色を付けないので、上に重ねて描く（2026-12-30） */
+  .temp-memo-body { position: relative; flex: 1 1 auto; min-height: 0; display: flex; overflow: hidden; }
+  .temp-memo-hits { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .temp-memo-hits i { position: absolute; background: rgba(var(--cyan-rgb), .28); box-shadow: 0 0 0 1px var(--cyan); }
+  /* 下の段：文字数・読み込み・書き出し・検索と、その上に開く知らせ・検索の欄（2026-12-30） */
+  .temp-memo-notice, .temp-memo-find, .temp-memo-foot { flex-shrink: 0; border-top: 1px solid var(--line-soft); padding: 5px 8px 5px 10px; }
+  .temp-memo [hidden] { display: none; }
+  .temp-memo-notice {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px;
+    font-size: 11px; line-height: 1.5; color: var(--text-dim); background: rgba(var(--cyan-rgb), .07);
+  }
+  .temp-memo-notice.is-warn { color: var(--magenta); }
+  .temp-memo-notice-msg { flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
+  .temp-memo-find { display: flex; flex-direction: column; gap: 5px; }
+  .temp-memo-find-row { display: flex; align-items: center; gap: 5px; }
+  .temp-memo-input {
+    flex: 1 1 0; min-width: 0; background: transparent; border: 1px solid var(--line); color: var(--text);
+    font-family: var(--font-body); font-size: 12px; line-height: 1.4; padding: 3px 6px; outline: none; border-radius: 0;
+  }
+  .temp-memo-input:focus { border-color: var(--cyan); }
+  .temp-memo-find-stat { flex-shrink: 0; font-size: 10.5px; color: var(--text-dim); white-space: nowrap; }
+  .temp-memo-ci { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--text-dim); cursor: pointer; }
+  .temp-memo-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding-right: 22px; } /* 右は大きさを変える角の分 */
+  .temp-memo-count { flex: 1 1 40px; min-width: 0; font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .temp-memo-btn.is-on { border-color: var(--cyan); color: var(--cyan); }
   .temp-memo-grip {
     position: absolute; right: 0; bottom: 0; width: 16px; height: 16px;
     cursor: nwse-resize; touch-action: none;
@@ -1670,6 +1695,8 @@
     .stage-temp-memo-btn { width: 36px; height: 36px; font-size: 15px; top: 6px; right: 48px; }
     .temp-memo-bar { padding: 4px 4px 4px 10px; }
     .temp-memo-btn { min-height: 30px; padding: 2px 9px; font-size: 11px; }
+    .temp-memo-input { min-height: 30px; }
+    .temp-memo-foot { padding-right: 28px; }
     .temp-memo-grip { width: 24px; height: 24px; }
   }
 
