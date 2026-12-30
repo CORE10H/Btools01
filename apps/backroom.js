@@ -7,7 +7,7 @@
   const C = globalThis.BRCore, DEMO = globalThis.BRDemo || null; // BRDemo は手元の試作（非公開の backroom リポジトリ）だけにある
   const today = () => (DEMO && DEMO.today()) || new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   // 本体が裏で開いたとき（?panel=1）は、公開計画の要約を送るだけ。会員のDB・閲覧ページには触れない（2026-12-29）
-  if (new URLSearchParams(location.search).get('panel') === '1') { await globalThis.BRPlan.panelOnly(today()); return; }
+  if (new URLSearchParams(location.search).get('panel') === '1') { await globalThis.SORelease.panelOnly(today()); return; }
   // 金額と名前を伏せる（本体の⚙の設定）。localStorage で受け取るので、開いた瞬間から効く。外すとその場で戻る
   let peek = false; const masked = () => { try { return localStorage.getItem('sideops_mask') === '1'; } catch { return false; } };
   const uid = (p) => p + '_' + Date.now().toString(36) + Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => (b % 36).toString(36)).join('');
@@ -43,7 +43,7 @@
     if (!(await indexedDB.databases()).some((d) => d.name === name)) return null;
     return new Promise((ok) => { const r = indexedDB.open(name); r.onupgradeneeded = () => r.transaction.abort(); r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); ok(r.result); }; r.onerror = () => ok(null); });
   }
-  let persons = [], articles = [], images = [], logs = [], cfg = {}, R = null, tab = 'month', plan = null, ageUrl = null;
+  let persons = [], articles = [], images = [], logs = [], cfg = {}, R = null, tab = 'month', plan = null, ageUrl = null, src = null;
   const SITE_URL = 'https://executive-room.eromaman.workers.dev'; // 閲覧ページの場所。変えるときは backroom.html の connect-src も同じにする
   const DEF = { salePlans: [], memberPlans: [], url: '', key: '', siteName: 'EXECUTIVE ROOM', tagline: '', look: 'library', siteDirty: true, rev: 0, dirty: false, review: null, ignore: [],
     template: '{名前} 様\n\nいつもプレミアムプランをご継続いただき、ありがとうございます。\n感謝の気持ちとして、専用記事をお読みいただけるエグゼクティブプランへご招待します。\n\n閲覧ページ：{URL}\nあなた専用のパス：{パス}\n\n・プレミアムプランをご継続の間、追加料金なしでお読みいただけます。\n・退会された場合は、退会日の翌々月1日から見られなくなり、継続月数は数え直しになります。それまでに再加入されれば、そのまま継続になります。\n・パスはお一人ずつ違います。ほかの方には渡さないでください。' };
@@ -52,29 +52,27 @@
   async function load() {
     [persons, articles, images, logs] = await Promise.all(['persons', 'articles', 'images', 'log'].map(all));
     const st = await all('settings'), c = st.find((x) => x.key === 'main'), ag = st.find((x) => x.key === 'ageImage'); if (ageUrl) URL.revokeObjectURL(ageUrl); ageUrl = ag ? URL.createObjectURL(ag.blob) : null; cfg = { ...DEF, ...(c ? c.value : {}) };
+    // 記事のもとの原稿（MANUSCRIPT の章）。見るだけ。src：章の id → 章。MANUSCRIPT が無い端末では null
+    src = articles.some((a) => a.source) ? await globalThis.SORelease.peek('sideops_manuscript', 'chapters').then((l) => l && new Map(l.map((c) => [c.id, c])), () => null) : null;
     R = await readRecon();
     await plan.load();
   }
 
-  /* ---------- RECON を読む（購入者の決め方は recon.js の customerGidOf と同じ） ---------- */
-  const GENERIC = new Set(['ゲスト', '退会したユーザー', '退会済みユーザー', '退会ユーザー', '名無し', '匿名', 'unknown', 'guest', '-', '―', '']);
+  /* ---------- RECON を読む（購入者の決め方は sideops-buyers.js。RECON と同じ部品） ---------- */
+  const B = globalThis.SOBuyers;
   async function readRecon() {
     const d = await openOther('sideops_recon'); if (!d) return null;
     try {
       const t = d.transaction(['transactions', 'imports', 'readers', 'aliases', 'settings']);
       const [tx, im, readers, al, st] = await Promise.all(['transactions', 'imports', 'readers', 'aliases', 'settings'].map((s) => req(t.objectStore(s).getAll())));
       const rd = new Map(readers.map((r) => [r.id, r])), am = new Map(al.map((a) => [a.id, a]));
-      const refunded = new Set(tx.filter((x) => x.kind === 'refund').map((x) => x.ptx));
+      const refunded = B.refundedOf(tx), alias = (id) => am.get(id), hasR = (id) => rd.has(id);
       const sales = tx.filter((x) => x.kind === 'sale' && !refunded.has(x.ptx));
       const accounts = new Map(), pending = [], atOf = (x) => x.paidAt || x.date + 'T00:00:00+09:00';
       for (const x of sales) {
         if (!cfg.salePlans.includes(x.contentName)) continue;
-        const a = am.get(JSON.stringify(['buyerTx', x.id])); let gid = null, name = '', noteId = '';
-        if (a && rd.has(a.readerId)) gid = 'r:' + a.readerId;
-        else if (norm(x.buyerKey) === 'ゲストユーザー') continue; // アカウントのない購入
-        else if (x.buyerStatus === 'unidentifiable') { pending.push(x); continue; }
-        else { const n = am.get(JSON.stringify(['buyer', x.buyerKey])); gid = n && rd.has(n.readerId) ? 'r:' + n.readerId : 'n:' + x.buyerKey; }
-        const r = gid[0] === 'r' ? rd.get(gid.slice(2)) : null; name = r ? r.name : x.buyerName; noteId = (r && r.noteId) || '';
+        const gid = B.gidOf(x, alias, hasR); if (!gid) { if (B.category(x) === 'pending') pending.push(x); continue; }
+        const r = gid[0] === 'r' ? rd.get(gid.slice(2)) : null, name = r ? r.name : x.buyerName, noteId = (r && r.noteId) || '';
         if (!accounts.has(gid)) accounts.set(gid, { gid, name, noteId, pays: [], ats: [] });
         accounts.get(gid).pays.push(x.date); accounts.get(gid).ats.push(atOf(x));
       }
@@ -83,19 +81,19 @@
       // 公開計画用：作品ごとの売上。プレミアムの人が単品を買っていれば印を付ける（記事のプランの設定もれに気づくため）
       snaps.forEach((s) => s.members.forEach((m) => planNames.add(m.plan)));
       const txs = sales.filter((x) => !planNames.has(x.contentName)).map((x) => {
-        const a = am.get(JSON.stringify(['buyerTx', x.id])) || am.get(JSON.stringify(['buyer', x.buyerKey])), r = a && rd.get(a.readerId), name = r ? r.name : x.buyerName || '名前なし', noteId = (r && r.noteId) || '';
+        const gid0 = B.gidOf(x, alias, hasR), r = gid0 && gid0[0] === 'r' ? rd.get(gid0.slice(2)) : null, name = r ? r.name : x.buyerName || '名前なし', noteId = (r && r.noteId) || '';
         // 同じ人の別のアカウントの支払いも合わせて見る（毎月入り直す人がいるため）
-        const gid = r ? 'r:' + r.id : 'n:' + x.buyerKey, p = persons.find((q) => (q.links || []).includes(gid)), ats = (p ? p.links : [gid]).flatMap((g) => (accounts.get(g) || { ats: [] }).ats);
+        const gid = gid0 || 'n:' + x.buyerKey, p = persons.find((q) => (q.links || []).includes(gid)), ats = (p ? p.links : [gid]).flatMap((g) => (accounts.get(g) || { ats: [] }).ats);
         const lists = cfg.memberPlans.length ? snaps.map((s) => ({ date: s.date, present: snapHas(s, { name, noteId }) ? true : noteId && !(p && p.links.length > 1) ? false : null })) : [];
         return { content: x.contentName, date: x.date, amount: x.amount || 0, price: x.priceRaw || 0, gid, name, premium: C.premiumAt(atOf(x), ats, lists, p && p.quitDate) };
       });
       const last = im.reduce((m, x) => Math.max(m, x.importedAt || 0), 0);
-      return { txs, workNames: Array.from(new Set(txs.map((x) => x.content))).sort(), accounts, pending: pending.sort((a, b) => (a.date < b.date ? -1 : 1)), snaps, readers, names: Array.from(new Set(sales.map((x) => x.contentName))).sort(), plans: Array.from(new Set(snaps.flatMap((s) => s.members.map((m) => m.plan)))).filter(Boolean),
+      return { txs, relMap: B.releaseMap(sales, alias), workNames: Array.from(new Set(txs.map((x) => x.content))).sort(), accounts, pending: pending.sort((a, b) => (a.date < b.date ? -1 : 1)), snaps, readers, names: Array.from(new Set(sales.map((x) => x.contentName))).sort(), plans: Array.from(new Set(snaps.flatMap((s) => s.members.map((m) => m.plan)))).filter(Boolean),
         lastImport: last ? new Date(last + 9 * 3600000).toISOString().slice(0, 10) : null };
     } finally { d.close(); }
   }
   const inPlan = (m) => cfg.memberPlans.includes(m.plan);
-  const snapHas = (s, a) => s.members.find((m) => inPlan(m) && (a.noteId ? m.noteId.toLowerCase() === a.noteId.toLowerCase() : norm(m.name) === norm(a.name) && !GENERIC.has(norm(m.name).toLowerCase())));
+  const snapHas = (s, a) => s.members.find((m) => inPlan(m) && (a.noteId ? m.noteId.toLowerCase() === a.noteId.toLowerCase() : norm(m.name) === norm(a.name) && !B.isGeneric(m.name)));
   function infoOf(p) {
     const acc = (p.links || []).map((g) => R && R.accounts.get(g)).filter(Boolean), pays = acc.flatMap((a) => a.pays);
     const s = R && R.snaps.filter((x) => x.date <= today()).at(-1);
@@ -123,26 +121,6 @@
     }
     return out;
   }
-  function guestHints(x) { // その支払いに近い日のメンバー一覧から、まだその頃の支払いと結びついていないプレミアムの人を出す
-    const near = R.snaps.map((q) => ({ q, d: C.diffDays(x.date, q.date) })).filter((o) => Math.abs(o.d) <= 35).sort((a, b) => (a.d < 0) - (b.d < 0) || Math.abs(a.d) - Math.abs(b.d)); // 払った後の一覧を先に見る（払う前の一覧には、まだ載っていないことがある）
-    const s = near[0] && near[0].q;
-    if (!s) return { date: null, list: [] };
-    const accs = Array.from(R.accounts.values());
-    return { date: s.date, list: s.members.filter((m) => inPlan(m) && !accs.some((a) => snapHas({ members: [m] }, a) && a.pays.some((d) => Math.abs(C.diffDays(d, x.date)) <= 20))) };
-  }
-  async function assignGuest(x, noteId) { // RECON の「割り当て」と同じ記録を作る
-    const id = norm(noteId).replace(/^(https?:\/\/)?(www\.)?note\.com\//i, '').replace(/^@/, '').replace(/[/?#].*$/, '');
-    if (!/^[A-Za-z0-9_]{1,64}$/.test(id)) throw new Error('note ID は英数字と「_」です');
-    const d = await openOther('sideops_recon'); if (!d) throw new Error('RECON のデータが見つかりません');
-    try {
-      const t = d.transaction(['readers', 'aliases'], 'readwrite'), end = done(t), now = Date.now();
-      let r = (await req(t.objectStore('readers').getAll())).find((q) => String(q.noteId || '').toLowerCase() === id.toLowerCase());
-      if (!r) { r = { id: uid('r'), name: id, noteId: id, createdAt: now, updatedAt: now }; t.objectStore('readers').put(r); }
-      t.objectStore('aliases').put({ id: JSON.stringify(['buyerTx', x.id]), type: 'buyerTx', txRecordId: x.id, readerId: r.id, createdAt: now });
-      await end; await log(`${x.date} のゲストの支払いを ${r.name} に割り当て`);
-    } finally { d.close(); }
-  }
-
   /* ---------- 閲覧ページへ送る ---------- */
   async function api(method, path, body, to = cfg) { // to：保存する前の場所とキーで試すとき
     if (!to.url || !to.key) throw new Error('「設定」で閲覧ページの場所と管理キーを入れてください');
@@ -191,7 +169,7 @@
     : card(t, null, h('p', { class: 'lockNow' }, now), h('div', { class: 'acts' }, btn2('変更する', 'もう一度押すと開きます', async () => {
       opened.add(t); draw(); if (!foldT) foldT = setInterval(() => { if (frameElement && !frameElement.getClientRects().length) { fold(); draw(); } }, 1000);
     })));
-  const row = (main, sub, ...acts) => h('div', { class: 'row' }, h('div', { class: 'grow' }, ...[main].flat(), sub && h('small', {}, sub)), h('div', { class: 'acts' }, ...acts));
+  const row = (main, sub, ...acts) => h('div', { class: 'row' }, h('div', { class: 'grow' }, ...[main].flat(), sub && h('small', {}, sub)), h('div', { class: 'acts' }, ...acts.filter(Boolean)));
   const nameOf = (p) => h('span', {}, p.name + ' ', p.protected && h('span', { class: 'tag ok' }, '保護'), p.guest && h('span', { class: 'tag dim' }, 'ゲスト'));
   const field = (label, el) => h('label', { class: 'field' }, h('span', {}, label), el);
   const input = (v, o = {}) => h('input', { class: 'field-input', value: v ?? '', ...o });
@@ -211,11 +189,7 @@
     const t = today(), list = persons.map((p) => ({ p, e: ev(p) })), out = [], snap = R.snaps.filter((s) => s.date <= t).at(-1), upto = C.extendTo(t);
     const old = !R.lastImport || C.diffDays(R.lastImport, t) > 35, oldS = !snap || C.diffDays(snap.date, t) > 35;
     out.push(card('1. データ', 'RECON に、販売履歴とメンバー一覧を同じ日に取り込みます。', h('div', { class: old ? 'warn' : 'ok' }, `販売履歴：${R.lastImport || 'なし'}${old ? '（古いです）' : ''}`), h('div', { class: oldS ? 'warn' : 'ok' }, `メンバー一覧：${snap ? snap.date : 'なし'}${oldS ? '（古いです）' : ''}`)));
-    if (R.pending.length) out.push(card(`2. ゲストの支払い（${R.pending.length}件）`, 'だれの支払いかを選びます。残っている間は、だれも除外できません。', ...R.pending.map((x) => {
-      const g = guestHints(x), sel = h('select', { class: 'field-select', 'aria-label': `${x.date} の支払いの人` }, h('option', { value: '' }, g.list.length ? `選ぶ（${g.date} の一覧から ${g.list.length}人）` : '候補がありません'), ...g.list.map((m) => { const r = R.readers.find((q) => String(q.noteId || '').toLowerCase() === m.noteId.toLowerCase()); return h('option', { value: m.noteId }, `${r ? r.name : m.name || '名前なし'}（@${m.noteId}・会員No ${m.no ?? '—'}）`); }));
-      const free1 = input('', { placeholder: 'または note ID', 'aria-label': 'note ID' });
-      return h('div', { class: 'row' }, h('div', { class: 'grow' }, `${x.date} ゲスト`, h('small', {}, x.contentName)), h('div', { class: 'grow' }, sel), h('div', { class: 'grow' }, free1), btn('割り当て', async () => { const v = free1.value.trim() || sel.value; if (!v) throw new Error('人を選ぶか、note ID を入れてください'); await assignGuest(x, v); toast('割り当てました'); await refresh(); }));
-    })));
+    if (R.pending.length) out.push(card(`2. ゲストの支払い（${R.pending.length}件）`, 'だれの支払いかは RECON で決めます。残っている間は、だれも除外できません。', ...R.pending.map((x) => row(`${x.date} ゲスト`, x.contentName)), h('div', { class: 'acts' }, globalThis.SORelease.tag('RECON', () => goto('recon', { kind: 'guests' })))));
     const hints = rejoinHints();
     if (hints.length) out.push(card(`3. 再加入かもしれない人（${hints.length}件）`, '同じ人なら、継続月数を引き継ぎます。自動では決めません。', ...hints.map(({ a, c }) => {
       const sel = h('select', { class: 'field-select', 'aria-label': a.name + ' と同じ人' }, c.length > 1 && h('option', { value: '' }, `前からいる人を選ぶ（候補 ${c.length}人）`), ...c.map((x) => h('option', { value: x.p.id }, `${x.p.name}：${x.why}`)));
@@ -302,11 +276,27 @@
   const imgsOf = (id) => images.filter((i) => i.articleId === id).sort((a, b) => a.ord - b.ord);
   const sigOf = async (a, im) => C.hashPass(JSON.stringify([a.title, a.body, !!a.adult, im.map((i) => i.id)]).split('').map((c) => c.codePointAt(0).toString(36)).join('Z'));
   let thumbs = [];
+  /* 本文の持ち主：MANUSCRIPT から取り込んだ記事は、もとの章（2026-12-30）。ここで決めるのは題名・規約・画像と、画像を置く場所だけ。
+     章が直されたら「最新の原稿を入れる」で差し替える（自動では入れ替えない。書きかけの原稿が、会員に見える所へ出ないように） */
+  const MARK = /^[ \t]*\[\[画像\d+\]\][ \t]*$/;
+  const plain = (s) => String(s || '').split('\n').filter((l) => l.trim() && !MARK.test(l)).join('\n');
+  const srcOf = (a) => (a.source && src && src.get(a.source)) || null;
+  const stale = (a) => { const c = srcOf(a); return !!c && !!String(c.final || '').trim() && plain(c.final) !== plain(a.body); };
+  // 新しい原稿に、画像を置く場所を引き継ぐ（同じ行の後ろへ。その行が無くなっていたら最後へ）
+  function carry(oldBody, final) {
+    const out = String(final).split('\n'), lost = []; let prev = '';
+    String(oldBody || '').split('\n').forEach((l) => { if (!MARK.test(l)) { if (l.trim()) prev = l; return; } const i = prev ? out.indexOf(prev) : -1; if (prev && i < 0) { lost.push(l.trim()); return; } let k = i + 1; while (k < out.length && MARK.test(out[k])) k++; out.splice(k, 0, l.trim()); });
+    return { body: out.concat(lost).join('\n'), lost: lost.length };
+  }
+  async function renew(a0) {
+    const a = { ...a0 }, c = srcOf(a), r = carry(a.body, c.final); Object.assign(a, { body: r.body, updatedAt: Date.now() }); a.changed = !!a.publishedAt && (await sigOf(a, imgsOf(a.id))) !== a.pubSig;
+    await put('articles', a); await refresh(); toast(r.lost ? `最新の原稿にしました。画像${r.lost}枚の置き場所が見つからず、最後に置きました` : '最新の原稿にしました'); if (a.publishedAt) pubForm(a);
+  }
   const thumb = (a) => { const i = imgsOf(a.id)[0]; if (!i) return h('span', { class: 'th' }, Array.from(a.title || '？')[0]); const u = URL.createObjectURL(i.blob); thumbs.push(u); return h('img', { class: 'th', src: u, alt: '' }); };
   function vPosts() {
     thumbs.splice(0).forEach((u) => URL.revokeObjectURL(u));
     return [card('記事', 'エグゼクティブの会員全員が読めます。「規約内」にして画像を見直した記事だけ公開できます。', h('div', { class: 'acts' }, btn('新しく書く', () => postForm(null), 'primary'), btn('MANUSCRIPT から取り込む', importForm)),
-      ...articles.slice().sort((a, b) => b.updatedAt - a.updatedAt).map((a) => row([thumb(a), a.title || '（無題）', ' ', h('span', { class: 'tag ' + (a.publishedAt ? 'ok' : 'dim') }, a.publishedAt ? (a.changed ? '公開中・変更あり' : '公開中') : '下書き'), ' ', h('span', { class: 'tag ' + RULE[a.rule][1] }, RULE[a.rule][0])], `${a.body.length.toLocaleString()}字・画像 ${imgsOf(a.id).length}枚`, btn('編集', () => postForm(a)), btn(a.publishedAt ? '出し直す' : '公開へ', () => pubForm(a), a.publishedAt && !a.changed ? '' : 'primary'))))];
+      ...articles.slice().sort((a, b) => b.updatedAt - a.updatedAt).map((a) => row([thumb(a), a.title || '（無題）', ' ', h('span', { class: 'tag ' + (a.publishedAt ? 'ok' : 'dim') }, a.publishedAt ? (a.changed ? '公開中・変更あり' : '公開中') : '下書き'), ' ', h('span', { class: 'tag ' + RULE[a.rule][1] }, RULE[a.rule][0]), stale(a) ? [' ', h('span', { class: 'tag warn' }, '原稿が新しくなっています')] : []].flat(), `${a.body.length.toLocaleString()}字・画像 ${imgsOf(a.id).length}枚`, stale(a) && btn2('最新の原稿を入れる', 'もう一度押すと、本文が入れ替わります', () => renew(a)), btn('編集', () => postForm(a)), btn(a.publishedAt ? '出し直す' : '公開へ', () => pubForm(a), a.publishedAt && !a.changed ? '' : 'primary'))))];
   }
   async function shrink(file) { // 長い辺1600pxに縮め、位置情報なども落とす
     const b = await createImageBitmap(file).catch(() => { throw new Error('読めない画像です：' + (file.name || '')); }), k = Math.min(1, 1600 / Math.max(b.width, b.height)), c = h('canvas', { width: Math.round(b.width * k), height: Math.round(b.height * k) });
@@ -316,11 +306,11 @@
   }
   function postForm(a0, preset) {
     const a = a0 ? { ...a0 } : { id: uid('a'), title: '', body: '', rule: 'review', imagesOk: false, adult: false, createdAt: Date.now(), ...(preset || {}) }; let im = a0 ? imgsOf(a.id) : (preset && preset._im) || []; delete a._im; let touched = !a0 && !!preset;
-    const t = input(a.title, { maxLength: 200 }), b = h('textarea', { class: 'field-textarea', style: 'min-height:260px', value: a.body, maxLength: 300000 }), r = h('select', { class: 'field-select' }, ...Object.entries(RULE).map(([k, v]) => h('option', { value: k, selected: a.rule === k }, v[0]))), ad = check('18歳以上向け（開く前に確認を出す）', a.adult), th = h('div', { class: 'thumbs' });
+    const t = input(a.title, { maxLength: 200 }), b = h('textarea', { class: 'field-textarea', style: 'min-height:260px', value: a.body, maxLength: 300000, readOnly: !!srcOf(a) }), r = h('select', { class: 'field-select' }, ...Object.entries(RULE).map(([k, v]) => h('option', { value: k, selected: a.rule === k }, v[0]))), ad = check('18歳以上向け（開く前に確認を出す）', a.adult), th = h('div', { class: 'thumbs' });
     [t, b, r, ad.box].forEach((x) => x.addEventListener('input', () => { touched = true; }));
     const urls = [], dt = () => th.replaceChildren(...im.map((i, n) => { const u = URL.createObjectURL(i.blob); urls.push(u); return h('figure', {}, h('img', { src: u, alt: `画像${n + 1}` }), h('figcaption', { class: 'acts' }, btn(`本文に置く [[画像${n + 1}]]`, () => { b.setRangeText(`\n[[画像${n + 1}]]\n`, b.selectionStart, b.selectionEnd, 'end'); touched = true; }), btn('外す', () => { im = im.filter((x) => x !== i); touched = true; a.imagesOk = false; dt(); toast('番号が変わります。本文の [[画像n]] を確かめてください'); }))); })); dt();
     const file = h('input', { type: 'file', accept: 'image/*', multiple: true, onchange: () => run(async () => { for (const f of file.files) { if (im.length >= 30) throw new Error('画像は30枚までです'); im.push({ id: uid('i'), articleId: a.id, blob: await shrink(f) }); } a.imagesOk = false; touched = true; file.value = ''; dt(); }) });
-    modal(a0 ? '記事を編集' : '新しい記事', [field('タイトル', t), field('本文（｜漢字《かな》でルビ、行頭の # で見出し）', b), field('画像', file), th, field('note の規約の確認（迷ったら「note のプレミアムにそのまま載せられるか」で決める）', r), ad],
+    modal(a0 ? '記事を編集' : '新しい記事', [field('タイトル', t), field('本文（｜漢字《かな》でルビ、行頭の # で見出し）', b), srcOf(a) && h('div', { class: 'plOwn' }, h('span', {}, '本文は MANUSCRIPT の原稿です。ここでは、画像を置く場所だけ決められます。'), globalThis.SORelease.tag('MANUSCRIPT', () => { if (touched) { toast('先に保存してください'); return; } goto('manuscript', { kind: 'chapter', workId: srcOf(a).workId, id: a.source }); })), field('画像', file), th, field('note の規約の確認（迷ったら「note のプレミアムにそのまま載せられるか」で決める）', r), ad].filter(Boolean),
       a0 && !a0.publishedAt && btn2('消す', 'もう一度押すと消えます', async () => { await del('images', ...imgsOf(a.id).map((i) => i.id)); await del('articles', a.id); guard = null; closeM(); await refresh(); }),
       btn('保存', async () => {
         Object.assign(a, { title: t.value.trim(), body: b.value, rule: r.value, adult: ad.box.checked, updatedAt: Date.now() }); if (!a.title) throw new Error('タイトルを入れてください');
@@ -346,7 +336,7 @@
     const d = await openOther('sideops_manuscript'); if (!d) throw new Error('MANUSCRIPT のデータが見つかりません');
     let ws, cs, is; try { const t = d.transaction(['works', 'chapters', 'images']); [ws, cs, is] = await Promise.all(['works', 'chapters', 'images'].map((s) => req(t.objectStore(s).getAll()))); } finally { d.close(); }
     const ls = ws.flatMap((w) => cs.filter((c) => c.workId === w.id && String(c.final || '').trim()).sort((x, y) => x.order - y.order).map((c) => ({ w, c, i: is.find((q) => q.id === c.id + ':img') })));
-    modal('MANUSCRIPT から取り込む', [h('p', { class: 'hint' }, '本文のある章だけ出ます。写しを作るので、元の原稿は変わりません。'), ...ls.map(({ w, c, i }) => row(`${w.title}　${c.title || ''}`, `${c.final.length.toLocaleString()}字${i ? '・画像あり' : ''}${c.done ? '' : '・推敲中'}`, btn('取り込む', async () => { const im = i && i.blob ? [{ id: uid('i'), blob: await shrink(i.blob) }] : []; closeM(); postForm(null, { title: [w.title, c.title].filter(Boolean).join('　'), body: c.final, source: c.id, _im: im }); }))), !ls.length && h('p', {}, '取り込める章がありません。')].filter(Boolean));
+    modal('MANUSCRIPT から取り込む', [h('p', { class: 'hint' }, '本文のある章だけ出ます。本文を直すのは MANUSCRIPT です。後から直したら、記事の一覧に「最新の原稿を入れる」が出ます。'), ...ls.map(({ w, c, i }) => row(`${w.title}　${c.title || ''}`, `${c.final.length.toLocaleString()}字${i ? '・画像あり' : ''}${c.done ? '' : '・推敲中'}`, btn('取り込む', async () => { const im = i && i.blob ? [{ id: uid('i'), blob: await shrink(i.blob) }] : []; closeM(); postForm(null, { title: [w.title, c.title].filter(Boolean).join('　'), body: c.final, source: c.id, _im: im }); }))), !ls.length && h('p', {}, '取り込める章がありません。')].filter(Boolean));
   }
 
   /* ---------- 設定 ---------- */
@@ -364,7 +354,13 @@
       card('確認用の閲覧者', 'note から中身の確認を求められたときに渡す、14日だけのパスです。', rv ? row(rv.pass, `${rv.until} の前日まで`, btn2('止める', 'もう一度押すと止まります', async () => { await setCfg({ review: null }); try { await pushMembers(); } finally { await refresh(); } })) : h('div', { class: 'acts' }, btn('作る', async () => { await setCfg({ review: { viewId: uid('m'), pass: C.newPass(), until: C.addDays(today(), 14) } }); try { await pushMembers(); await log('確認用の閲覧者を作成'); } finally { await refresh(); } }))),
       masked() && !peek ? card('記録', '名前を伏せているので、出していません。') : card('記録', null, ...logs.slice().sort((a, b) => b.t - a.t).slice(0, 60).map((l) => h('div', {}, h('span', { class: 'dim' }, l.at + '　'), l.text)), !logs.length && h('p', { class: 'hint' }, 'まだありません。'))];
   }
-  plan = globalThis.BRPlan.create({ h, btn, btn2, field, input, check, card, modal, closeM, toast, uid, today, C, refresh, redraw: () => { if (tab === 'plan') draw(); }, setGuard: (f) => { guard = f; }, recon: () => R, masked: () => masked() && !peek });
+  // よそのアプリが持ち主のデータへの案内（札を押したとき）。本体の Stage で開いてもらう
+  function goto(app, item) {
+    if (parent === window) { toast('SIDE-OPS の中で開くと、その画面へ移れます'); return; }
+    guard = null; closeM(); parent.postMessage({ type: 'sideops:open-item', version: 1, app, item }, location.origin && location.origin !== 'null' ? location.origin : '*');
+  }
+  globalThis.SORelease.onChange(() => { if (!working && !$('modal').classList.contains('is-open')) refresh(); });
+  plan = globalThis.BRPlan.create({ goto, h, btn, btn2, field, input, check, card, modal, closeM, toast, uid, today, C, refresh, redraw: () => { if (tab === 'plan') draw(); }, setGuard: (f) => { guard = f; }, recon: () => R, masked: () => masked() && !peek });
   addEventListener('storage', (e) => { if (e.key === 'sideops_mask') { peek = false; if ($('modal').classList.contains('is-open') && masked()) { guard = null; closeM(); } draw(); } });
   // 本体のINTEL・タスクパネル・通知から：公開計画を開く（作品の指定があれば、その作品も）
   addEventListener('message', (e) => {

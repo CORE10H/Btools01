@@ -40,6 +40,15 @@
   const PLAN_SRC = 'apps/backroom.html'; // 公開計画（公開日。2026-12-29）
   const PLAN_DAYS = 31;       // これより先の公開日は、まだ並べない
   let pendingPlan = null;
+  // 札から開けるアプリ（データの持ち主）。kind は、それぞれのアプリが受け取って開く
+  const OWNERS = { donemore: { src: SRC, name: 'DONE MORE' }, manuscript: { src: 'apps/manuscript.html', name: 'MANUSCRIPT' }, recon: { src: 'apps/recon.html', name: 'RECON' }, backroom: { src: PLAN_SRC, name: 'BACKROOM' } };
+  let pendingItem = null;     // 開いたら出す項目 { at, src, item }
+  function cleanItem(v) {
+    if (!v || typeof v !== 'object' || typeof v.kind !== 'string') return null;
+    const o = { kind: v.kind.slice(0, 20) };
+    ['id', 'workId'].forEach((k) => { if (typeof v[k] === 'string') o[k] = v[k].slice(0, 80); });
+    return o;
+  }
 
   /* ===================== 控えの保存 ===================== */
   let dbP = null;
@@ -89,16 +98,23 @@
   const reply = (win, msg) => { try { win.postMessage({ version: 1, ...msg }, location.origin && location.origin !== 'null' ? location.origin : '*'); } catch (e) { /* 閉じたあと */ } };
   window.addEventListener('message', (e) => {
     const m = e.data;
-    if (!m || m.version !== 1 || typeof m.type !== 'string' || !m.type.startsWith('sideops:panel-')) return;
+    if (!m || m.version !== 1 || typeof m.type !== 'string') return;
     const H = window.SideOpsHost;
+    // アプリの中の札（「DONE MORE ›」など）：そのデータの持ち主のアプリの、その項目を開く（2026-12-30）
+    if (m.type === 'sideops:open-item') {
+      const from = H && H.stageSrcOf(e.source), item = cleanItem(m.item);
+      if (item && Object.values(OWNERS).some((o) => o.src === from) && Object.prototype.hasOwnProperty.call(OWNERS, m.app)) openItem({ clientX: innerWidth / 2, clientY: innerHeight / 2 }, m.app, item);
+      return;
+    }
+    if (!m.type.startsWith('sideops:panel-')) return;
+    if (m.type === 'sideops:panel-ready' && H && pendingItem && H.stageSrcOf(e.source) === pendingItem.src) {
+      const t = pendingItem; pendingItem = null; pending = null; pendingPlan = null;
+      if (Date.now() - t.at < PENDING_MS) reply(e.source, { type: 'sideops:panel-open', item: t.item });
+      return;
+    }
     if (m.type === 'sideops:panel-ready' && H && H.stageSrcOf(e.source) === PLAN_SRC) {
       const t = pendingPlan; pendingPlan = null;
       if (t && Date.now() - t.at < PENDING_MS) reply(e.source, { type: 'sideops:panel-open', planId: t.id });
-      return;
-    }
-    // DONE MORE の「BACKROOMで開く」
-    if (m.type === 'sideops:panel-open-plan') {
-      if (H && H.stageSrcOf(e.source) === SRC && typeof m.planId === 'string') openPlan({ clientX: innerWidth / 2, clientY: innerHeight / 2 }, m.planId.slice(0, 80));
       return;
     }
     const fromHidden = !!hidden && e.source === hidden.contentWindow;
@@ -221,7 +237,17 @@
     else if (r) pending = { at: Date.now(), msg };
   }
 
+  function openItem(ev, app, item) {
+    const H = window.SideOpsHost, o = OWNERS[app];
+    if (!H || !o) return;
+    const r = H.openApp(o.src, o.name, ev);
+    if (r === 'already') H.postToStage({ type: 'sideops:panel-open', version: 1, item });
+    else if (r) { pending = null; pendingPlan = null; pendingItem = { at: Date.now(), src: o.src, item }; }
+  }
+
+  // 公開計画：作品の指定があれば、公開の記録の持ち主の DONE MORE でその記録を開く。なければ BACKROOM の棚（見るだけ）
   function openPlan(ev, id) {
+    if (id) { openItem(ev, 'donemore', { kind: 'release', id }); return; }
     const H = window.SideOpsHost;
     if (!H) return;
     const r = H.openApp(PLAN_SRC, 'BACKROOM', ev);
@@ -327,5 +353,5 @@
   // 通知を押したとき（js/main.js）：1件ならその項目、まとめた知らせなら一覧
   window.addEventListener('sideops:plan-changed', renderSoon);
   const open = (ev, o) => o.planId ? openPlan(ev, o.planId) : go(ev, o.projectId ? { action: 'open', projectId: o.projectId, taskId: o.taskId } : { action: 'list' });
-  window.SideOpsTaskPanel = { refresh, open, openPlan, items: () => sorted(), hasHidden: () => !!hidden };
+  window.SideOpsTaskPanel = { refresh, open, openPlan, openItem, items: () => sorted(), hasHidden: () => !!hidden };
 })();

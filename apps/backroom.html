@@ -79,6 +79,7 @@
   .plItem .plSale { display:grid; color:var(--text); border-top:1px solid var(--line); margin-top:4px; padding-top:4px; } .plSale b { font-size:13.5px; color:var(--gold); } .plSale em { font-style:normal; color:var(--magenta); }
   .plItem.wait { border-color:var(--gold); } .plItem.wait .plSt { color:var(--gold); font-weight:700; } .plImport { display:grid; gap:6px; max-height:46dvh; overflow:auto; margin:8px 0; } .plImp { display:grid; grid-template-columns:minmax(0,1fr) 150px; gap:10px; align-items:center; border:1px solid var(--line); border-radius:8px; padding:4px 10px; overflow-wrap:anywhere; } .plImp small { display:block; font-size:12px; } @media (max-width:560px) { .plImp { grid-template-columns:1fr; } }
   .plFold { border:1px solid var(--line); border-radius:8px; padding:6px 12px; margin:8px 0; } .plFold summary { cursor:pointer; } .plFold .tag { margin-left:8px; } .plBig { font-size:24px; font-weight:800; margin:6px 0; color:var(--gold); } .plLinks { max-height:220px; overflow:auto; margin:6px 0; }
+  .so-tag { display:inline-flex; align-items:center; padding:2px 10px; border:1px solid color-mix(in srgb,var(--cyan) 45%,var(--line)); border-radius:99px; background:transparent; color:var(--cyan); font-size:12px; cursor:pointer; white-space:nowrap; min-height:32px; } .plOwn { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding:9px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; } .plOwn > span { flex:1 1 200px; min-width:0; }
   .plTypes { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:6px; } .plTypes button { display:grid; text-align:left; padding:6px 10px; border:1px solid var(--line); border-left:4px solid var(--c); border-radius:8px; background:var(--bg); cursor:pointer; line-height:1.5; } .plTypes small { color:var(--text-dim); font-size:11.5px; } .plTypes [aria-checked=true] { border-color:var(--c); background:color-mix(in srgb,var(--c) 18%,var(--bg)); }
   .plType { border:1px solid var(--line); border-left:4px solid var(--c); border-radius:8px; padding:4px 12px 10px; margin:10px 0; } .plFees { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; } .plCk { padding:8px 10px; border:1px solid var(--line); border-radius:8px; margin:6px 0; cursor:pointer; } .plCk small { display:block; font-size:12px; } .plCk.key { border-color:var(--gold); }
   @media (max-width:560px) { .plShelf { grid-template-columns:repeat(var(--n),minmax(0,1fr)); } .plCorner,.plName { display:none; } .plM { display:block; font-size:11.5px; } .plShelf > * { padding:8px 6px; } }
@@ -86,6 +87,8 @@
 </style>
 <link rel="stylesheet" href="sideops-look.css">
 <script src="backroom-core.js" defer></script>
+<script src="sideops-release.js" defer></script>
+<script src="sideops-buyers.js" defer></script>
 <script src="backroom-plan.js" defer></script>
 <script src="backroom.js" defer></script>
 </head>

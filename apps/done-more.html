@@ -114,6 +114,20 @@
   #boardView { flex: 1; overflow-y: auto; padding: 16px; min-height: 0; }
   @media (max-width: 560px) { #boardView { padding: 14px 12px; } }
   .cat-section { margin-bottom: 26px; }
+  /* 公開の記録（2026-12-30）：カードの行・パネル・一覧 */
+  .pc-rels { display: flex; flex-wrap: wrap; gap: 4px; }
+  .pc-rel { font-size: 10px; line-height: 1.6; padding: 1px 7px; border: 1px solid var(--line); border-radius: 99px; color: var(--amber); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pc-rel.is-done { color: var(--cyan); } .pc-rel:hover { border-color: currentColor; }
+  .pc-relmore { font-size: 10px; line-height: 1.9; color: var(--text-dim); }
+  .pm-rel { flex: 0 1 auto; max-height: 34%; min-height: 84px; overflow-y: auto; border-top: 1px solid var(--line); padding: 8px 16px 14px; }
+  .pr-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+  .pr-empty { font-size: 12px; color: var(--text-dim); line-height: 1.8; padding: 4px 0; }
+  .rel-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 2px; background: transparent; border: none; border-bottom: 1px solid var(--line-soft); text-align: left; cursor: pointer; font-size: 12.5px; }
+  .rel-row:hover b { color: var(--cyan); } .rel-row > i { width: 4px; align-self: stretch; flex: none; }
+  .rr-main { flex: 1; min-width: 0; } .rr-main b { display: block; font-weight: 600; overflow-wrap: anywhere; } .rr-main small { display: block; font-size: 11px; color: var(--text-dim); overflow-wrap: anywhere; }
+  .rr-st { flex: none; max-width: 42%; text-align: right; font-size: 11px; color: var(--text-dim); overflow-wrap: anywhere; } .rr-st b { display: block; font-weight: 600; color: var(--amber); } .rel-row.is-done .rr-st b { color: var(--cyan); }
+  .modal.rel-modal { max-width: 560px; display: flex; flex-direction: column; } .rel-tools { display: grid; gap: 8px; margin-bottom: 8px; } .rel-tools .chip-row:empty { display: none; }
+  .rel-list { flex: 1; min-height: 120px; max-height: 56vh; overflow-y: auto; } .rel-ym { font-size: 11.5px; color: var(--text-dim); padding: 12px 0 2px; }
   .cat-section:last-child { margin-bottom: 4px; }
   .cat-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
   .cat-name { font-size: 14px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -463,7 +477,8 @@
 <link rel="stylesheet" href="sideops-look.css">
 <script src="sideops-theme-bridge.js"></script>
 <script src="sideops-frame.js"></script>
-<script src="backroom-plan.js"></script>
+<script src="sideops-release.js"></script>
+<script src="sideops-buyers.js"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -487,6 +502,7 @@
           <button class="icon-btn sm" data-size="1" type="button" title="大きく" aria-label="カードを大きく">＋</button>
           <button class="btn small" data-size="0" type="button" title="標準の大きさに戻す">標準</button>
         </div>
+        <button class="menu-panel-item" data-menu="release" type="button">公開の記録</button>
         <button class="menu-panel-item" data-menu="stats" type="button">今週の達成</button>
         <div class="menu-sep"></div>
         <button class="menu-panel-item danger" data-menu="projdel" type="button">プロジェクトを削除</button>
@@ -532,6 +548,7 @@
     <div class="pm-prog" id="pmProg"></div>
     <div class="pm-modebar" id="pmModeBar" style="display:none;"></div>
     <div class="pm-list" id="pmList"></div>
+    <div class="pm-rel" id="pmRel"></div>
   </div>
 </div>
 
@@ -594,6 +611,23 @@
   </div>
 </div>
 
+<!-- 公開の記録の一覧（予定・公開済み。どの場所に出したかの元帳） -->
+<div class="modal-overlay" id="relOverlay">
+  <div class="modal rel-modal">
+    <div class="modal-head">
+      <span class="modal-title">公開の記録</span>
+      <button class="modal-close" id="relCloseBtn" type="button" aria-label="閉じる">✕</button>
+    </div>
+    <div class="rel-tools"><div class="chip-row" id="relTabs"></div><div class="chip-row" id="relPlaces"></div>
+      <input type="search" class="field-input" id="relSearch" placeholder="作品名でさがす" aria-label="作品名でさがす"></div>
+    <div class="rel-list" id="relList"></div>
+    <div class="modal-footer">
+      <button class="btn" id="relReconBtn" type="button" style="margin-right:auto;">RECON の売上から足す</button>
+      <button class="btn primary" id="relAddBtn" type="button">＋ 公開の記録を足す</button>
+    </div>
+  </div>
+</div>
+
 <!-- タスクの追加・編集 -->
 <div class="modal-overlay" id="taskOverlay">
   <div class="modal">
@@ -624,7 +658,7 @@
       <select class="field-select" id="tkProject"></select>
     </div>
     <div class="field-group">
-      <div class="field-label">公開先（付けると、BACKROOM の公開計画に入ります）</div>
+      <div class="field-label">公開先（付けると、公開の記録ができます。note 以外は ☰「公開の記録」から）</div>
       <select class="field-select" id="tkPub"><option value="">なし</option><option value="note">note</option></select>
     </div>
     <div id="tkPubBox" hidden>
@@ -632,13 +666,14 @@
         <div class="field-group">
           <div class="field-label">作品名</div>
           <input type="text" class="field-input" id="tkPubTitle" maxlength="80">
+          <div class="field-note" id="tkPubOwn" hidden>作品名は MANUSCRIPT で直します</div>
         </div>
         <div class="field-group">
           <div class="field-label">型</div>
           <select class="field-select" id="tkPubType"></select>
         </div>
       </div>
-      <div class="field-note" style="margin:-6px 0 12px;">終了日が公開予定日になります。完了にすると、BACKROOM で「公開の確認待ち」になります。</div>
+      <div class="field-note" style="margin:-6px 0 12px;">終了日が公開予定日になります。完了にすると「公開の確認待ち」になり、公開の記録で「公開した」を押すと公開済みになります。</div>
     </div>
     <label style="display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-dim); margin-bottom:14px; cursor:pointer;" id="tkDoneWrap">
       <input type="checkbox" id="tkDone" style="accent-color:var(--cyan); width:15px; height:15px;">
@@ -1031,6 +1066,7 @@
   // 選ぶ・入れ替えの途中は、パネルを閉じずに普段の表示へ戻す（ブリッジの既定の閉じ方だと、パネルごと閉じてしまう）
   window.SideOpsBack = () => {
     if (document.querySelector('.sideops-frame-overlay.is-open')) return false;
+    if (window.SORelease.closeTop()) return true; // 公開の記録の記入窓
     if (!isOpen(confirmOverlay) && !isOpen($('dotPickOverlay')) && !isOpen(pmGearMenu) && !layerStack.length) return false;
     closeTop();
     return true;
@@ -1041,7 +1077,7 @@
     closeTop();
   });
   // 背景（モーダルの外）を押したら、そのモーダルを閉じる
-  ['projOverlay', 'projEditOverlay', 'taskOverlay', 'masterOverlay', 'projDelOverlay', 'cleanupOverlay', 'statsOverlay', 'cardOrderOverlay'].forEach((id) => {
+  ['projOverlay', 'projEditOverlay', 'taskOverlay', 'masterOverlay', 'projDelOverlay', 'cleanupOverlay', 'statsOverlay', 'cardOrderOverlay', 'relOverlay'].forEach((id) => {
     const el = $(id);
     el.addEventListener('click', (e) => {
       if (e.target !== el) return;
@@ -1054,7 +1090,7 @@
   openDb().then(async (d) => {
     db = d;
     db.onversionchange = () => { db.close(); showToast('DONE MORE が新しくなりました。開き直してください', true); };
-    await loadAll();
+    await loadAll(); await loadReleases(); await settleTasks();
     if (!PANEL_ONLY) renderAll();
     sendPanelFeed();
     if (!PANEL_ONLY) toHost({ type: 'sideops:panel-ready' });
@@ -1115,7 +1151,9 @@
   }
   // 押された項目を開く。入力の途中（タスクの編集など）は閉じずに知らせる
   function openFromPanel(m) {
-    if (isOpen(confirmOverlay) || layerStack.some((l) => l.el !== projOverlay)) { showToast('開いている画面を閉じてから、もう一度選んでください', true); return; }
+    if (isOpen(confirmOverlay) || window.SORelease.isOpen() || layerStack.some((l) => l.el !== projOverlay && l.el !== $('relOverlay'))) { showToast('開いている画面を閉じてから、もう一度選んでください', true); return; }
+    // 札・公開の予定から：公開の記録（id がなければ一覧）
+    if (m.item && m.item.kind === 'release') { if (m.item.id) openRelease(m.item.id); else openRelList(); return; }
     if (m.action === 'add') {
       if (isOpen(projOverlay)) { pmMode = 'normal'; closeProjPanel(); }
       if (getProject(m.projectId)) openTaskEdit(null, m.projectId); else openProjEdit(null);
@@ -1302,6 +1340,7 @@
         <span class="pc-next">${next
           ? `<span class="pc-check" role="button" tabindex="0" data-quick-done="${escapeHtml(next.id)}" title="「${escapeHtml(next.title)}」を完了にする" aria-label="「${escapeHtml(next.title)}」を完了にする">✓</span><span class="nt"><b>次</b>${escapeHtml(next.title)}</span>`
           : `<span class="nt"><b>次</b>${list.length ? 'ぜんぶ終わりました' : 'タスクはまだありません'}</span>`}</span>
+        ${relChips(p.id)}
         <span class="pc-sched ${sc.cls}"><span>${escapeHtml(sc.text)}</span>${sc.rel ? `<span class="rel">${escapeHtml(sc.rel)}</span>` : ''}</span>
       </span>
     </button>`;
@@ -1315,10 +1354,10 @@
     await toggleDone(tid);
   }
   boardView.addEventListener('keydown', (e) => {
-    const qd = e.target.closest && e.target.closest('[data-quick-done]');
+    const qd = e.target.closest && e.target.closest('[data-quick-done], [data-rel]');
     if (!qd || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault(); e.stopPropagation();
-    quickDone(qd.dataset.quickDone);
+    if (qd.dataset.rel) openRelease(qd.dataset.rel); else quickDone(qd.dataset.quickDone);
   });
   boardView.addEventListener('change', (e) => {
     if (e.target.id !== 'btSort') return;
@@ -1329,6 +1368,8 @@
   boardView.addEventListener('click', (e) => {
     const qd = e.target.closest('[data-quick-done]');
     if (qd) { e.stopPropagation(); quickDone(qd.dataset.quickDone); return; }
+    const rel = e.target.closest('[data-rel]');
+    if (rel) { e.stopPropagation(); openRelease(rel.dataset.rel); return; }
     const wf = e.target.closest('[data-wbf]');
     if (wf) { wbFilter = wf.dataset.wbf; lsSet(WB_FILTER_KEY, wbFilter); boardView.scrollTop = 0; renderBoard(); return; }
     if (e.target.closest('[data-fold-done]')) { doneOpen = !doneOpen; lsSet(DONE_OPEN_KEY, doneOpen ? '1' : '0'); renderBoard(); return; }
@@ -1370,6 +1411,8 @@
     const done = list.filter((t) => t.done).length;
     $('pmProg').innerHTML = `<span class="pc-bar"><i style="width:${list.length ? Math.round(done / list.length * 100) : 0}%"></i></span><span class="num">${done} / ${list.length}</span>`;
     $('pmAddBtn').disabled = pmMode !== 'normal';
+    $('pmRel').style.display = pmMode === 'normal' ? '' : 'none';
+    renderProjRel(p.id);
 
     // モードの帯
     if (pmMode === 'select') {
@@ -1416,6 +1459,11 @@
     pmList.scrollTop = keep;
   }
 
+  $('pmRel').addEventListener('click', (e) => {
+    const r = e.target.closest('[data-rel]');
+    if (r) openRelease(r.dataset.rel);
+    else if (e.target.closest('#pmRelAdd')) openRelease(null, { projectId: openProjectId, title: (getProject(openProjectId) || {}).name || '' });
+  });
   pmList.addEventListener('click', (e) => {
     const t = e.target;
     if (t.dataset.done) { toggleDone(t.dataset.done); return; }
@@ -1492,42 +1540,135 @@
     applyLog(lc);
     return t;
   }
-  /* ---- 公開計画（BACKROOM）とのつなぎ（2026-12-29。書き込みは apps/backroom-plan.js の BRPlan.link） ----
+  /* ---- 公開の記録（台帳）とのつなぎ。書き込みは apps/sideops-release.js（2026-12-30〜。もとは BACKROOM の公開計画） ----
      タスクの保存が先、反映が後。反映に失敗してもタスクは変わったままにして、そのことを知らせる。変えたことは必ずお知らせで出す */
-  const PL = () => window.BRPlan.link;
-  const openPlanAct = (id) => (inHost ? { label: 'BACKROOMで開く', fn: () => toHost({ type: 'sideops:panel-open-plan', planId: id }) } : null);
+  const SR = window.SORelease, PL = () => SR.link;
+  const openPlanAct = (id) => ({ label: '公開の記録を開く', fn: () => openRelease(id) });
   async function planApply(t) {
     if (!t.pub) return null;
-    try { return await PL().apply({ id: t.id, done: !!t.done, date: t.endDate || t.startDate || '', pub: t.pub }, todayStr()); }
-    catch (e) { console.error(e); return { error: true }; }
+    try {
+      const r = await PL().apply({ id: t.id, done: !!t.done, date: t.endDate || t.startDate || '', pub: t.pub }, todayStr());
+      // できた記録の id をタスクに覚える（記録を消した後に、タスクの保存で復活させないため）
+      const live = tasks.find((x) => x.id === t.id);
+      if (r.work && live && live.pub && live.pub.rel !== r.work.id) { live.pub = { ...live.pub, rel: r.work.id }; await putOne(S.task, live); }
+      await loadReleases(); renderAll();
+      return r;
+    } catch (e) { console.error(e); return { error: true }; }
   }
-  async function planCut(ids) { try { return (await PL().cut(ids, todayStr())).length; } catch (e) { console.error(e); return 0; } }
+  async function planCut(ids, from) { try { const m = new Map((from || []).map((t) => [t.id, t.projectId])), n = (await PL().cut(ids, todayStr(), (id) => m.get(id))).length; if (n) { await loadReleases(); renderAll(); } return n; } catch (e) { console.error(e); return 0; } }
   async function planNote(list) { // 消す前の確認に足す1行
-    try { const n = await PL().count(list.filter((t) => t.pub).map((t) => t.id)); return n ? `・BACKROOM の公開計画に入れた作品${n}件は、消えずに残ります` : null; } catch (e) { return null; }
+    try { const n = await PL().count(list.filter((t) => t.pub).map((t) => t.id)); return n ? `・公開の記録${n}件は、消えずに残ります` : null; } catch (e) { return null; }
   }
-  const PLAN_FAIL = '公開計画に反映できませんでした。タスクを開いて、もう一度保存してください';
+  const PLAN_FAIL = '公開の記録に反映できませんでした。タスクを開いて、もう一度保存してください';
   // 反映の結果を1行に。何も変わっていなければ ''
   function planText(r) {
     if (!r) return '';
     if (r.error) return PLAN_FAIL;
+    if (r.now === 'gone') return '公開の記録が見つかりません（消したか、まだ同期されていません）。公開先は付けたままにしています';
     const n = `「${PL().fullTitle(r.work)}」`;
     if (r.was === 'done') return r.dateChanged ? `${n}は公開済みなので、公開日は変えていません` : '';
     if (r.now === 'wait' && r.was !== 'wait') return `${n}を公開の確認待ちにしました`;
     if (r.now === 'plan' && r.was === 'wait') return `${n}を、公開の確認待ちから予定に戻しました`;
-    if (r.was === 'none') return `${n}を公開計画に入れました（${r.work.date ? md(r.work.date) : r.work.ym}）`;
+    if (r.was === 'none') return `${n}を公開の記録に入れました（${r.work.date ? md(r.work.date) : r.work.ym}）`;
     if (r.dateChanged) return `${n}の公開予定日も ${md(r.work.date)} に変えました`;
     return '';
   }
   // 完了を取り消したとき：公開済みなら、閉じるまで残る画面で知らせる（DONE MORE と BACKROOM が食い違うため）
   async function announceUndo(t, r, redo) {
     if (r && r.was === 'done') {
-      const ok = await ask(`「${PL().fullTitle(r.work)}」は、BACKROOM で公開済みです。\n\nタスクは未完了に戻しましたが、BACKROOM は公開済みのままです。\n公開を取り下げたときは、BACKROOM でその作品を開いて「公開前に戻す」を押してください。`, inHost ? { ok: 'BACKROOMで開く', cancel: '閉じる' } : { ok: 'わかりました', cancel: '閉じる' });
-      if (ok && inHost) openPlanAct(r.work.id).fn();
+      const ok = await ask(`「${PL().fullTitle(r.work)}」は公開済みです。\n\nタスクは未完了に戻しましたが、公開の記録は公開済みのままです。\n公開を取り下げたときは、公開の記録を開いて「公開前に戻す」を押してください。`, { ok: '公開の記録を開く', cancel: '閉じる' });
+      if (ok) openRelease(r.work.id);
       return;
     }
     const text = planText(r);
     showToast(text || '完了を取り消しました', !!(r && r.error), text && redo ? { label: '元に戻す', fn: redo } : null);
   }
+
+  /* ---- 公開の記録：一覧・カードの行・プロジェクトのパネル（2026-12-30） ----
+     「何を・どこに・いつ・いくらで公開したか」の持ち主は、この DONE MORE。予定も、公開済みも、無料も、制作アプリのない物（エッセイ・素材・過去作）も全部ここ。
+     - 直すのは記入窓（SR.openForm）だけ。MANUSCRIPT の「公開」からも同じ窓が開く
+     - プロジェクトの決め方：タスクにつながっていればそのタスクのプロジェクト、完全版の枠はもとの作品と同じ、それ以外は記録の projectId（写しは作らない） */
+  let releases = [], relPlace = '', relTab = 'plan';
+  async function loadReleases() { try { releases = (await SR.read()).works.sort(SR.byDate); } catch (e) { console.error('公開の記録を読めませんでした', e); } }
+  const taskOfRel = (w) => (w.taskId ? tasks.find((t) => t.id === w.taskId) || null : null);
+  function projOfRel(w) {
+    const t = taskOfRel(w), par = w.parentId && w.status === 'slot' ? releases.find((x) => x.id === w.parentId) : null;
+    const id = t ? t.projectId : par ? projOfRel(par) : w.projectId; return getProject(id) ? id : '';
+  }
+  const relsOf = (pid) => releases.filter((w) => projOfRel(w) === pid);
+  function relChips(pid) { // カード：場所ごとに1つ（公開済みの新しいもの・次の予定）。多いときは「ほかn件」
+    const list = relsOf(pid); if (!list.length) return '';
+    const plan = list.filter((w) => w.status !== 'done'), fin = list.filter((w) => w.status === 'done').reverse(), show = plan.slice(0, 1).concat(fin.slice(0, plan.length ? 1 : 2));
+    return `<span class="pc-rels">${show.map((w) => `<span class="pc-rel${w.status === 'done' ? ' is-done' : ''}" role="button" tabindex="0" data-rel="${escapeHtml(w.id)}" title="${escapeHtml(SR.fullTitle(w))}：公開の記録を開く">${escapeHtml(SR.placeOf(w))} ${escapeHtml(SR.stateText(w, todayStr()))}</span>`).join('')}${list.length > show.length ? `<span class="pc-relmore">ほか${list.length - show.length}件</span>` : ''}</span>`;
+  }
+  const relRow = (w, proj) => `<button type="button" class="rel-row${w.status === 'done' ? ' is-done' : ''}" data-rel="${escapeHtml(w.id)}"><i style="background:${safeColor(w.color) || '#93a1ad'}"></i><span class="rr-main"><b>${escapeHtml(SR.fullTitle(w))}</b><small>${escapeHtml([w.kind, SR.priceText(w), proj ? (getProject(projOfRel(w)) || {}).name || 'プロジェクトなし' : '', w.src ? 'MANUSCRIPT の作品' : ''].filter(Boolean).join('・'))}</small></span><span class="rr-st">${escapeHtml(SR.placeOf(w))}<b>${escapeHtml(SR.stateText(w, todayStr()))}</b></span></button>`;
+  function renderProjRel(pid) {
+    const list = relsOf(pid);
+    $('pmRel').innerHTML = `<div class="pr-head"><span>公開の記録</span><button type="button" class="icon-btn sm" id="pmRelAdd" title="公開の記録を足す" aria-label="公開の記録を足す">＋</button></div>${list.length ? list.map((w) => relRow(w)).join('') : '<div class="pr-empty">まだありません。予定が決まったら ＋ から（MANUSCRIPT の作品は、作品の「04 公開」からも足せます）。</div>'}`;
+  }
+  // 記入窓を開く。id が無ければ新しく足す
+  function openRelease(id, preset) {
+    SR.openForm({
+      id, preset, app: 'donemore', projects: orderedProjects().map((p) => ({ id: p.id, name: p.name })), projectOf: projOfRel,
+      taskOf: (tid) => { const t = tasks.find((x) => x.id === tid); return t ? { id: t.id, title: t.title } : null; },
+      openTask: (tid) => openTaskEdit(tid),
+      openSource: inHost ? (src) => toHost({ type: 'sideops:open-item', app: 'manuscript', item: { kind: 'unit', workId: src.workId, id: src.unitId || '' } }) : null,
+      onDone: relDone,
+    }).catch((e) => { console.error(e); showToast('公開の記録を開けませんでした', true); });
+  }
+  async function relDone(kind, w) {
+    await loadReleases();
+    const t = taskOfRel(w);
+    if (kind === 'published' && t && !t.done) { const x = await setTaskDone(t.id, true); if (x) await planApply(x); }
+    if (kind === 'removed' && t && t.pub) { delete t.pub; t.updatedAt = Date.now(); try { await putOne(S.task, t); } catch (e) { console.error(e); } }
+    renderAll();
+    if (isOpen(relOverlay)) renderRelList();
+    const next = releases.find((x) => x.status !== 'done');
+    showToast({ added: '公開の予定に入れました', saved: '保存しました', removed: '公開の記録を消しました', reverted: `公開前に戻しました。${SR.isNote(w) ? 'note の記事' : '公開したページ'}は公開されたままです`,
+      published: `${md(w.date)}の公開にしました。おめでとうございます！${next ? `　次は「${SR.fullTitle(next)}」（${next.date ? md(next.date) : Number(next.ym.slice(5)) + '月'}）` : ''}` }[kind]);
+  }
+  // MANUSCRIPT などで「公開した」になった記録のタスクを、完了にそろえる。タスクの方を後から直していれば、触らない（完了を外したのに、また完了にしない）
+  async function settleTasks() {
+    for (const w of releases) {
+      const t = w.status === 'done' && w.doneAt ? taskOfRel(w) : null;
+      if (!t || t.done || (t.updatedAt || 0) >= w.doneAt) continue;
+      const next = { ...t, done: true, updatedAt: Date.now() }, log = { id: `rel_${t.id}_${w.doneAt}`, taskId: t.id, projectId: t.projectId, projectName: getProject(t.projectId)?.name || '', title: t.title, doneAt: w.doneAt };
+      try { await write([S.task, S.log], (st) => { st(S.task).put(next); st(S.log).put(log); }); } catch (e) { console.error(e); continue; }
+      Object.assign(t, next); doneLog = doneLog.filter((l) => l.id !== log.id).concat(log);
+    }
+  }
+  if (!PANEL_ONLY) SR.onChange(async () => { if (!db) return; await loadReleases(); await settleTasks(); renderAll(); if (isOpen(relOverlay)) renderRelList(); });
+
+  /* ---- 公開の記録の一覧（☰） ---- */
+  const relOverlay = $('relOverlay');
+  function openRelList() { renderRelList(); openLayer(relOverlay, () => closeLayer(relOverlay)); }
+  function renderRelList() {
+    const places = Array.from(new Set(releases.map(SR.placeOf))).sort((a, b) => (b === 'note') - (a === 'note') || a.localeCompare(b, 'ja')); if (relPlace && !places.includes(relPlace)) relPlace = '';
+    const q = SR.squash($('relSearch').value), here = releases.filter((w) => (!relPlace || SR.placeOf(w) === relPlace) && (!q || SR.squash(SR.fullTitle(w)).includes(q)));
+    const plan = here.filter((w) => w.status !== 'done'), fin = here.filter((w) => w.status === 'done').reverse();
+    $('relTabs').innerHTML = [['plan', 'これから', plan.length], ['done', '公開済み', fin.length]].map(([k, t, n]) => `<button type="button" class="chip${relTab === k ? ' is-on' : ''}" data-rtab="${k}" aria-pressed="${relTab === k}"><span>${t} ${n}</span></button>`).join('');
+    $('relPlaces').innerHTML = places.length > 1 ? [''].concat(places).map((p) => `<button type="button" class="chip${relPlace === p ? ' is-on' : ''}" data-rplace="${escapeHtml(p)}" aria-pressed="${relPlace === p}"><span>${escapeHtml(p || 'すべての場所')}</span></button>`).join('') : '';
+    let ym = ''; const list = relTab === 'done' ? fin : plan;
+    $('relList').innerHTML = list.slice(0, 400).map((w) => { const head = w.ym !== ym ? `<div class="rel-ym">${w.ym.slice(0, 4)}年${Number(w.ym.slice(5))}月</div>` : ''; ym = w.ym; return head + relRow(w, true); }).join('') || `<div class="pr-empty">${q ? '見つかりません。' : relTab === 'done' ? '公開済みの記録は、まだありません。' : 'これからの公開の予定は、ありません。'}</div>`;
+  }
+  $('relSearch').addEventListener('input', renderRelList);
+  relOverlay.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-rtab]'), b = e.target.closest('[data-rplace]'), r = e.target.closest('[data-rel]');
+    if (a) { relTab = a.dataset.rtab; renderRelList(); $('relList').scrollTop = 0; } else if (b) { relPlace = b.dataset.rplace; renderRelList(); } else if (r) openRelease(r.dataset.rel);
+  });
+  $('relCloseBtn').addEventListener('click', () => closeLayer(relOverlay));
+  $('relAddBtn').addEventListener('click', () => openRelease(null, {}));
+  $('relReconBtn').addEventListener('click', async () => {
+    try {
+      const B = window.SOBuyers, [txs, al, st, bs] = await Promise.all([SR.peek('sideops_recon', 'transactions'), SR.peek('sideops_recon', 'aliases'), SR.peek('sideops_recon', 'settings'), SR.peek('sideops_backroom', 'settings')]);
+      if (!txs || !txs.length) { showToast('RECON のデータが見つかりません。RECON で販売履歴を取り込んでください', true); return; }
+      const am = new Map((al || []).map((a) => [a.id, a])), back = B.refundedOf(txs), mem = (st || []).find((x) => x.key === 'membership'), cfg = (bs || []).find((x) => x.key === 'main');
+      const plans = new Set([...((mem && mem.value && mem.value.snapshots) || []).flatMap((x) => (x.members || []).map((m) => m.plan)), ...((cfg && cfg.value && cfg.value.salePlans) || [])]); // 会費の支払いは作品ではない
+      const m = new Map(); txs.forEach((x) => { if (x.kind !== 'sale' || back.has(x.ptx) || !x.contentName || plans.has(x.contentName)) return; const e = m.get(x.contentName) || { name: x.contentName, n: 0, price: 0, first: x.date }; e.n++; e.price = Math.max(e.price, x.priceRaw || 0); if (x.date < e.first) e.first = x.date; m.set(x.contentName, e); });
+      let masked = false; try { masked = localStorage.getItem('sideops_mask') === '1'; } catch (e) { /* 読めなければ伏せない */ }
+      await SR.openBulk({ sales: Array.from(m.values()), map: B.releaseMap(txs, (id) => am.get(id)), masked, onDone: async (n) => { await loadReleases(); relTab = 'done'; renderAll(); renderRelList(); showToast(`公開の記録を${n}件足しました`); } });
+    } catch (e) { console.error(e); showToast('RECON のデータを読めませんでした', true); }
+  });
 
   // 完了にしたときのお知らせ（のこり件数・今日何件目・連続日数）と「戻す」
   function celebrate(t, before, r) {
@@ -1537,7 +1678,7 @@
     if (after.streak > before.streak && after.streak >= 2) msg += `　🔥${after.streak}日連続`;
     else msg += `　今日${after.today}件目`;
     const pl = planText(r), acts = [{ label: '戻す', fn: () => undoDone(t.id) }];
-    if (pl) { msg += `　${pl}`; if (r.work && openPlanAct(r.work.id)) acts.unshift(openPlanAct(r.work.id)); }
+    if (pl) { msg += `　${pl}`; if (r.work) acts.unshift(openPlanAct(r.work.id)); }
     showToast(msg, !!(r && r.error), acts);
     renderStatsBtn(true);
   }
@@ -1658,7 +1799,7 @@
     tasks = tasks.filter((t) => !gone.has(t.id));
     pmMode = 'normal'; pmPicked.clear();
     renderAll();
-    await planCut(ids);
+    await planCut(ids, targets);
     showToast(`タスクを${ids.length}件削除しました`);
   }
 
@@ -1919,11 +2060,13 @@
     $('tkPub').value = pub ? 'note' : '';
     $('tkPubBox').hidden = !pub;
     tkPubAuto = pub ? '' : (getProject(pid) ? getProject(pid).name : '');
-    $('tkPubTitle').value = pub ? pub.title : tkPubAuto;
+    // MANUSCRIPT の公開分とつながっている記録なら、作品名の持ち主は MANUSCRIPT（ここでは見るだけ）
+    const rel = pub && releases.find((w) => w.id === (pub.rel || 'dm_' + tkId)), own = !!(rel && rel.src);
+    $('tkPubTitle').value = own ? SR.fullTitle(rel) : pub ? pub.title : tkPubAuto; $('tkPubTitle').disabled = own; $('tkPubOwn').hidden = !own;
     const put = (list) => { const keep = $('tkPubType').dataset.v || ''; $('tkPubType').innerHTML = '<option value="">選ぶ</option>' + list.map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)}${x.note ? `（${escapeHtml(x.note)}）` : ''}</option>`).join('') + (keep && !list.some((x) => x.id === keep) ? `<option value="${escapeHtml(keep)}">（今はない型）</option>` : ''); $('tkPubType').value = keep; };
     $('tkPubType').dataset.v = pub ? pub.typeId : '';
     put(tkPubTypes);
-    try { tkPubTypes = (await PL().types()).filter((x) => x.id !== 'full'); put(tkPubTypes); } catch (e) { console.error(e); }
+    try { tkPubTypes = (await PL().types()).filter((x) => !SR.FIXED.includes(x.id) || x.id === 'free'); put(tkPubTypes); } catch (e) { console.error(e); }
   }
   function openTaskEdit(tid, pid) {
     const t = tid ? tasks.find((x) => x.id === tid) : null;
@@ -1973,7 +2116,7 @@
     if (s && e && e < s) return fail('終了日は、開始日と同じか後の日にしてください。');
     let pub = null;
     if ($('tkPub').value) {
-      pub = { to: 'note', typeId: $('tkPubType').value, title: $('tkPubTitle').value.trim() };
+      pub = { to: 'note', typeId: $('tkPubType').value, title: $('tkPubTitle').value.trim() }; const had = tkId && (tasks.find((x) => x.id === tkId) || {}).pub; if (had && had.rel) pub.rel = had.rel;
       if (!pub.title) return fail('公開する作品名を入力してください。');
       if (!pub.typeId) return fail('公開する作品の型を選んでください。');
       if (!e) return fail('公開先を付けるときは、終了日（公開予定日）を入れてください。');
@@ -2006,8 +2149,8 @@
     applyLog(lc);
     renderAll();
     const res = pub ? await planApply(t) : null;
-    const cut = !pub && hadPub ? await planCut([t.id]) : 0;
-    const planMsg = cut ? '公開先を外しました。BACKROOM の作品は残っています' : planText(res);
+    const cut = !pub && hadPub ? await planCut([t.id], [t]) : 0;
+    const planMsg = cut ? '公開先を外しました。公開の記録は残っています' : planText(res);
     if (lc.add && !keepOpen) { closeTaskEdit(); celebrate(old || t, before, res); return; }
     if (lc.del && pub && !keepOpen) { closeTaskEdit(); await announceUndo(t, res, () => toggleDone(t.id)); return; }
     if (keepOpen) {
@@ -2029,7 +2172,7 @@
     tasks = tasks.filter((x) => x.id !== t.id);
     closeTaskEdit();
     renderAll();
-    await planCut([t.id]);
+    await planCut([t.id], [t]);
     showToast('タスクを削除しました');
   });
 
@@ -2208,6 +2351,7 @@
     else if (m === 'cleanup') openCleanup();
     else if (m === 'cardorder') openCardOrder();
     else if (m === 'stats') openStats();
+    else if (m === 'release') openRelList();
   });
 
   /* ---- カードの並べ替え（カテゴリの中で ↑↓。押すたびに保存） ---- */
@@ -2345,7 +2489,7 @@
     tasks = tasks.filter((t) => !gone.has(t.id));
     closeCleanup();
     renderAll();
-    await planCut(ids);
+    await planCut(ids, targets);
     showToast(`完了したタスクを${ids.length}件削除しました`);
   });
 

@@ -2592,7 +2592,7 @@
      ---------------------------------------------------------------------
      - 届け方：Stageの中のアプリが postMessage で { type: 'sideops:panel-feed', version: 1, panel: 'intel', feed, data } を送る。
        受け付けるのは、いまStageに開いている先天的アプリ（builtin）が、その feed の送り元と決めたアプリのときだけ
-       （売上 sales ← RECON、執筆 writing ← MANUSCRIPT（バックアップ忘れの知らせだけに使う）、公開計画 plan ← BACKROOM）。インポートしたアプリ・別のアプリからは受け付けない
+       （売上 sales ← RECON、執筆 writing ← MANUSCRIPT（バックアップ忘れの知らせだけに使う）、公開計画 plan ← BACKROOM と、公開の記録を書く DONE MORE・MANUSCRIPT）。インポートしたアプリ・別のアプリからは受け付けない
      - 値は1つずつ確かめてから sideops_settings に保存する（key: 'feed:intel'＝売上・コスト、'feed:intel-writing'＝執筆）。
        アプリを閉じていても、保存済みの要約で表示できる。同期の対象には入れていない（端末ごと。アプリのデータは同期されるので、
        その端末でアプリを開けば作り直される）
@@ -2685,7 +2685,7 @@
     if (fromHidden && msg && msg.type === 'sideops:panel-done') { endPlanFrame(); return; }
     if (!msg || msg.type !== 'sideops:panel-feed' || msg.version !== 1 || msg.panel !== 'intel') return;
     const feed = msg.feed;
-    if (!Object.prototype.hasOwnProperty.call(INTEL_FEED_SOURCES, feed) || (fromHidden ? feed !== 'plan' : stageFeedSrc !== INTEL_FEED_SOURCES[feed] && !(feed === 'plan' && stageFeedSrc === 'apps/done-more.html'))) return;
+    if (!Object.prototype.hasOwnProperty.call(INTEL_FEED_SOURCES, feed) || (fromHidden ? feed !== 'plan' : stageFeedSrc !== INTEL_FEED_SOURCES[feed] && !(feed === 'plan' && ['apps/done-more.html', 'apps/manuscript.html'].includes(stageFeedSrc)))) return;
     const data = INTEL_SANITIZE[feed](msg.data);
     if (!data) { console.warn('INTEL：形の合わない要約を受け取らなかった', feed); return; }
     const before = intelFeeds[feed] ? intelFeeds[feed].data : null;
