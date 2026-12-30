@@ -5,7 +5,7 @@
 (function (g) {
   'use strict';
   // 名前では個人を指さない表記（取引ごとに note ID を入れて決める）
-  const GENERIC = ['ゲスト', 'ゲストユーザー', '退会したユーザー', '退会済みユーザー', '退会ユーザー', '名無し', '匿名', 'unknown', 'guest', '-', '―', ''];
+  const GENERIC = ['ゲスト', 'ゲストユーザー', '退会したユーザー', '退会済みユーザー', '退会ユーザー', '名無し', '匿名', 'unknown', 'guest', '-', '―', '−', ''];
   // アカウントのない購入。だれかを追えないので対象外（売上には数える）
   const EXCLUDED = ['ゲストユーザー'];
   const norm = (s) => String(s == null ? '' : s).normalize('NFKC').replace(/\s+/g, ' ').trim();

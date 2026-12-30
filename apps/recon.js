@@ -67,10 +67,9 @@
   const NOTE_REQUIRED = ['paidAt', 'buyer', 'kind', 'content', 'price', 'txId'];
 
   // 「ゲスト」などの共通表記。同じ表記でも別人の可能性が高いため、名寄せの自動照合に使わない（識別不能扱い）
-  const GENERIC_BUYER_NAMES = ['ゲスト', 'ゲストユーザー', '退会したユーザー', '退会済みユーザー', '退会ユーザー', '名無し', '匿名', 'unknown', 'guest', '-', '―', '−'];
+  const GENERIC_BUYER_NAMES = window.SOBuyers.GENERIC.filter(Boolean); // 決め方の本体は sideops-buyers.js（BACKROOM と同じ部品を使う）
   // 顧客管理の対象外：アカウントを持たない購入で、誰かを追う手段がない（ユーザー判断 2026-10-02）。売上の集計には含める。
   // 「ゲスト」（名前を設定していないアカウント）は、noteの画面でアカウントページのURLからIDを調べれば特定できるので対象にする
-  const EXCLUDED_BUYER_NAMES = ['ゲストユーザー'];
   const NOTE_ID_MAX = 64;
 
   const KIND_LABEL = { sale: '売上', refund: '返金', ignore: '集計しない' };
@@ -111,6 +110,8 @@
   let workEditGid = null;       // 「作品のまとめ」で開いている作品
   let readersById = new Map();  // 顧客（まとめた・note IDを登録した人）：readerId → { id, name, noteId, createdAt, updatedAt }
   let buyerAliases = new Map(); // 購入者名 → 顧客：aliases の id → { id, type: 'buyer', key（NFKC正規化した名前）, readerId, createdAt }
+  let releaseAliases = new Map(); // 売上の作品名 → 公開の記録（DONE MORE）：aliases の id → { id, type: 'release', brand, contentKey, contentName, relId, createdAt }。relId が '' なら「どれとも結びつけない」
+  let releases = [];              // 公開の記録（読むだけ。持ち主は DONE MORE）
   let buyerTxAliases = new Map(); // ゲストの取引 → 顧客（note IDで特定）：aliases の id → { id, type: 'buyerTx', txRecordId, readerId, createdAt }
   let custSuggestIgnore = [];   // 「別の人」とした候補の組
   let custSel = new Set();      // 顧客管理で「まとめる」ために選んだ行
@@ -335,6 +336,7 @@
     })).sort((a, b) => a.createdAt - b.createdAt);
   }
 
+  async function loadReleases() { try { releases = (await window.SORelease.read()).works.filter((w) => w.status === 'done').sort((a, b) => -window.SORelease.byDate(a, b)); } catch (e) { console.error('公開の記録を読めませんでした', e); releases = []; } }
   async function loadAll() {
     const [txs, imps, settingsRows, profs, wks, als, rds, lks] = await Promise.all([
       getAll(S_TX), getAll(S_IMPORTS), getAll(S_SETTINGS), getAll(S_PROFILES), getAll(S_WORKS), getAll(S_ALIASES), getAll(S_READERS), getAll(S_LIKES),
@@ -345,6 +347,8 @@
     readersById = new Map(rds.filter((r) => r && typeof r.id === 'string' && typeof r.name === 'string').map((r) => [r.id, r]));
     buyerAliases = new Map(als.filter((a) => a && a.type === 'buyer' && typeof a.id === 'string').map((a) => [a.id, a]));
     buyerTxAliases = new Map(als.filter((a) => a && a.type === 'buyerTx' && typeof a.id === 'string').map((a) => [a.id, a]));
+    releaseAliases = new Map(als.filter((a) => a && a.type === 'release' && typeof a.id === 'string').map((a) => [a.id, a]));
+    await loadReleases();
     txAll = txs.sort((a, b) => (a.paidAt < b.paidAt ? 1 : a.paidAt > b.paidAt ? -1 : (a.id < b.id ? 1 : -1)));
     imports = imps.sort((a, b) => b.importedAt - a.importedAt);
     const sMap = new Map(settingsRows.map((r) => [r.key, r.value]));
@@ -1764,7 +1768,10 @@
     const fp = $('wPeriod').value;
     const sortBy = $('wSort').value === 'count' ? 'count' : 'net';
     const top = $('wTop').value;
-    const groups = Array.from(buildWorkGroups(txAll.filter((t) => (!fb || t.brand === fb) && workPeriodMatch(t, fp))).values());
+    let groups = Array.from(buildWorkGroups(txAll.filter((t) => (!fb || t.brand === fb) && workPeriodMatch(t, fp))).values());
+    const loose = releases.length ? groups.filter((g) => { if (isPlanWork(g)) return false; const r = relOfGroup(all.get(g.gid) || g); return !r.hit.length && !r.none; }) : [];
+    if (relOnly && !loose.length) relOnly = false;
+    if (relOnly) groups = loose;
     const metric = (g) => (sortBy === 'count' ? g.sales : g.net);
     const second = (g) => (sortBy === 'count' ? g.net : g.sales);
     groups.sort((a, b) => metric(b) - metric(a) || second(b) - second(a) || a.name.localeCompare(b.name, 'ja'));
@@ -1775,6 +1782,7 @@
     const totalSales = groups.reduce((s, g) => s + g.sales, 0);
     const item = (label, value, cls) => { const s = el('span', cls || '', label); s.append(el('b', 'num', value)); return s; };
     sum.append(item('作品数', `${groups.length}作品`), item('差引', yen(totalNet), 'is-net'), item('売上件数', `${totalSales}件`));
+    if (loose.length) { const b = el('button', 'chip-btn', `公開の記録と結びついていない ${loose.length}件`); b.type = 'button'; b.setAttribute('aria-pressed', String(relOnly)); b.title = '押すと、結びついていない作品だけを出します'; b.addEventListener('click', () => { relOnly = !relOnly; renderWorks(); }); sum.append(b); }
     if (!groups.length) { list.append(el('div', 'hist-empty', '条件に合う取引はありません。')); return; }
 
     // TOP n の境目で同じ順位が続く場合は、その順位までは全部出す
@@ -1818,6 +1826,8 @@
       tag.addEventListener('click', () => openWorkEdit(g.gid));
       meta.append(tag);
     }
+    const rt = relTag(g);
+    if (rt) meta.append(rt);
     main.append(title, meta);
     const bar = el('div', 'work-bar');
     const fill = el('i');
@@ -1827,6 +1837,54 @@
     amount.append(el('small', '', `${g.sales}件`));
     row.append(cb, rank, main, bar, amount);
     return row;
+  }
+
+  /* ---- 売上 → 公開の記録（2026-12-30） ----
+     「この売上はどの公開の記録か」の持ち主は RECON。公開の記録そのもの（題名・日付・値段）の持ち主は DONE MORE で、ここでは見るだけ。
+     何もしなければ題名で自動に結びつく（決め方は sideops-release.js の linksOf）。ここで選ぶと、そちらを優先する */
+  const relNames = (g) => Array.from(g.titles.values()).map((t) => t.name);
+  const relKeyOf = (g, ti) => SB.releaseId(g.brand, ti.key);
+  // 会費の支払いは作品ではないので、結びつけの対象にしない
+  const isPlanWork = (g) => { const p = new Set(membership.snapshots.flatMap((x) => x.members.map((m) => m.plan))); return relNames(g).every((n) => p.has(n)); };
+  function relOfGroup(g) {
+    const map = new Map(); g.titles.forEach((ti) => { const a = releaseAliases.get(relKeyOf(g, ti)); if (a) map.set(ti.name, a.relId); });
+    const ids = new Set(map.values()), hand = map.size > 0, hit = releases.filter((w) => SR.linksOf(w, relNames(g), map).length);
+    return { hit, hand, none: hand && ids.size === 1 && ids.has('') };
+  }
+  function relTag(g) {
+    if (!releases.length || isPlanWork(g)) return null;
+    const r = relOfGroup(g), b = el('button', 'tag' + (r.hit.length ? ' is-ok' : ''), r.hit.length ? `公開の記録：${r.hit.map(SR.fullTitle).join('、')}` : r.none ? '公開の記録と結びつけない' : '公開の記録と結びつける');
+    b.type = 'button'; b.dataset.rel = '1'; b.title = 'どの公開の記録の売上かを決めます'; b.addEventListener('click', () => openRel(g.gid)); return b;
+  }
+  let relGid = null, relPick = null, relOnly = false;
+  function openRel(gid) {
+    const g = buildWorkGroups(txAll).get(gid); if (!g) return;
+    const r = relOfGroup(g); relGid = gid; relPick = r.none ? '' : r.hand && r.hit[0] ? r.hit[0].id : null; // null：自動
+    $('relName').textContent = g.name; $('relQuery').value = ''; $('relError').textContent = ''; renderRelOpts(); openModal('relOverlay'); $('relOpts').scrollTop = 0;
+  }
+  function renderRelOpts() {
+    const g = buildWorkGroups(txAll).get(relGid); if (!g) return;
+    const box = $('relOpts'), q = SR.squash($('relQuery').value), auto = releases.filter((w) => SR.linksOf(w, relNames(g), null).length); box.textContent = '';
+    const add = (v, text, sub) => { const l = el('label', 'rel-opt'), i = el('input'), t = el('span', '', text); i.type = 'radio'; i.name = 'relPick'; i.checked = relPick === v; i.addEventListener('change', () => { relPick = v; paint(); }); if (sub) t.append(el('small', '', sub)); l.append(i, t); box.append(l); };
+    add(null, '自動（題名が同じもの）', auto.length ? `いまは：${auto.map(SR.fullTitle).join('、')}` : 'いまは、同じ題名の記録がありません'); add('', 'どれとも結びつけない');
+    const list = releases.filter((w) => (q ? SR.squash(SR.fullTitle(w)).includes(q) : true)).sort((a, b) => (b.id === relPick) - (a.id === relPick)); list.slice(0, 60).forEach((w) => add(w.id, SR.fullTitle(w), `${SR.placeOf(w)}・${w.date || w.ym}・${SR.priceText(w)}`));
+    if (list.length > 60) box.append(el('div', 'hist-empty', `ほか${list.length - 60}件（題名でさがしてください）`));
+    const paint = () => { const o = $('relOwner'); o.textContent = ''; if (relPick) o.append(SR.tag('DONE MORE', () => openOwner('donemore', { kind: 'release', id: relPick }))); }; paint();
+  }
+  // よそのアプリが持ち主のデータへ移る（本体の Stage で開いてもらう）
+  function openOwner(app, item) {
+    if (window.parent === window) { showToast('SIDE-OPS の中で開くと、その画面へ移れます'); return; }
+    window.parent.postMessage({ type: 'sideops:open-item', version: 1, app, item }, location.origin && location.origin !== 'null' ? location.origin : '*');
+  }
+  async function saveRel() {
+    const g = buildWorkGroups(txAll).get(relGid); if (!g) { closeModal('relOverlay'); return; }
+    if (relPick && !releases.some((w) => w.id === relPick)) { $('relError').textContent = 'その公開の記録は見つかりません'; return; }
+    try {
+      const tx = requireDb().transaction([S_ALIASES], 'readwrite'), done = txDone(tx), st = tx.objectStore(S_ALIASES), now = Date.now();
+      g.titles.forEach((ti) => { const id = relKeyOf(g, ti); if (relPick === null) st.delete(id); else st.put({ id, type: 'release', brand: g.brand, contentKey: ti.key, contentName: ti.name, relId: relPick, createdAt: now }); });
+      await done;
+    } catch (e) { console.error(e); $('relError').textContent = '保存できませんでした。データは変わっていません。'; return; }
+    closeModal('relOverlay'); await reloadAndRender(); showToast(relPick === null ? '題名での自動の結びつきに戻しました' : relPick ? '公開の記録と結びつけました' : 'どれとも結びつけないようにしました');
   }
 
   function openTxForWork(g, fp) {
@@ -2044,24 +2102,13 @@
   // 顧客の単位：購入者名（NFKC正規化）の完全一致で、ブランドをまたいで1人。表記違いは人が「まとめる」（自動ではまとめない）。
   // 「ゲスト」等の共通表記は名前では人を特定できないので、取引ごとにnote IDを入れて顧客に割り当てる（入れるまでは「特定待ち」）。
   // 「ゲストユーザー」は追えないので対象外（売上の集計には含める）。まとめ・割り当ては readers と aliases に持ち、取引は書き換えない
-  const EXCLUDED_BUYER_SET = new Set(EXCLUDED_BUYER_NAMES.map((s) => normKey(s).toLowerCase()));
   const READER_NAME_MAX = 100;
   let custShown = PAGE_SIZE;
   let mergeMode = 'work'; // 「まとめる」画面を作品と顧客で共用する
-  function buyerAliasId(key) { return JSON.stringify(['buyer', key]); }
-  function buyerTxAliasId(txRecordId) { return JSON.stringify(['buyerTx', txRecordId]); }
-  function buyerCategory(t) {
-    if (t.buyerStatus !== 'unidentifiable') return 'person';
-    return EXCLUDED_BUYER_SET.has(String(t.buyerKey || '').toLowerCase()) ? 'excluded' : 'pending';
-  }
-  function customerGidOf(t) {
-    const ax = buyerTxAliases.get(buyerTxAliasId(t.id));
-    if (ax && readersById.has(ax.readerId)) return 'r:' + ax.readerId;
-    if (buyerCategory(t) !== 'person') return null;
-    const an = buyerAliases.get(buyerAliasId(t.buyerKey));
-    if (an && readersById.has(an.readerId)) return 'r:' + an.readerId;
-    return 'n:' + t.buyerKey;
-  }
+  // だれの支払いかの決め方は sideops-buyers.js（BACKROOM と同じ部品。片方だけ直して食い違わないように。2026-12-30）
+  const SB = window.SOBuyers, SR = window.SORelease;
+  const buyerAliasId = SB.buyerId, buyerTxAliasId = SB.buyerTxId, buyerCategory = SB.category;
+  const customerGidOf = (t) => SB.gidOf(t, (id) => buyerTxAliases.get(id) || buyerAliases.get(id), (id) => readersById.has(id));
   // note ID：アカウントページのURL（https://note.com/xxxx や note.com/xxxx/n/…）を貼っても、IDだけを取り出す
   function parseNoteId(input) {
     let s = nfkc(input).trim();
@@ -2220,6 +2267,13 @@
       input.maxLength = 200;
       input.placeholder = 'note ID またはURL';
       input.setAttribute('aria-label', `${fmtDateTimeIso(t.paidAt)}の取引の購入者のnote ID`);
+      // 会費の支払いなら、その頃のメンバー一覧から候補を出す（選ぶと note ID が入る。2026-12-30 に BACKROOM から移した）
+      const cand = guestCandidates(t);
+      if (cand.length) {
+        const sel = el('select', 'field-select'); sel.setAttribute('aria-label', '候補から選ぶ');
+        sel.append(new Option(`候補から選ぶ（${cand.length}人）`, '')); cand.forEach((m) => sel.append(new Option(ui.mask ? shownNoteId(m.noteId) : `${m.name}（@${m.noteId}）`, m.noteId)));
+        sel.addEventListener('change', () => { input.value = sel.value; }); form.append(sel);
+      }
       const btn = el('button', 'btn', '割り当て');
       btn.type = 'button';
       const err = el('div', 'form-error');
@@ -2230,6 +2284,17 @@
       box.append(row);
     });
     if (pending.length > 200) box.append(el('div', 'hist-empty', `ほか${pending.length - 200}件（新しい順に200件まで表示）`));
+  }
+  // ゲストの支払いの候補：前後35日でいちばん近いメンバー一覧から、同じ頃の支払いがまだ見つかっていない人。
+  // 同じ名目で払ったと分かっている人のプランに絞る（だれも分かっていなければ、会費かどうか決められないので出さない）
+  function guestCandidates(t) {
+    const day = (s) => Date.parse(s + 'T00:00:00Z') / 86400000, near = membership.snapshots.map((s) => ({ s, d: day(s.date) - day(t.date) })).filter((x) => Math.abs(x.d) <= 35).sort((a, b) => (a.d < 0) - (b.d < 0) || Math.abs(a.d) - Math.abs(b.d))[0];
+    if (!near) return [];
+    const paid = new Map(); // note ID・名前 → 同じ名目の支払いの日
+    txAll.forEach((x) => { if (x.kind !== 'sale' || x.contentKey !== t.contentKey) return; const gid = customerGidOf(x); if (!gid) return; const r = gid.startsWith('r:') ? readersById.get(gid.slice(2)) : null; [r && r.noteId && '@' + String(r.noteId).toLowerCase(), 'n:' + normKey(r ? r.name : x.buyerName)].forEach((k) => { if (k) paid.set(k, (paid.get(k) || []).concat(x.date)); }); });
+    const daysOf = (m) => (paid.get('@' + String(m.noteId || '').toLowerCase()) || []).concat(SB.isGeneric(m.name) ? [] : paid.get('n:' + normKey(m.name)) || []);
+    const plans = new Set(membership.snapshots.flatMap((s) => s.members.filter((m) => daysOf(m).length).map((m) => m.plan)));
+    return near.s.members.filter((m) => m.noteId && plans.has(m.plan) && !daysOf(m).some((d) => Math.abs(day(d) - day(t.date)) <= 20));
   }
   async function assignGuest(t, input, errEl) {
     const p = parseNoteId(input.value);
@@ -2506,7 +2571,7 @@
   function manualDataSince() {
     let t = 0;
     const see = (x) => { const c = Number(x.createdAt) || 0; if (c && (!t || c < t)) t = c; };
-    [workAliases, buyerAliases, buyerTxAliases, readersById].forEach((m) => m.forEach(see));
+    [workAliases, buyerAliases, buyerTxAliases, releaseAliases, readersById].forEach((m) => m.forEach(see));
     costs.items.forEach(see); // コストも手入力（CSVから作り直せない。2026-11-26）
     return t;
   }
@@ -2826,7 +2891,7 @@
   });
 
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeModal(b.dataset.close)));
-  const MODAL_IDS = ['brandsOverlay', 'memberOverlay', 'costOverlay', 'storageOverlay', 'workMergeOverlay', 'workEditOverlay', 'custOverlay'];
+  const MODAL_IDS = ['brandsOverlay', 'memberOverlay', 'costOverlay', 'storageOverlay', 'workMergeOverlay', 'workEditOverlay', 'custOverlay', 'relOverlay'];
   MODAL_IDS.forEach((id) => {
     $(id).addEventListener('click', (e) => { if (e.target === $(id)) closeModal(id); });
   });
@@ -2918,6 +2983,8 @@
   $('workMergeOk').addEventListener('click', doMerge);
   $('workMergeName').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) doMerge(); });
   $('workEditSave').addEventListener('click', saveWorkName);
+  $('relSave').addEventListener('click', saveRel);
+  $('relQuery').addEventListener('input', renderRelOpts);
   $('workEditName').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) saveWorkName(); });
   $('workEditUnmerge').addEventListener('click', unmergeWork);
 
@@ -2965,7 +3032,17 @@
     renderAll();
     requestPersist(false);
     requestLikes();
+    window.SORelease.onChange(async () => { await loadReleases(); if ($('view-works').classList.contains('is-active')) renderWorks(); }); // DONE MORE などで公開の記録が変わった
+    if (window.parent !== window) window.parent.postMessage({ type: 'sideops:panel-ready', version: 1 }, location.origin && location.origin !== 'null' ? location.origin : '*');
   }
+  // よそのアプリの札（「RECON ›」）から：作品の一覧・特定待ちのゲストを出す
+  window.addEventListener('message', (e) => {
+    const m = e.data;
+    if (window.parent === window || e.source !== window.parent || !m || m.type !== 'sideops:panel-open' || m.version !== 1 || !m.item || !db) return;
+    if ($('confirmOverlay').classList.contains('is-open') || MODAL_IDS.some((id) => $(id).classList.contains('is-open')) || preview) { showToast('開いている画面を閉じてから、もう一度押してください', true); return; }
+    if (m.item.kind === 'works') switchTab('works');
+    if (m.item.kind === 'guests') { switchTab('customers'); const b = $('pendingBlock'); if (b.tagName === 'DETAILS') b.open = true; else { const d = b.closest('details'); if (d) d.open = true; } b.scrollIntoView({ block: 'start' }); }
+  });
 
   init();
 })();
