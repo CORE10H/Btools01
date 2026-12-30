@@ -171,7 +171,16 @@
       await commit(db, puts, []); return puts.length;
     });
   }
-  // 記録とその枠を消す（DONE MORE からだけ呼ぶ）
+  /* MANUSCRIPT の公開分と、もうある記録をつなぐ・切る。つなぐと、題名の持ち主は MANUSCRIPT になる（前の題名は aka に残す）。枠だった記録は予定になる */
+  async function bind(id, src, title, sub) {
+    return withDb(async (db) => {
+      const { works } = await readDb(db), w = works.find((x) => x.id === id); if (!w) throw new Error('この公開の記録は、もうありません');
+      const n = { ...w, src, title, sub, status: w.status === 'slot' ? 'plan' : w.status }; if (w.title !== title) n.aka = Array.from(new Set([...(w.aka || []), w.title])).filter((t) => t !== title).slice(-10);
+      const s = works.find((y) => y.parentId === id); await commit(db, [n, ...(s && s.status === 'slot' ? [{ ...s, title }] : [])], []); return n;
+    });
+  }
+  async function unbind(id) { return withDb(async (db) => { const { works } = await readDb(db), w = works.find((x) => x.id === id); if (!w || !w.src) return; const n = { ...w }; delete n.src; await commit(db, [n], []); }); }
+  // 記録とその枠を消す（DONE MORE の「消す」と、MANUSCRIPT で公開分をやめたときの、そこから入れた予定だけ）
   async function remove(id) {
     return withDb(async (db) => { const { works } = await readDb(db), slot = works.find((w) => w.parentId === id && w.status === 'slot'); await commit(db, [], [id, ...(slot ? [slot.id] : [])]); });
   }
@@ -360,5 +369,5 @@
     show('RECON の売上から足す', '公開済みの記録として入れます', [h('p', { class: 'sor-hint' }, '売れたことのある作品だけが出ます。公開した日は最初に売れた日、値段は売れた中でいちばん高い額を、仮に入れます。違うときは、入れた後に直せます。'), old, box, n], [go], () => picks.size > 0); fill(); count();
   }
 
-  g.SORelease = { PLANS, LEVELS, TYPES, FIXED, DEF, NOTE, read, write, saveCfg, remove, pushTitles, peek, exists, onChange, send, panelOnly, link, sums, feedOf, linksOf, shiftYm, monthEnd, squash, placeOf, isNote, isFree, fullTitle, whenOf, byDate, priceText, stateText, isDate, tag, openForm, openBulk, closeTop: () => closeForm(), isOpen };
+  g.SORelease = { PLANS, LEVELS, TYPES, FIXED, DEF, NOTE, read, write, saveCfg, remove, bind, unbind, pushTitles, peek, exists, onChange, send, panelOnly, link, sums, feedOf, linksOf, shiftYm, monthEnd, squash, placeOf, isNote, isFree, fullTitle, whenOf, byDate, priceText, stateText, isDate, tag, openForm, openBulk, closeTop: () => closeForm(), isOpen };
 })(globalThis);

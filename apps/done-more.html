@@ -799,7 +799,7 @@
                       deadline, periodStart, periodEnd, createdAt, updatedAt } … 作品ごとに1つ。categoryId='' は未分類
        tasks      : { id, projectId, title, workbenchIds[], startDate, endDate, done, order, createdAt, updatedAt }
                     日付は 'YYYY-MM-DD'（終日）。日付なしは ''。order はプロジェクトの中の並び順
-                    公開するタスクは pub { to:'note', typeId, title } を持つ（2026-12-29。BACKROOM の公開計画とつながる。「公開計画とのつなぎ」）
+                    公開するタスクは pub { to:'note', typeId, title } を持つ（2026-12-29。公開の記録とつながる。できた記録の id は rel。apps/sideops-release.js の link）
        images     : { id(=projectId), blob, type, name, w, h, thumb{ar,z,cx,cy}, updatedAt } … カードの画像（16:9）
      版3（2026-12-01）：doneLog を足す（消すデータはない）。projects に order（カテゴリの中の手で並べた順）
        doneLog    : { id, taskId, projectId, projectName, title, doneAt(ms) } … 完了の記録（今週の達成・連続日数）。
@@ -1573,7 +1573,7 @@
     if (r.dateChanged) return `${n}の公開予定日も ${md(r.work.date)} に変えました`;
     return '';
   }
-  // 完了を取り消したとき：公開済みなら、閉じるまで残る画面で知らせる（DONE MORE と BACKROOM が食い違うため）
+  // 完了を取り消したとき：公開済みなら、閉じるまで残る画面で知らせる（タスクと公開の記録が食い違うため）
   async function announceUndo(t, r, redo) {
     if (r && r.was === 'done') {
       const ok = await ask(`「${PL().fullTitle(r.work)}」は公開済みです。\n\nタスクは未完了に戻しましたが、公開の記録は公開済みのままです。\n公開を取り下げたときは、公開の記録を開いて「公開前に戻す」を押してください。`, { ok: '公開の記録を開く', cancel: '閉じる' });

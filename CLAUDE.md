@@ -20,7 +20,7 @@ GitHub Pages で公開：https://core10h.github.io/Btools01/
 - 画面に浮かぶ戻るボタンと時計（スマホの画面でアプリを開いている間）：`js/float-ui.js`（`docs/core/claude_メインステージ_仕様書.md`）
 - メールの通知（Outlook.com）と定型文変換：`js/mail-notify.js`。通知パネルに出てくるキャラクター：`js/mascot.js`・1枚絵の動き`js/mascot-fx.js`（確認は`mascot_e2e.dart`）（どちらも `docs/core/claude_ダッシュボードパネル群_仕様書.md`）。確認は `D:\dev\40_LAB\sideops_sync_verify\mail_e2e.dart`
 - タスクパネル（DONE MORE の玄関。見るだけ・押すとその項目が開く）：`js/task-panel.js`（同じ仕様書の「タスク/ToDo」）。確認は `taskpanel_e2e.dart`
-- 公開計画（公開の予定とプランの見返り。INTELの2枠目・タスクパネルにも出る）：`apps/backroom-plan.js`（BACKROOMの仕様書）。DONE MORE のタスクからも書き込む（`BRPlan.link`）。確認は `plan_e2e.dart`・`dmplan_e2e.dart`
+- 公開の記録（どこに・いつ・いくらで公開したか。**持ち主は DONE MORE**）：`apps/sideops-release.js`（保存と記入窓。DONE MORE・MANUSCRIPT の「04 公開」が使う）。BACKROOM の公開計画（`apps/backroom-plan.js`）は見るだけ。だれの支払いかの決め方は `apps/sideops-buyers.js`。**アプリのあいだでデータを行き来させるときは、先に `docs/planning/claude_データの持ち主_仕様書.md` を読む**（直せるのは持ち主だけ・よそのデータは文字と札）。確認は `owner_check.mjs`（よそのデータを書いていないかの見張り）・`dmplan_e2e.dart`・`plan_e2e.dart`・`recon_rel_e2e.dart`・`msunits_e2e.dart`
 - 個別アプリ：`apps/*.html`（Stage に iframe で読み込む）。カバー画像は `apps/img/`
 - 本体テーマをアプリに伝える仕組み：`apps/sideops-theme-bridge.js`（postMessage）
 - 永続化はすべて IndexedDB（DB名は `sideops_*`）

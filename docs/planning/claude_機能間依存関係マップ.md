@@ -34,6 +34,9 @@
 
 ## 主要な依存関係
 
+### 公開の記録（MANUSCRIPT → DONE MORE → BACKROOM ← RECON。2026-12-30〜）
+だれが何を持つか・直せる場所・札の仕組みは `claude_データの持ち主_仕様書.md`。書く処理は `apps/sideops-release.js`、だれの支払いかの決め方は `apps/sideops-buyers.js` の1か所ずつ。どちらかを変えたら `owner_check.mjs` と4つのアプリの確認を流す。
+
 ### アプリランチャー → メインステージ
 中央バナークリックでStageにiframeを生成する。カードの`sizeMode`はランチャー側の`cards`ストアに保存されるが、実際の表示制御はメインステージ側の`applyStageSizeMode()`が担う。両者は同じ`sideops_launcher`DBを介して連携する。
 
@@ -104,7 +107,7 @@ STAMPWORKSは、プロンプトを作る（アプリ内）→ ChatGPT・Gemini �
 TAGFORGEは、プロンプトを組み立ててコピーするところまでを受け持つ。貼り付けて画像を作るのはアプリの外（WAI-illustrious-SDXL などの画像生成の環境）。外部のAPIは呼ばない。コピーする文字の書式（`, `区切り・`(語:1.2)`・`\(`のエスケープ・`_`をスペース）は A1111／Forge／ComfyUI 系の書き方に合わせている。PROMPTGALLERY（できた画像とプロンプトの見本）とはデータをやりとりしない（`apps/claude_アプリ_TAGFORGE_仕様書.md`）
 
 ### BACKROOM → RECON・MANUSCRIPT・閲覧ページ（2026-12-29〜）
-BACKROOMは、RECONのDB（`sideops_recon`の`transactions`・`imports`・`readers`・`aliases`・`settings`の`membership`）を直接読んで継続を判定する。RECONに書くのは、購入者が分からない取引の割り当て（RECONの「割り当て」と同じ形）だけ。MANUSCRIPTのDB（`works`・`chapters`・`images`の`<章ID>:img`）は読むだけで、写しを作る。**どちらかのストア名・項目名・`DB_VERSION`を変えたら、BACKROOMも確かめる**。会員が見る閲覧ページは別のリポジトリ（非公開）で、`/api/admin/*`の形を変えるときは両方を同時に直す。
+BACKROOMは、RECONのDB（`sideops_recon`の`transactions`・`imports`・`readers`・`aliases`・`settings`の`membership`）を直接読んで継続を判定する。RECONには書かない（2026-12-30〜。ゲストの割り当ては RECON でする）。MANUSCRIPTのDB（`works`・`chapters`・`images`の`<章ID>:img`）は読むだけで、写しを作る。**どちらかのストア名・項目名・`DB_VERSION`を変えたら、BACKROOMも確かめる**。会員が見る閲覧ページは別のリポジトリ（非公開）で、`/api/admin/*`の形を変えるときは両方を同時に直す。
 
 ### PASTEUP → 書体の配信（Google Fonts）（2026-11-20〜）
 PASTEUPは、文字をキャンバスに描くため、書体（M PLUS Rounded 1c・Dela Gothic One・Yomogi・Yuji Syuku・Noto Serif JP）を Google Fonts から読み込む。読み込めないとき（オフライン）は端末の書体で描く（書き出しの前に最大5秒待つ）。書体のキー（`sans` `serif` `maru` `pop` `hand` `brush`、取り込んだ書体の `u:<id>`・`g:<Google の名前>`）は保存したスタイル（同期する）に入るので、キーの意味は変えない。取り込んだ Google の書体も、名前で fonts.googleapis.com から読み込む

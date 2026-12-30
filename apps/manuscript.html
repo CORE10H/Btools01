@@ -552,7 +552,23 @@
   .step-block.is-complete { border-color: var(--cyan); }
   .step-block.is-complete > .step-head { background: color-mix(in srgb, var(--cyan) 10%, transparent); }
 
-  .pub-row { display: grid; grid-template-columns: 1fr 170px; gap: 10px; }
+  .ch-pub { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 10px 12px; margin-top: 14px; border: 1px solid var(--line-soft); font-size: 12px; color: var(--text-dim); }
+  .ch-pub span { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+  details.redo { border: 1px solid var(--line-soft); padding: 7px 11px; } details.redo > summary { cursor: pointer; font-size: 11.5px; color: var(--text-dim); } details.redo[open] > summary { margin-bottom: 9px; } details.redo .prompt-wrap.is-shown { margin-top: 9px; }
+  /* 04 公開：公開分（2026-12-30） */
+  .u-segs { display: flex; flex-direction: column; } .u-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+  .u-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; width: 100%; min-width: 0; padding: 7px 11px; background: var(--bg-alt); border: 1px solid var(--line); border-left: 3px solid var(--line); color: var(--text); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+  .u-head b { overflow-wrap: anywhere; } .u-head.is-sel { border-color: var(--cyan); } .u-head.is-free { border-style: dashed; background: transparent; color: var(--text-faint); font-size: 11px; cursor: default; }
+  .u-st { font-size: 11px; color: var(--text-faint); overflow-wrap: anywhere; } .u-st.is-plan { color: var(--amber); } .u-st.is-done { color: var(--cyan); } .u-st.is-gone { color: var(--magenta); }
+  .u-ch { display: flex; gap: 10px; align-items: baseline; padding: 6px 11px; border-left: 3px solid var(--line-soft); font-size: 12px; } .u-ch.is-in { border-left-color: var(--amber); } .u-ch.is-pub { border-left-color: var(--cyan-dim); } .u-ch.is-sel { background: color-mix(in srgb, var(--cyan) 6%, transparent); }
+  .u-no { flex: none; color: var(--text-dim); } .u-ti { flex: 1; min-width: 0; overflow-wrap: anywhere; } .u-cs { flex: none; max-width: 45%; font-size: 11px; color: var(--text-faint); text-align: right; } .u-cs.is-done { color: var(--cyan); }
+  .u-gap { display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 0; background: none; border: none; color: var(--text-faint); font: inherit; font-size: 11px; cursor: pointer; } .u-gap::before, .u-gap::after { content: ''; flex: 1; border-top: 1px dashed var(--line); }
+  .u-gap:hover:not(:disabled) { color: var(--cyan); } .u-gap.is-cut { color: var(--amber); } .u-gap.is-cut::before, .u-gap.is-cut::after { border-top: 2px solid var(--amber); } .u-gap:disabled { color: var(--text-faint); cursor: default; } .u-gap:disabled::before, .u-gap:disabled::after { border-top: 2px solid var(--cyan-dim); }
+  .u-extra { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+  .u-box { padding: 11px 12px; border: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; gap: 9px; } .u-box .compose-row { width: 100%; } .u-box .field-hint { margin: 0; } .u-box .field-hint.is-warn { color: var(--amber); }
+  .u-rel { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; font-size: 13px; } .u-ok { color: var(--cyan); } .u-dim { font-size: 11.5px; color: var(--text-dim); } .u-link { font-size: 12px; color: var(--cyan); } .u-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .u-img { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .u-img select { flex: 1 1 12em; min-width: 0; } .u-img img { display: block; max-width: 160px; max-height: 120px; }
+  .so-tag { display: inline-flex; align-items: center; padding: 2px 10px; border: 1px solid color-mix(in srgb, var(--cyan) 45%, var(--line)); border-radius: 99px; background: transparent; color: var(--cyan); font: inherit; font-size: 11.5px; line-height: 1.7; cursor: pointer; white-space: nowrap; }
   .book-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
   .book-state { font-size: 11px; color: var(--text-faint); margin-right: auto; }
   .book-state.is-book { color: var(--cyan); }
@@ -594,10 +610,6 @@
   .tg-count { font-size: 11px; color: var(--text-faint); margin-left: 4px; }
   #tagNote:empty { display: none; }
   #tagNote .is-warn { color: var(--amber); }
-  .pub-tags { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--line-soft); background: var(--bg); }
-  .pt-label { font-size: 11px; font-weight: 700; color: var(--text-dim); flex-shrink: 0; }
-  .pt-text { flex: 1 1 12em; min-width: 0; font-size: 12px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pt-text.is-empty { color: var(--text-faint); }
   .editor-foot { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
   .editor-foot .spacer { flex: 1; }
 
@@ -758,7 +770,7 @@
     .hero-main { padding: 0 12px; }
     .ms-hero .edit-title-input { font-size: 20px; }
     .hn-label { flex-basis: 100%; }
-    .meta-row, .pub-row, .slot-row, .lore-top { grid-template-columns: 1fr; }
+    .meta-row, .slot-row, .lore-top { grid-template-columns: 1fr; }
     .lore-img-col .img-slot { max-width: 220px; } /* 狭い画面では画像を上に置き、幅いっぱいには広げない */
     /* 作品の数字：3つの箱は文字を小さく、章ごとの行は「名前・文字数」の下に帯 */
     .stat-sum { gap: 6px; }
@@ -800,6 +812,7 @@
 <link rel="stylesheet" href="sideops-look.css">
 <script src="sideops-theme-bridge.js"></script>
 <script src="sideops-frame.js"></script>
+<script src="sideops-release.js"></script>
 </head>
 <body>
 <div class="app-shell">
@@ -985,7 +998,7 @@
             <button type="button" class="mt-tab" role="tab" id="tabDesign" data-pane="design" aria-controls="paneDesign" aria-selected="false" tabindex="-1"><span class="mt-num" aria-hidden="true">01</span><span class="mt-txt"><span class="mt-name">設計</span><span class="mt-sub">ネタ・設定とプロット</span></span><span class="mt-state" id="tabStateDesign">まだ</span></button>
             <button type="button" class="mt-tab" role="tab" id="tabAssets" data-pane="assets" aria-controls="paneAssets" aria-selected="false" tabindex="-1"><span class="mt-num" aria-hidden="true">02</span><span class="mt-txt"><span class="mt-name">素材</span><span class="mt-sub">設定集・画像・概要</span></span><span class="mt-state" id="tabStateAssets">まだ</span></button>
             <button type="button" class="mt-tab" role="tab" id="tabText" data-pane="text" aria-controls="paneText" aria-selected="false" tabindex="-1"><span class="mt-num" aria-hidden="true">03</span><span class="mt-txt"><span class="mt-name">本文</span><span class="mt-sub" id="tabSubText">本文・完成</span></span><span class="mt-state" id="tabStateText">まだ</span></button>
-            <button type="button" class="mt-tab" role="tab" id="tabFinish" data-pane="finish" aria-controls="paneFinish" aria-selected="false" tabindex="-1"><span class="mt-num" aria-hidden="true">04</span><span class="mt-txt"><span class="mt-name">仕上げ</span><span class="mt-sub">点検・本棚・書き出し</span></span><span class="mt-state" id="tabStateFinish">まだ</span></button>
+            <button type="button" class="mt-tab" role="tab" id="tabFinish" data-pane="finish" aria-controls="paneFinish" aria-selected="false" tabindex="-1"><span class="mt-num" aria-hidden="true">04</span><span class="mt-txt"><span class="mt-name">公開</span><span class="mt-sub" id="tabSubFinish">分ける・点検・コピー</span></span><span class="mt-state" id="tabStateFinish">まだ</span></button>
           </div>
 
           <div class="ms-pane" id="paneDesign" data-pane="design" role="tabpanel" aria-labelledby="tabDesign">
@@ -1048,11 +1061,13 @@
                 <div class="field-label"><span class="grow">キービジュアルの画像生成プロンプト（③ で入ります・直接書いても可）</span><button type="button" class="undo-btn is-hidden" data-undo="kvPrompt"></button><button type="button" class="btn small" data-copy-el="wKvPrompt" data-copy-label="キービジュアルの画像生成プロンプト">コピー</button></div>
                 <textarea class="field-textarea" id="wKvPrompt" rows="4" placeholder="画像生成AIに貼るプロンプト"></textarea>
               </div>
+              <details class="redo"><summary>個別に作り直す</summary>
               <div class="compose-row ai-row">
                 <select class="field-select" id="tplSel_kv" aria-label="作品ビジュアル用テンプレート"></select>
                 <button type="button" class="btn" data-compose="kv">プロンプトを作る</button>
               </div>
               <div class="prompt-wrap" id="out_kv_wrap"><textarea class="field-textarea" id="out_kv" rows="5" readonly aria-label="作成したプロンプト"></textarea><button type="button" class="copy-btn" data-copy="kv">コピー</button></div>
+              </details>
               <div class="slot-row">
                 <div class="img-slot" data-slot="kv">
                   <div class="img-drop r34" tabindex="0" role="button" aria-label="表紙画像を登録"></div>
@@ -1070,11 +1085,13 @@
           <div class="step-block" id="stepSynopsis">
             <button type="button" class="step-head step-toggle" data-fold="synopsis" aria-expanded="false" aria-controls="foldSynopsis"><span class="step-num">6</span><span class="step-title">作品の概要</span><span class="step-hint">宣伝・紹介に使う文章。{{概要}} で差し込めます</span><span class="fold-sum" id="foldSum_synopsis"></span><span class="gt-arrow" aria-hidden="true">▼</span></button>
             <div class="step-body fold-body" id="foldSynopsis">
+              <details class="redo"><summary>個別に作り直す</summary>
               <div class="compose-row ai-row">
                 <select class="field-select" id="tplSel_synopsis" aria-label="作品の概要用テンプレート"></select>
                 <button type="button" class="btn primary" data-compose="synopsis">プロンプトを作る</button>
               </div>
               <div class="prompt-wrap" id="out_synopsis_wrap"><textarea class="field-textarea" id="out_synopsis" rows="5" readonly aria-label="作成したプロンプト"></textarea><button type="button" class="copy-btn" data-copy="synopsis">コピー</button></div>
+              </details>
               <div class="divider">
                 <div class="field-label"><span class="grow">作品の概要（AIの出力を貼り付け・直接編集も可）</span><button type="button" class="undo-btn is-hidden" data-undo="synopsis"></button><span id="cnt_synopsis"></span></div>
                 <textarea class="field-textarea" id="wSynopsis" rows="6" placeholder="作品の紹介文。販売ページの説明・SNSの投稿・あらすじ欄などに使います"></textarea>
@@ -1162,11 +1179,13 @@
                 <div class="field-label"><span class="grow">この章のタイトル画像の生成プロンプト（③ で入ります・直接書いても可）</span><button type="button" class="undo-btn is-hidden" data-undo="chImgPrompt"></button><button type="button" class="btn small" data-copy-el="chImgPrompt" data-copy-label="章のタイトル画像の生成プロンプト">コピー</button></div>
                 <textarea class="field-textarea" id="chImgPrompt" rows="4" placeholder="画像生成AIに貼るプロンプト"></textarea>
               </div>
+              <details class="redo"><summary>個別に作り直す</summary>
               <div class="compose-row ai-row">
                 <select class="field-select" id="tplSel_chimg" aria-label="章の画像用テンプレート"></select>
                 <button type="button" class="btn" data-compose="chimg">プロンプトを作る</button>
               </div>
               <div class="prompt-wrap" id="out_chimg_wrap"><textarea class="field-textarea" id="out_chimg" rows="5" readonly aria-label="作成したプロンプト"></textarea><button type="button" class="copy-btn" data-copy="chimg">コピー</button></div>
+              </details>
               <div class="img-slot" data-slot="chimg" style="max-width:520px">
                 <div class="img-drop r169" tabindex="0" role="button" aria-label="章の画像を登録"></div>
                 <div class="slot-foot"><span class="slot-label">この章の画像（横16:9）</span><button type="button" class="btn small" data-img-act="pick">選ぶ</button><button type="button" class="btn small danger" data-img-act="remove">外す</button></div>
@@ -1174,34 +1193,12 @@
             </div>
           </div>
 
-          <div class="step-block" id="stepPub">
-            <button type="button" class="step-head step-toggle" data-fold="pub" aria-expanded="false" aria-controls="foldPub"><span class="step-num">10</span><span class="step-title">この章の公開</span><span class="step-hint">note等で公開したら記録</span><span class="fold-sum" id="foldSum_pub"></span><span class="gt-arrow" aria-hidden="true">▼</span></button>
-            <div class="step-body fold-body" id="foldPub">
-              <div class="pub-row">
-                <div>
-                  <div class="field-label"><span>公開URL（任意）</span></div>
-                  <input type="url" class="field-input" id="chUrl" placeholder="https://note.com/..." maxlength="2000">
-                  <div class="field-error" id="chUrlErr">http:// または https:// で始まるURLを入力してください。</div>
-                  <div class="field-hint" id="chNoteId"></div>
-                </div>
-                <div>
-                  <div class="field-label"><span>公開日</span></div>
-                  <input type="date" class="field-input" id="chPubDate">
-                </div>
-              </div>
-              <!-- note には章ごとに出すので、ここでもタグをコピーできる（セットは「04 仕上げ」で選ぶ。2026-11-08） -->
-              <div class="pub-tags">
-                <span class="pt-label">ハッシュタグ</span>
-                <span class="pt-text" id="pubTagsText"></span>
-                <button type="button" class="btn small" id="copyTagsBtn2">タグをコピー</button>
-              </div>
-              <div><button type="button" class="btn small" id="chMdBtn">この章の本文を .md で書き出す</button></div>
-            </div>
-          </div>
+          <!-- この章の公開（2026-12-30 から見るだけ。公開は「04 公開」で、まとめて出す章ごとに記録する） -->
+          <div class="ch-pub" id="chPub"><span id="chPubText"></span><button type="button" class="btn small" id="chMdBtn">この章の本文を .md で書き出す</button><button type="button" class="btn small" id="chPubGo">「04 公開」へ</button></div>
 
           <!-- 要約：2026-10-12 から予備（今の流れでは使わない。AIのべりすと等で使うかもしれないので残す）。はじめはたたんである -->
           <div class="step-block" id="stepSummary">
-            <button type="button" class="step-head step-toggle" data-fold="summary" aria-expanded="false" aria-controls="foldSummary"><span class="step-num">11</span><span class="step-title">この章の要約（予備）</span><span class="step-hint">今の流れでは使いません。{{前章まで}} に使われます</span><span class="gt-arrow" aria-hidden="true">▼</span></button>
+            <button type="button" class="step-head step-toggle" data-fold="summary" aria-expanded="false" aria-controls="foldSummary"><span class="step-num">10</span><span class="step-title">この章の要約（予備）</span><span class="step-hint">今の流れでは使いません。{{前章まで}} に使われます</span><span class="gt-arrow" aria-hidden="true">▼</span></button>
             <div class="step-body fold-body" id="foldSummary">
               <div class="compose-row ai-row">
                 <select class="field-select" id="tplSel_summary" aria-label="要約用テンプレート"></select>
@@ -1220,18 +1217,27 @@
           </div><!-- /paneText -->
 
           <div class="ms-pane" id="paneFinish" data-pane="finish" role="tabpanel" aria-labelledby="tabFinish">
+          <!-- 公開分に分ける・その1本（2026-12-30）：公開先・日付・値段の持ち主は DONE MORE（公開の記録）。ここは章の分け方と、その場所に出す文章だけを持つ -->
+          <div class="step-block no-num" id="stepUnits">
+            <div class="step-head"><span class="step-title">公開分に分ける</span><span class="ck-sum" id="unitSum" hidden></span><span class="step-hint">章のあいだを押して区切ります。分け方は、公開するまで何度でも変えられます</span></div>
+            <div class="step-body"><div class="u-segs" id="unitSegs"></div><div class="u-quick" id="unitQuick"></div></div>
+          </div>
+          <div class="step-block no-num is-hidden" id="stepUnit">
+            <div class="step-head"><span class="step-title" id="unitTitle"></span><span class="step-hint" id="unitInfo"></span></div>
+            <div class="step-body">
+              <div><div class="field-label"><span>この1本の名前（作品名の後ろに付きます）</span></div><input type="text" class="field-input" id="uName" maxlength="40" list="unitNames"><datalist id="unitNames"><option value="前編"><option value="中編"><option value="後編"><option value="番外編"><option value="完全版"></datalist></div>
+              <div><div class="field-label"><span>どこに・いつ出すか</span></div><div class="u-box" id="uPlace"></div></div>
+              <div><div class="field-label"><span class="grow">キャッチコピー</span><button type="button" class="btn small" id="uCatchCopy">コピー</button></div><textarea class="field-textarea" id="uCatch" rows="2" maxlength="500"></textarea></div>
+              <div><div class="field-label"><span class="grow">煽り（宣伝の文章）</span><button type="button" class="btn small" id="uHypeCopy">コピー</button></div><textarea class="field-textarea" id="uHype" rows="3" maxlength="5000"></textarea></div>
+              <div><div class="field-label"><span class="grow">紹介文</span><button type="button" class="btn small" id="uLeadCopy">コピー</button></div><textarea class="field-textarea" id="uLead" rows="4" maxlength="20000"></textarea></div>
+              <div><div class="field-label"><span>使う画像</span></div><div class="u-img"><select class="field-select" id="uImg" aria-label="使う画像"></select><button type="button" class="btn small" id="uImgSave">画像を保存</button><div id="uImgPrev"></div></div></div>
+              <div class="u-acts"><button type="button" class="btn primary" id="uBodyCopy">この1本の本文をコピー</button><button type="button" class="btn" id="uBodyMd">.md で書き出す</button><button type="button" class="btn is-hidden" id="uOther">ほかの場所にも出す</button><button type="button" class="btn danger" id="uDrop">この公開分をやめる</button></div>
+            </div>
+          </div>
           <!-- 出す前の点検（2026-11-08。A）：本棚に登録する・公開する前に、抜けと消し忘れを一覧で見る。計算するだけで保存しない -->
           <div class="step-block no-num" id="stepCheck">
-            <div class="step-head"><span class="step-title">出す前の点検</span><span class="ck-sum" id="checkSum"></span><span class="step-hint">本棚に登録する・公開する前に、抜けと消し忘れを確かめます。「そこへ移動」で直す場所へ移ります</span></div>
+            <div class="step-head"><span class="step-title" id="checkTitle">出す前の点検</span><span class="ck-sum" id="checkSum"></span><span class="step-hint">本棚に登録する・公開する前に、抜けと消し忘れを確かめます。「そこへ移動」で直す場所へ移ります</span></div>
             <div class="step-body"><ul class="check-list" id="checkList"></ul></div>
-          </div>
-          <!-- 作品の数字（2026-11-08。B）：⑧ 本文の文字数（⑧ の欄の文字数と同じ数え方）・読み終える目安 -->
-          <div class="step-block no-num" id="stepStats">
-            <div class="step-head"><span class="step-title">作品の数字</span><span class="step-hint">⑧ 本文の文字数（空白・改行は数えません）と、読み終える目安（1分に500字で計算）</span></div>
-            <div class="step-body">
-              <div class="stat-sum" id="statSum"></div>
-              <div class="stat-chs" id="statChs"></div>
-            </div>
           </div>
           <!-- 公開用のハッシュタグ（2026-11-08）：セットはテンプレートの用途「ハッシュタグ」（ブランドごとに1つ）。作品は選ぶだけ。
                note のタグ欄に「貼り付け」るとまとめて入る（IME の辞書から変換すると、打ち込み扱いになって入らない） -->
@@ -1244,6 +1250,14 @@
               </div>
               <div class="tag-preview" id="tagPreview"></div>
               <div class="field-hint" id="tagNote"></div>
+            </div>
+          </div>
+          <!-- 作品の数字（2026-11-08。B）：⑧ 本文の文字数（⑧ の欄の文字数と同じ数え方）・読み終える目安 -->
+          <div class="step-block no-num" id="stepStats">
+            <div class="step-head"><span class="step-title">作品の数字</span><span class="step-hint">⑧ 本文の文字数（空白・改行は数えません）と、読み終える目安（1分に500字で計算）</span></div>
+            <div class="step-body">
+              <div class="stat-sum" id="statSum"></div>
+              <div class="stat-chs" id="statChs"></div>
             </div>
           </div>
           <div class="step-block no-num" id="stepBook">
@@ -1358,11 +1372,13 @@
         <div class="field-label"><span class="grow">画像生成プロンプト（③ で入ります・直接書いても可）</span><button type="button" class="undo-btn is-hidden" data-undo="loreImgPrompt"></button><button type="button" class="btn small" data-copy-el="loreImgPrompt" data-copy-label="画像生成プロンプト">コピー</button></div>
         <textarea class="field-textarea" id="loreImgPrompt" rows="4" placeholder="画像生成AIに貼るプロンプト"></textarea>
       </div>
+      <details class="redo"><summary>個別に作り直す</summary>
       <div class="compose-row ai-row">
         <select class="field-select" id="tplSel_loreimg" aria-label="設定画像用テンプレート"></select>
         <button type="button" class="btn" data-compose="loreimg">プロンプトを作る</button>
       </div>
       <div class="prompt-wrap" id="out_loreimg_wrap"><textarea class="field-textarea" id="out_loreimg" rows="5" readonly aria-label="作成したプロンプト"></textarea><button type="button" class="copy-btn" data-copy="loreimg">コピー</button></div>
+      </details>
     </div>
     <div class="modal-footer">
       <span class="left" id="loreSaveInd">入力は自動で保存されます</span>
@@ -1587,8 +1603,8 @@
      IndexedDB（IndexedDB実装パターン_仕様書 に準拠）
      DB: sideops_manuscript（v2）
        neta      : { id(nt_), body, tags[], genreId, createdAt, updatedAt }  … タイトルは 2026-10-10 になくした（あれば本文の1行目へ）
-       works     : { id(ms_), title, penName, series, netaIds[], plot, synopsis（作品の概要。2026-10-10〜）, kvPrompt（キービジュアルの画像生成プロンプト。2026-10-12〜）, tpl{}, isBook, bookAt, undo{}, createdAt, updatedAt }
-       chapters  : { id(ch_), workId, order, title, outline, body（以前の初稿。2026-10-12〜 画面からは外した）, summary, final, imgPrompt（タイトル画像の生成プロンプト。2026-10-12〜）, publishUrl, noteId, publishedAt, undo{}, createdAt, updatedAt }
+       works     : { id(ms_), title, penName, series, netaIds[], plot, synopsis（作品の概要。2026-10-10〜）, kvPrompt（キービジュアルの画像生成プロンプト。2026-10-12〜）, tpl{}, isBook, bookAt, units[]（公開分。2026-12-30〜。形は「04 公開」の所）, undo{}, createdAt, updatedAt }
+       chapters  : { id(ch_), workId, order, title, outline, body（以前の初稿。2026-10-12〜 画面からは外した）, summary, final, imgPrompt（タイトル画像の生成プロンプト。2026-10-12〜）, publishUrl・noteId・publishedAt（章ごとに公開を記録していたころの値。2026-12-30〜 書かない。公開分がない章だけ読む）, undo{}, createdAt, updatedAt }
        lore      : { id(lr_), workId, kind, name, body, imgPrompt（画像生成プロンプト。2026-10-12〜）, undo{}, createdAt, updatedAt }
        images    : { id(<所有者ID>:<枠>), ownerId, workId, slot(kv|cover|img), blob, type, name, w, h, updatedAt }
        templates : { id(tp_), kind, name, body, createdAt, updatedAt }
@@ -1740,6 +1756,8 @@
 
 # 設定とプロット
 {{プロット}}`;
+  // 2026-12-30：②に書いた設定が、③の説明で抜け落ちないように1行足した
+  const AST_BODY_V3 = AST_BODY_V2.replace('- 画像生成プロンプトは、そのまま', '- 「設定とプロット」に書いてある設定（人物・場所・アイテム・用語・その他）は、省略も要約もせず、すべてその項目の説明に移す\n- 画像生成プロンプトは、そのまま');
   const DEFAULT_TEMPLATES = [
     { kind: 'plot', name: '設定とプロット', body:
 `あなたは小説の構成作家です。以下のネタ帳をもとに、小説の設定とプロットを作ってください。
@@ -1808,7 +1826,7 @@
 {{プロット}}` },
     // 2026-10-12 に足した用途（3 素材をまとめて作る・7 本文を通しで頼む）。概要と同じく、IDと日時を固定にして同期で2つにならないようにする。
     // 「素材」の見出しの形（【作品紹介】【キービジュアル】【人物：名前】ほか設定集の5つ【第n章：章タイトル】、設定集の中は「説明：」「画像生成プロンプト：」）は、振り分け（parseAssets）が読む形と合わせてある
-    { kind: 'assets', name: AST_NAME_V2, fixedId: 'tp_20261012_000000_ast1', fixedAt: Date.UTC(2026, 9, 11, 15), body: AST_BODY_V2 },
+    { kind: 'assets', name: AST_NAME_V2, fixedId: 'tp_20261012_000000_ast1', fixedAt: Date.UTC(2026, 9, 11, 15), body: AST_BODY_V3 },
     { kind: 'serial', name: '本文を1章ずつ（「次の章もお願い」で続ける）', fixedId: 'tp_20261012_000000_ser1', fixedAt: Date.UTC(2026, 9, 11, 15), body:
 `以下の設定とプロットに沿って、小説の本文を書いてください。
 
@@ -1954,10 +1972,10 @@
     const months = new Map();
     const daily = { [curYm]: new Array(31).fill(0), [prevYm]: new Array(31).fill(0) };
     let waiting = 0, drafting = 0;
-    const live = new Set(works.map((w) => w.id));
+    const live = new Map(works.map((w) => [w.id, pubOf(w)])); // 公開日は公開の記録（DONE MORE）から。なければ章に残っている以前の公開日
     chapters.forEach((c) => {
       if (!live.has(c.workId)) return;
-      const d = /^\d{4}-\d{2}-\d{2}$/.test(c.publishedAt) ? c.publishedAt : '';
+      const pd = (live.get(c.workId).get(c.id) || {}).date || '', d = /^\d{4}-\d{2}-\d{2}$/.test(pd) ? pd : '';
       if (d) {
         const ym = d.slice(0, 7);
         if (ym >= oldest && ym <= curYm) months.set(ym, (months.get(ym) || 0) + 1);
@@ -2043,7 +2061,6 @@
   const chTabs = $('chTabs'), chLabel = $('chLabel'), chTitle = $('chTitle'), chMemo = $('chMemo'), chOutline = $('chOutline');
   const chBody = $('chBody'), chSummary = $('chSummary'), chFinal = $('chFinal');
   const chDoneBtn = $('chDoneBtn');
-  const chUrl = $('chUrl'), chUrlErr = $('chUrlErr'), chNoteId = $('chNoteId'), chPubDate = $('chPubDate');
   const bookBtn = $('bookBtn'), bookState = $('bookState'), readBookBtn = $('readBookBtn');
 
   const netaModal = $('netaModal'), netaBody = $('netaBody'), netaTags = $('netaTags'), netaUsage = $('netaUsage'), netaSaveInd = $('netaSaveInd');
@@ -2166,15 +2183,15 @@
     { key: 'neta', label: 'ネタ', w: 1 }, { key: 'plot', label: 'プロット', w: 1 }, { key: 'assets', label: '素材', w: 1 },
     { key: 'final', label: '本文', w: 2 }, { key: 'done', label: '完成', w: 2 }, { key: 'book', label: '本棚', w: 1 },
   ];
-  // 3 素材が済んだか：振り分け先（キービジュアル・章・設定集の画像生成プロンプト）のどれかが入っている
-  const assetsDone = (w, chs) => !!w.kvPrompt.trim() || chs.some((c) => c.imgPrompt.trim()) || loreOf(w.id).some((l) => l.imgPrompt.trim());
+  // 3 素材が済んだか：振り分け先（キービジュアル・章・設定集の画像生成プロンプト、設定集の説明）のどれかが入っている
+  const assetsDone = (w, chs) => !!w.kvPrompt.trim() || chs.some((c) => c.imgPrompt.trim()) || loreOf(w.id).some((l) => l.imgPrompt.trim() || l.body.trim());
   function progressOf(w) {
     const chs = chaptersOf(w.id); // order 順
     const n = chs.length;
     const fin = chs.filter((c) => c.final.trim()).length;
     const done = chs.filter((c) => c.done).length;
     const flag = {
-      neta: { done: w.netaIds.length > 0 },
+      neta: { done: w.netaIds.length > 0 || !!w.plot.trim() }, // 設定とプロットから書き始めたら、ネタの段も済み（2026-12-30）
       plot: { done: !!w.plot.trim() },
       assets: { done: assetsDone(w, chs) },
       final: { done: n > 0 && fin === n, part: fin > 0 && fin < n ? `${fin}/${n}` : '', ratio: n ? fin / n : 0 },
@@ -2198,6 +2215,11 @@
         final: no ? `第${no}章の本文を貼る` : '章を足して本文を貼る', done: `第${no}章を推敲して「完成」に`, book: '本棚に登録する',
       }[s.key];
       next = { text, ...t };
+      if (s.key === 'book') { // 出し終わるまでは、公開を先にすすめる（2026-12-30）
+        const u = sortedUnits(w).find((x) => !isPubUnit(x));
+        if (u) next = { text: `「${unitLabel(w, u)}」を公開する`, step: 'stepUnit', unit: u.id };
+        else if (pubOf(w).size < n) next = { text: '章を分けて公開する', step: 'stepUnits' };
+      }
     }
     return { steps, cur, next };
   }
@@ -2225,7 +2247,7 @@
     return days < 7 ? `${days}日前` : formatDateTime(t);
   }
   function bookPublishedAt(w) {
-    return chaptersOf(w.id).map((c) => c.publishedAt).filter(Boolean).sort().pop() || '';
+    return Array.from(pubOf(w).values(), (p) => p.date).filter(Boolean).sort().pop() || '';
   }
   function bookChars(w) { return chaptersOf(w.id).reduce((s, c) => s + countChars(c.final), 0); }
 
@@ -2453,6 +2475,14 @@
     if (!x || !validId(x.id)) return null;
     return { id: x.id, name: str(x.name, 60).trim(), note: str(x.note, 2000), order: typeof x.order === 'number' && isFinite(x.order) ? x.order : num(x.createdAt), pinned: x.pinned === true /* ピン止め（2026-11-13〜） */, createdAt: num(x.createdAt), updatedAt: num(x.updatedAt) };
   }
+  function normalizeUnits(list) {
+    const seen = new Set(), ids = (v) => (Array.isArray(v) ? Array.from(new Set(v.filter(validId))).slice(0, 500) : []);
+    return (Array.isArray(list) ? list : []).map((u) => {
+      if (!u || !validId(u.id) || seen.has(u.id)) return null; seen.add(u.id);
+      return { id: u.id, name: str(u.name, 40).trim(), chIds: ids(u.chIds), full: u.full === true, base: validId(u.base) ? u.base : '', relId: str(u.relId, 200), sub: typeof u.sub === 'string' ? u.sub.slice(0, 40) : null,
+        catchCopy: str(u.catchCopy, 500), hype: str(u.hype, 5000), lead: str(u.lead, 20000), imgId: str(u.imgId, 200), tagsTpl: validId(u.tagsTpl) ? u.tagsTpl : '', createdAt: num(u.createdAt) };
+    }).filter(Boolean).slice(0, 200);
+  }
   function normalizeWork(x) {
     if (!x || !validId(x.id)) return null;
     const tpl = {};
@@ -2461,7 +2491,7 @@
       id: x.id, title: str(x.title, 200), penName: str(x.penName, 60).trim(), series: str(x.series, 100).trim(),
       netaIds: Array.isArray(x.netaIds) ? Array.from(new Set(x.netaIds.filter(validId))).slice(0, 50) : [],
       plot: str(x.plot, 500000), synopsis: str(x.synopsis, 100000), kvPrompt: str(x.kvPrompt, 100000), tpl,
-      isBook: x.isBook === true, bookAt: typeof x.bookAt === 'number' ? x.bookAt : null,
+      isBook: x.isBook === true, bookAt: typeof x.bookAt === 'number' ? x.bookAt : null, units: normalizeUnits(x.units),
       undo: normalizeUndo(x.undo, WORK_UNDO),
       createdAt: num(x.createdAt), updatedAt: num(x.updatedAt),
     };
@@ -2508,9 +2538,12 @@
     db.onversionchange = () => { db.close(); showToast('DBが別のタブで更新されました。再読み込みしてください', true); };
     dbReady = true;
     await loadAll();
+    await loadRels();
     await seedTemplates();
     renderAll();
     updateBackupAlert();
+    if (panelItem) { const it = panelItem; panelItem = null; openFromPanel(it); }
+    if (window.parent !== window) window.parent.postMessage({ type: 'sideops:panel-ready', version: 1 }, location.origin && location.origin !== 'null' ? location.origin : '*');
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   }).catch((err) => {
     console.error('MANUSCRIPT用DBの初期化に失敗しました', err);
@@ -2582,7 +2615,18 @@
   // 手を加えていない V1 なら中身を入れ替え、手を加えていたらそのまま残して V2 を別のテンプレートとして足す。
   // どの端末でも同じ中身・同じ日時になるようにする（同期で食い違わない・2つにならない）
   const AST_V2_AT = Date.UTC(2026, 11, 16), AST2_ID = 'tp_20261216_000000_ast2';
-  async function migrateTemplates() {
+  async function migrateTemplates() { await migrateAstV2(); await migrateAstV3(); }
+  // 2026-12-30：手を加えていない V2 を V3（②の設定を省略しない）へ。手を加えたものはそのまま
+  const AST_V3_AT = Date.UTC(2026, 11, 30);
+  async function migrateAstV3() {
+    if (meta.astV3) return;
+    try {
+      for (const t of templates.filter((x) => x.kind === 'assets' && x.body === AST_BODY_V2)) { const nt = { ...t, body: AST_BODY_V3, updatedAt: Math.max(t.updatedAt, AST_V3_AT) }; await put(S.tpl, nt); Object.assign(t, nt); }
+      meta.astV3 = true;
+      await put(S.meta, { id: 'astV3', value: true });
+    } catch (err) { console.error('テンプレートの更新に失敗しました', err); }
+  }
+  async function migrateAstV2() {
     if (meta.astV2) return;
     try {
       const t = templates.find((x) => x.id === 'tp_20261012_000000_ast1');
@@ -2590,7 +2634,7 @@
         const nt = { ...t, name: t.name === AST_NAME_V1 ? AST_NAME_V2 : t.name, body: AST_BODY_V2, updatedAt: AST_V2_AT };
         await put(S.tpl, nt);
         Object.assign(t, nt);
-      } else if (t && t.body !== AST_BODY_V2 && !templates.some((x) => x.id === AST2_ID || x.body === AST_BODY_V2)) {
+      } else if (t && t.body !== AST_BODY_V2 && t.body !== AST_BODY_V3 && !templates.some((x) => x.id === AST2_ID || x.body === AST_BODY_V2)) {
         const nt = { id: AST2_ID, kind: 'assets', name: AST_NAME_V2, body: AST_BODY_V2, createdAt: AST_V2_AT, updatedAt: AST_V2_AT };
         await put(S.tpl, nt);
         templates.push(nt);
@@ -3748,7 +3792,7 @@
       const st = stageOf(w);
       const untitled = !w.title.trim();
       const chs = chaptersOf(w.id);
-      const p = progressOf(w);
+      const p = progressOf(w), pubN = pubOf(w).size;
       const bar = p.steps.map((s, i) => {
         const cls = s.done ? 'is-done' : [s.part ? 'is-part' : '', i === p.cur ? 'is-cur' : ''].join(' ').trim();
         return `<i class="${cls}" style="flex-grow:${s.w}${s.part ? `;--p:${Math.round(s.ratio * 100)}%` : ''}"></i>`;
@@ -3759,7 +3803,7 @@
         <span class="wr-thumb">${thumbImg || `<span class="wt-type" aria-hidden="true">${escapeHtml(untitled ? '？' : Array.from(w.title.trim())[0])}</span>`}</span>
         <span class="wr-main">
           <span class="wr-title${untitled ? ' is-untitled' : ''}">${escapeHtml(workDisplayTitle(w))}</span>
-          <span class="wr-meta">${w.penName ? `<span>${escapeHtml(w.penName)}</span>` : ''}${w.series ? `<span>${escapeHtml(w.series)}</span>` : ''}<span>${chs.length}章</span></span>
+          <span class="wr-meta">${w.penName ? `<span>${escapeHtml(w.penName)}</span>` : ''}${w.series ? `<span>${escapeHtml(w.series)}</span>` : ''}<span>${chs.length}章</span>${pubN ? `<span class="wr-pub">公開 ${pubN}／${chs.length}章</span>` : ''}</span>
           <span class="wr-prog" aria-hidden="true">${bar}</span>
           ${p.next ? `<span class="wr-next">${escapeHtml(p.next.text)}</span>` : ''}
           ${ago ? `<span class="wr-upd">更新 ${escapeHtml(ago)}</span>` : ''}
@@ -3855,10 +3899,11 @@
     const nCh = chapters.filter((c) => ids.has(c.workId)).length;
     const nLore = loreList.filter((l) => ids.has(l.workId)).length;
     const nImg = Array.from(images.values()).filter((r) => ids.has(r.workId)).length;
+    const relN = rels.filter((r) => r.src && ids.has(r.src.workId)).length;
     return [`・${nCh}章分の本文、設定集${nLore}件、画像${nImg}枚もすべて消えます`,
       '・元に戻せません（ゴミ箱はありません）',
       '・同期を使っている場合は、次の同期でほかの端末からも消えます',
-      '・元にしたネタは残ります'];
+      '・元にしたネタは残ります', ...(relN ? [`・公開の記録が${relN}件あります。記録は DONE MORE に残ります（予定をやめるときは、DONE MORE で消してください）`] : [])];
   }
   $('worksSelectBtn').addEventListener('click', enterWorksSelect);
   $('worksSelExitBtn').addEventListener('click', exitWorksSelect);
@@ -3883,7 +3928,7 @@
   }
   async function createWork(netaIds) {
     const now = Date.now();
-    const w = { id: genId('ms'), title: '', penName: '', series: '', netaIds: netaIds.slice(), plot: '', synopsis: '', kvPrompt: '', tpl: {}, isBook: false, bookAt: null, undo: {}, createdAt: now, updatedAt: now };
+    const w = { id: genId('ms'), title: '', penName: '', series: '', netaIds: netaIds.slice(), plot: '', synopsis: '', kvPrompt: '', tpl: {}, isBook: false, bookAt: null, units: [], undo: {}, createdAt: now, updatedAt: now };
     const ch = newChapter(w.id, 1);
     try {
       await put(S.works, w);
@@ -4123,9 +4168,6 @@
       ch.summary = chSummary.value;
       ch.final = chFinal.value;
       ch.imgPrompt = chImgPrompt.value;
-      ch.publishUrl = chUrl.value.trim().slice(0, 2000);
-      ch.noteId = extractNoteId(ch.publishUrl);
-      ch.publishedAt = dateOnly(chPubDate.value);
     }
   }
 
@@ -4166,6 +4208,7 @@
     setChGear(false); hideNetaPeek();
     const w = getWork(currentWorkId);
     await workSaver.flush();
+    if (w) await pushUnitTitles(w); // 作品名を変えていたら、公開の記録へ
     if (w && isWorkBlank(w)) await deleteWorkCascade(w); // 何も入力しないまま離れた作品は残さない
     findUndo = null; // 置換の取り消しは、その作品を開いている間だけ
     currentWorkId = null; currentChapterId = null;
@@ -4173,7 +4216,7 @@
     updateBackupAlert();
   }
   function isWorkBlank(w) {
-    if (w.title.trim() || w.plot.trim() || w.synopsis.trim() || w.kvPrompt.trim() || w.penName || w.series || w.netaIds.length || w.isBook) return false;
+    if (w.title.trim() || w.plot.trim() || w.synopsis.trim() || w.kvPrompt.trim() || w.penName || w.series || w.netaIds.length || w.isBook || w.units.length) return false;
     if (loreOf(w.id).length) return false;
     if (Array.from(images.values()).some((r) => r.workId === w.id)) return false;
     return chaptersOf(w.id).every((c) => !c.title.trim() && !c.memo.trim() &&!c.outline.trim() && !c.body.trim() && !c.summary.trim() && !c.final.trim() && !c.imgPrompt.trim() && !c.publishUrl);
@@ -4204,15 +4247,12 @@
   // 章のメモは書いた分だけ伸ばす（最初は1行）
   function autoGrowMemo() { chMemo.style.height = 'auto'; chMemo.style.height = Math.max(30, chMemo.scrollHeight + 2) + 'px'; }
   chMemo.addEventListener('input', () => { autoGrowMemo(); renderChapterTabs(); });
-  [wTitle, wPen, wSeries, wPlot, wSynopsis, wKvPrompt, chTitle, chMemo, chOutline, chBody, chSummary, chFinal, chImgPrompt, chUrl, chPubDate].forEach((el) => {
+  [wTitle, wPen, wSeries, wPlot, wSynopsis, wKvPrompt, chTitle, chMemo, chOutline, chBody, chSummary, chFinal, chImgPrompt].forEach((el) => {
     el.addEventListener('input', () => { workSaver.schedule(); updateWorkState(); });
     el.addEventListener('change', () => { workSaver.flush(); });
   });
   chTitle.addEventListener('input', renderChapterTabs);
-  chUrl.addEventListener('input', () => {
-    // 公開URLを入れた時点で公開日が空なら今日を入れておく（後から変更可）
-    if (isValidUrl(chUrl.value) && !chPubDate.value) { chPubDate.value = todayStr(); workSaver.schedule(); updateWorkState(); }
-  });
+  wTitle.addEventListener('change', async () => { const w = getWork(currentWorkId); if (!w || !w.units.length) return; await workSaver.flush(); await pushUnitTitles(w); renderFinishIfOpen(); }); // 作品名 → 公開の記録（DONE MORE）へ
   KIND_ORDER.forEach((k) => { const s = $('tplSel_' + k); if (s) s.addEventListener('change', () => { if (k === 'loreimg') loreSaver.schedule(); else workSaver.schedule(); }); });
 
   function populateTplSelect(kind, selectedId) {
@@ -4234,7 +4274,7 @@
     const cnt = (id, v) => { $(id).textContent = v ? countChars(v).toLocaleString() + '字' : ''; };
     cnt('cnt_plot', w.plot); cnt('cnt_synopsis', w.synopsis);
     cnt('cnt_body', ch ? ch.body : ''); cnt('cnt_summary', ch ? ch.summary : ''); cnt('cnt_final', ch ? ch.final : '');
-    $('stepNeta').classList.toggle('is-done', w.netaIds.length > 0);
+    $('stepNeta').classList.toggle('is-done', w.netaIds.length > 0 || !!w.plot.trim());
     $('stepPlot').classList.toggle('is-done', !!w.plot.trim());
     $('stepLore').classList.toggle('is-done', loreOf(w.id).length > 0);
     $('stepVisual').classList.toggle('is-done', images.has(imgId(w.id, 'kv')) || images.has(imgId(w.id, 'cover')));
@@ -4251,11 +4291,9 @@
     chDoneBtn.textContent = isDone ? '完成' : '推敲中';
     $('stepFinal').classList.toggle('is-complete', isDone);
     $('stepChImg').classList.toggle('is-done', !!(ch && images.has(imgId(ch.id, 'img'))));
-    $('stepPub').classList.toggle('is-done', !!(ch && ch.publishUrl && isValidUrl(ch.publishUrl)));
-
     if (ch) {
-      chUrlErr.classList.toggle('is-shown', !!ch.publishUrl && !isValidUrl(ch.publishUrl));
-      chNoteId.textContent = ch.noteId ? `note記事ID：${ch.noteId}` : (ch.publishUrl && isValidUrl(ch.publishUrl) ? 'note記事のURLではないため、記事IDは記録されません' : '');
+      const us = w.units.filter((u) => unitChs(w, u).includes(ch)), old = !us.length && pubOf(w).get(ch.id);
+      $('chPubText').textContent = 'この章の公開：' + (us.length ? us.map((u) => { const r = relOf(u); return `「${unitLabel(w, u)}」${r ? `${SR.placeOf(r)} ${SR.stateText(r)}` : '公開先はまだ'}`; }).join('、') : old ? (old.date ? formatDay(old.date) : '日付なし') + '（以前の記録）' : 'まだ');
     }
     refreshUndoButtons();
     renderFoldSums(w, ch);
@@ -4298,11 +4336,11 @@
   }
 
   /* ---- 工程タブ（2026-11 改善3段目）：01 設計／02 素材／03 本文／04 仕上げ ----
-     1画面に出すのは選んだタブの中身だけ（中身は隠すだけで消さないので、切り替えても入力は失われない）。
+     1画面に出すのは選んだタブの中身だけ（04 は 2026-12-30 に「仕上げ」から「公開」へ。中身は隠すだけで消さないので、切り替えても入力は失われない）。
      開いたときは「次にやること」があるタブ。ページを開いている間は、作品ごとに最後に見ていたタブを覚える
      （メモリだけ。localStorage・同期には残さない＝端末の間で食い違わない）。履歴（pushState・#）は使わない */
   const TABS = ['design', 'assets', 'text', 'finish'];
-  const TAB_NAME = { design: '01 設計', assets: '02 素材', text: '03 本文', finish: '04 仕上げ' };
+  const TAB_NAME = { design: '01 設計', assets: '02 素材', text: '03 本文', finish: '04 公開' };
   const TAB_ID = { design: 'Design', assets: 'Assets', text: 'Text', finish: 'Finish' };
   let currentTab = 'design';
   const lastTabOf = new Map(); // 作品ID → 最後に見ていたタブ
@@ -4318,6 +4356,8 @@
       text: [p.steps[4].done, curKey === 'final' || curKey === 'done'],
       finish: [!!w.isBook, curKey === 'book'],
     };
+    const pubN = w.units.filter(isPubUnit).length;
+    $('tabSubFinish').textContent = w.units.length ? `公開 ${pubN}/${w.units.length}本` : '分ける・点検・コピー';
     TABS.forEach((k) => {
       const [isDone, isCur] = st[k];
       const b = $('tab' + TAB_ID[k]);
@@ -4376,6 +4416,7 @@
     if (currentWorkId !== w.id) return; // 待っている間に作品を閉じた
     const el = $(t.step);
     if (!el) return;
+    if (t.unit) { unitSelOf.set(w.id, t.unit); if (currentTab === 'finish') renderFinish(w); }
     const tab = tabOfEl(el);
     if (tab && tab !== currentTab) await showTab(tab, { noFlush: true, scroll: false });
     if (t.chapterId && t.chapterId !== currentChapterId && getChapter(t.chapterId)) await selectChapter(t.chapterId);
@@ -4390,7 +4431,7 @@
       const tabsH = $('msTabs').getBoundingClientRect().height; // 上に残るタブの下に出す
       sc.scrollTop += el.getBoundingClientRect().top - sc.getBoundingClientRect().top - tabsH - 12;
     }
-    const f = (t.focus && $(t.focus)) || (t.focusSel && el.querySelector(t.focusSel)) || el.querySelector('[data-compose]') || el.querySelector('textarea, input, select, button');
+    const f = (t.focus && $(t.focus)) || (t.step === 'stepSynopsis' && wSynopsis) || (t.focusSel && el.querySelector(t.focusSel)) || el.querySelector('[data-compose]') || el.querySelector('textarea, input, select, button');
     if (f) f.focus({ preventScroll: true });
   }
   $('heroNextBtn').addEventListener('click', () => goToStep(heroNextTarget));
@@ -4402,21 +4443,27 @@
   const READ_CHARS_PER_MIN = 500; // 読み終える目安：1分に500字
   let checkItems = [];
   function renderFinish(w) {
-    const chs = chaptersOf(w.id);
-    const no = (c) => `第${chs.indexOf(c) + 1}章`;
+    const all = chaptersOf(w.id), unit = curUnit(w);
+    renderUnits(w); renderUnit(w); renderTags(w);
+    const chs = unit ? unitChs(w, unit) : all; // 公開分を選んでいれば、その1本の章だけを点検する（2026-12-30）
+    $('checkTitle').textContent = unit ? `「${unitLabel(w, unit)}」を出す前の点検` : '出す前の点検';
+    const no = (c) => `第${all.indexOf(c) + 1}章`;
     const names = (list) => list.slice(0, 3).map(no).join('・') + (list.length > 3 ? ` ほか${list.length - 3}章` : '');
     const items = [];
     const add = (key, name, state, detail, target) => items.push({ key, name, state, detail, target });
     const title = w.title.trim(), pen = (w.penName || '').trim();
     add('title', '作品タイトル', title ? 'ok' : 'ng', title ? `「${title}」` : 'まだありません（本棚に登録するには必要です）', { step: 'workHero', focus: 'wTitle' });
     add('pen', '名義', pen ? 'ok' : 'ng', pen || 'まだありません', { step: 'workHero', focus: 'wPen' });
-    add('synopsis', '⑥ 作品の概要', w.synopsis.trim() ? 'ok' : 'ng', w.synopsis.trim() ? `${countChars(w.synopsis).toLocaleString()}字` : 'まだありません（販売ページ・紹介に使います）', { step: 'stepSynopsis', focus: 'wSynopsis' });
+    if (unit) { const r = relOf(unit); add('place', '公開先', r ? 'ok' : 'ng', r ? `${SR.placeOf(r)}・${SR.stateText(r)}` : 'まだ決めていません', { step: 'stepUnit', focusSel: '#uPlace .btn' }); }
+    if (unit && unit.lead.trim()) add('synopsis', '紹介文', 'ok', `${countChars(unit.lead).toLocaleString()}字`, { step: 'stepUnit', focus: 'uLead' });
+    else add('synopsis', '⑥ 作品の概要', w.synopsis.trim() ? 'ok' : 'ng', w.synopsis.trim() ? `${countChars(w.synopsis).toLocaleString()}字` : 'まだありません（販売ページ・紹介に使います）', { step: 'stepSynopsis', focus: 'wSynopsis' });
     const hasKv = images.has(imgId(w.id, 'kv')), hasCover = images.has(imgId(w.id, 'cover'));
     add('cover', '⑤ 表紙（縦3:4）', hasKv ? 'ok' : 'ng', hasKv ? '登録済み' : hasCover ? 'まだありません（本棚ではカバーで代わりにします）' : 'まだありません（本棚では題名だけの表紙になります）', { step: 'stepVisual', focusSel: '.img-slot[data-slot="kv"] [data-img-act="pick"]' });
+    if (!chs.length) { checkItems = items; }
     const noText = chs.filter((c) => !c.final.trim());
-    add('final', '⑧ 全章の本文', noText.length ? 'ng' : 'ok', noText.length ? `${names(noText)}の本文がまだです` : `${chs.length}章とも本文があります`, noText.length ? { step: 'stepFinal', chapterId: noText[0].id, focus: 'chFinal' } : { step: 'stepFinal', focus: 'chFinal' });
+    add('final', unit ? '⑧ 本文' : '⑧ 全章の本文', noText.length ? 'ng' : 'ok', noText.length ? `${names(noText)}の本文がまだです` : `${chs.length}章とも本文があります`, noText.length ? { step: 'stepFinal', chapterId: noText[0].id, focus: 'chFinal' } : { step: 'stepFinal', focus: 'chFinal' });
     const notDone = chs.filter((c) => !c.done);
-    add('done', '全章を「完成」に', notDone.length ? 'ng' : 'ok', notDone.length ? `${names(notDone)}が「推敲中」です` : `${chs.length}章とも完成です`, notDone.length ? { step: 'stepFinal', chapterId: notDone[0].id, focus: 'chDoneBtn' } : { step: 'stepFinal', focus: 'chDoneBtn' });
+    add('done', unit ? '章を「完成」に' : '全章を「完成」に', notDone.length ? 'ng' : 'ok', notDone.length ? `${names(notDone)}が「推敲中」です` : `${chs.length}章とも完成です`, notDone.length ? { step: 'stepFinal', chapterId: notDone[0].id, focus: 'chDoneBtn' } : { step: 'stepFinal', focus: 'chDoneBtn' });
     const left = chs.map((c) => ({ c, list: annotList(c.final) })).filter((x) => x.list.length);
     const nAll = left.reduce((s, x) => s + x.list.length, 0);
     const nPw = left.reduce((s, x) => s + x.list.filter((a) => annotKind(a) === 'pw').length, 0);
@@ -4437,14 +4484,14 @@
       + `<span class="ck-main"><span class="ck-name">${escapeHtml(x.name)}</span><span class="ck-detail">${escapeHtml(x.detail)}</span></span>`
       + (x.state === 'ok' ? '' : `<button type="button" class="btn small" data-ck="${i}">そこへ移動 →</button>`) + '</li>').join('');
     // 作品の数字
-    const per = chs.map((c) => ({ c, n: countChars(c.final) }));
+    const per = all.map((c) => ({ c, n: countChars(c.final) }));
     const total = per.reduce((s, x) => s + x.n, 0);
     const withText = per.filter((x) => x.n > 0).length;
     const max = Math.max(1, ...per.map((x) => x.n));
     const mins = Math.ceil(total / READ_CHARS_PER_MIN);
     const minsText = mins < 60 ? `約${mins}<small>分</small>` : `約${Math.floor(mins / 60)}<small>時間</small>${mins % 60 ? `${mins % 60}<small>分</small>` : ''}`;
     const box = (label, val, sub) => `<div class="st-box"><span class="st-label">${label}</span><span class="st-val">${val}</span><span class="st-sub">${sub}</span></div>`;
-    $('statSum').innerHTML = box('本文の合計', `${total.toLocaleString()}<small>字</small>`, `${chs.length}章のうち本文あり ${withText}章`)
+    $('statSum').innerHTML = box('本文の合計', `${total.toLocaleString()}<small>字</small>`, `${all.length}章のうち本文あり ${withText}章`)
       + box('読み終える目安', total ? minsText : '—', total ? `1分に${READ_CHARS_PER_MIN}字で計算` : '本文がまだありません')
       + box('1章の平均', withText ? `${Math.round(total / withText).toLocaleString()}<small>字</small>` : '—', '本文のある章で計算');
     $('statChs').innerHTML = per.map((x, i) => `<button type="button" class="sc-row${x.n ? '' : ' is-empty'}" data-id="${escapeHtml(x.c.id)}" title="この章の本文へ">`
@@ -4494,6 +4541,7 @@
   const isTagsTpl = (id) => { const t = id && getTpl(id); return !!(t && t.kind === 'tags'); };
   // この作品で使うセット：選んだもの → 同じ名義のほかの作品で最後に選んだもの → 最初のセット
   function tagsTplOf(w) {
+    const u = curUnit(w); if (u && isTagsTpl(u.tagsTpl)) return { id: u.tagsTpl, from: 'picked' }; // その公開分で選んだもの
     if (isTagsTpl(w.tpl.tags)) return { id: w.tpl.tags, from: 'picked' };
     const pen = (w.penName || '').trim();
     if (pen) {
@@ -4519,16 +4567,14 @@
     if (tagsCurrent.missing.length) notes.push(`<span class="is-warn">${tagsCurrent.missing.map((k) => `{{${k}}}`).join('・')} は${tagsCurrent.missing.length > 1 ? 'どれも' : ''}空なので入れていません</span>`);
     notes.push('note では、タグ欄に貼り付け（Ctrl+V・長押しの「貼り付け」）で入れてください。IME の辞書からの変換では、まとめて入りません');
     $('tagNote').innerHTML = notes.join('<br>');
-    const pt = $('pubTagsText');
-    pt.textContent = n ? tagsCurrent.text : 'タグがありません（「04 仕上げ」でセットを選びます）';
-    pt.classList.toggle('is-empty', !n);
-    pt.title = n ? tagsCurrent.text : '';
-    $('copyTagsBtn').disabled = !n; $('copyTagsBtn2').disabled = !n;
+    $('copyTagsBtn').disabled = !n;
   }
   $('tplSel_tags').addEventListener('change', () => {
     const w = getWork(currentWorkId);
     if (!w || !isTagsTpl($('tplSel_tags').value)) return;
-    w.tpl.tags = $('tplSel_tags').value; // 選び直したときだけ覚える
+    const v = $('tplSel_tags').value, u = curUnit(w); // 選び直したときだけ覚える。公開分があれば、その1本に（作品にも、まだなければ）
+    if (u) u.tagsTpl = v;
+    if (!u || !isTagsTpl(w.tpl.tags)) w.tpl.tags = v;
     workSaver.schedule();
     renderTags(w);
   });
@@ -4541,7 +4587,313 @@
     if (await copyText(tagsCurrent.text, btn)) showToast(`タグを${tagsCurrent.tags.length}個コピーしました。note のタグ欄に貼り付けてください`);
   }
   $('copyTagsBtn').addEventListener('click', (e) => copyTags(e.currentTarget));
-  $('copyTagsBtn2').addEventListener('click', (e) => copyTags(e.currentTarget));
+  /* =====================================================================
+     04 公開：公開分（2026-12-30）
+     公開分＝「どの章をまとめて1本として出すか」。1つの公開分は、公開先1か所に出す1本（公開の記録1件）。作品の units に持つ：
+       { id(un_), name（空なら自動の名前）, chIds[], full（全章で1本）, base（ほかの場所にも出すときの、もとの公開分）,
+         relId（公開の記録の id）, sub（公開した時点の名前。null＝まだ）, catchCopy, hype, lead, imgId, tagsTpl, createdAt }
+     持ち主：章の分け方・タグ・紹介文などは MANUSCRIPT。どこに・いつ・いくらで・公開したかは DONE MORE（公開の記録）。
+       ここに出すのは読んだものだけで、作品のデータには写さない。記入窓（sideops-release.js）を開いて DONE MORE に記録する
+     一方通行：作品名・公開分の名前 → 公開の記録（SORelease.pushTitles）
+  ===================================================================== */
+  const SR = window.SORelease;
+  let rels = [], relsOk = false, dmProjects = [];
+  async function loadRels() {
+    try { rels = (await SR.read()).works; relsOk = true; } catch (err) { console.error('公開の記録を読めませんでした', err); relsOk = false; }
+    try { dmProjects = ((await SR.peek('sideops_donemore', 'projects')) || []).filter((p) => p && p.id && p.name).map((p) => ({ id: p.id, name: p.name })); } catch (err) { console.error(err); dmProjects = []; }
+  }
+  const relOf = (u) => (u.relId && rels.find((r) => r.id === u.relId)) || rels.find((r) => r.src && r.src.unitId === u.id) || null;
+  const isPubUnit = (u) => { const r = relOf(u); return !!r && r.status === 'done'; };
+  const unitOf = (w, id) => w.units.find((u) => u.id === id) || null;
+  const mainUnits = (w) => w.units.filter((u) => !u.full && !u.base); // 区切り線で分けるもの（1つの章は1つだけに入る）
+  function unitChs(w, u) {
+    const all = chaptersOf(w.id);
+    if (u.sub === null || !u.chIds.length) { // 公開した後は、その時点の章のまま
+      if (u.full) return all;
+      const b = u.base && unitOf(w, u.base); if (b) return unitChs(w, b);
+    }
+    const set = new Set(u.chIds); return all.filter((c) => set.has(c.id));
+  }
+  const ownerOf = (w, chId) => mainUnits(w).find((u) => u.chIds.includes(chId)) || null;
+  const lockedUnit = (w, u) => isPubUnit(u) || w.units.some((x) => x.base === u.id && isPubUnit(x));
+  function autoUnitName(w, u) {
+    const all = chaptersOf(w.id), list = unitChs(w, u), no = list.map((c) => all.indexOf(c) + 1);
+    if (u.full) return mainUnits(w).length ? '完全版' : '';
+    if (!no.length || no.length === all.length) return '';
+    if (no.length === 1) return `第${no[0]}章`;
+    return no[no.length - 1] - no[0] === no.length - 1 ? `第${no[0]}〜${no[no.length - 1]}章` : `第${no.slice(0, 6).join('・')}${no.length > 6 ? 'ほか' : ''}章`;
+  }
+  const unitName = (w, u) => u.name || (u.sub !== null ? u.sub : autoUnitName(w, u));
+  const unitLabel = (w, u) => unitName(w, u) || '全章';
+  // 章ごとの公開（もとは章の公開URL・公開日。公開分ができてからは公開の記録から）：章の id → { date, url }。早いほうを出す
+  function pubOf(w) {
+    const m = new Map();
+    w.units.forEach((u) => { const r = relOf(u); if (!r || r.status !== 'done') return; const date = r.date || r.ym + '-01'; unitChs(w, u).forEach((c) => { const o = m.get(c.id); if (!o || date < o.date) m.set(c.id, { date, url: r.url || (o && o.url) || '' }); else if (!o.url && r.url) o.url = r.url; }); });
+    chaptersOf(w.id).forEach((c) => { if (!m.has(c.id) && (c.publishedAt || (c.publishUrl && isValidUrl(c.publishUrl)))) m.set(c.id, { date: c.publishedAt, url: c.publishUrl, old: true }); });
+    return m;
+  }
+
+  const unitSelOf = new Map(); // 作品 → 選んでいる公開分（その場だけ。保存しない）
+  function curUnit(w) {
+    if (!w || !w.units.length) return null;
+    const order = sortedUnits(w);
+    return unitOf(w, unitSelOf.get(w.id)) || order.find((u) => !isPubUnit(u)) || order[order.length - 1];
+  }
+  function sortedUnits(w) {
+    const all = chaptersOf(w.id), at = (u) => { const l = unitChs(w, u); return (u.full ? 1e6 : u.base ? 1e3 : 0) + (l.length ? all.indexOf(l[0]) : 999); };
+    return w.units.slice().sort((a, b) => at(a) - at(b) || a.createdAt - b.createdAt);
+  }
+  const newUnit = (o) => ({ id: genId('un'), name: '', chIds: [], full: false, base: '', relId: '', sub: null, catchCopy: '', hype: '', lead: '', imgId: '', tagsTpl: '', createdAt: Date.now(), ...o });
+  const unitTag = (u) => {
+    const r = relOf(u);
+    if (r) { const t = SR.stateText(r); return `<span class="u-st ${r.status === 'done' ? 'is-done' : 'is-plan'}">${escapeHtml(SR.placeOf(r))} ${escapeHtml(t)}</span>`; }
+    return u.relId && relsOk ? '<span class="u-st is-gone">記録が消えています</span>' : '<span class="u-st">公開先はまだ</span>';
+  };
+  // よそのアプリが持ち主のデータへ移る（本体の Stage で開いてもらう）。単独で開いているときは、その場の記入窓で出す
+  function openOwner(app, item) {
+    if (window.parent === window) return false;
+    window.parent.postMessage({ type: 'sideops:open-item', version: 1, app, item }, location.origin && location.origin !== 'null' ? location.origin : '*');
+    return true;
+  }
+  // 作品名・公開分の名前を、つながっている記録へ写す（変わったものだけ）
+  async function pushUnitTitles(w) {
+    if (!relsOk || !w || !w.title.trim()) return;
+    const list = w.units.map((u) => [u, relOf(u)]).filter(([, r]) => r && r.src).map(([u, r]) => ({ relId: r.id, title: w.title.trim().slice(0, 80), sub: unitName(w, u) }));
+    if (!list.length) return;
+    try { if (await SR.pushTitles(list)) await loadRels(); } catch (err) { console.error('公開の記録の題名を直せませんでした', err); showToast('DONE MORE の公開の記録の題名を直せませんでした。もう一度開くと、やり直します', true); }
+  }
+  // 公開した・公開前に戻した、を公開分に映す（DONE MORE の側でしたことも、ここで拾う）。変えたら true
+  function settleUnits(w) {
+    let hit = false;
+    w.units.forEach((u) => {
+      const r = relOf(u); if (!r) return;
+      if (u.relId !== r.id) { u.relId = r.id; hit = true; }
+      if (r.status === 'done' && u.sub === null) { const ids = unitChs(w, u).map((c) => c.id), n = unitName(w, u); u.chIds = ids; u.sub = n; hit = true; }
+      else if (r.status !== 'done' && u.sub !== null) { if (!u.name && u.sub !== autoUnitName(w, { ...u, sub: null })) u.name = u.sub; u.sub = null; hit = true; }
+    });
+    return hit;
+  }
+  async function unitsChanged(w, toast) {
+    syncFromForm(); workSaver.schedule(); await workSaver.flush();
+    await pushUnitTitles(w);
+    if (currentWorkId !== w.id) return;
+    updateWorkState(); renderFinish(w);
+    if (toast) showToast(toast);
+  }
+  // 公開分をなくす前に、つながっている記録をどうするか聞く。ここから入れた予定は消し、ほかの記録はつながりだけ切る
+  async function releaseUnits(w, list, what) {
+    const own = [], other = [];
+    list.forEach((u) => { const r = relOf(u); if (r) (r.id.startsWith('ms_' + u.id) && r.status !== 'done' && !r.taskId ? own : other).push(r); });
+    const texts = list.filter((u) => u.catchCopy || u.hype || u.lead).length;
+    if (own.length || other.length || texts) {
+      const lines = [what];
+      own.forEach((r) => lines.push(`・DONE MORE の予定「${SR.fullTitle(r)}」（${SR.placeOf(r)}・${SR.stateText(r)}）も消えます`));
+      other.forEach((r) => lines.push(`・DONE MORE の記録「${SR.fullTitle(r)}」は残り、この原稿とのつながりだけ切れます`));
+      if (texts) lines.push('・書いてあるキャッチコピー・煽り・紹介文も消えます');
+      if (!(await ask(lines.join('\n'), { ok: '続ける', danger: true }))) return false;
+    }
+    try { for (const r of own) await SR.remove(r.id); for (const r of other) await SR.unbind(r.id); await loadRels(); }
+    catch (err) { console.error(err); showToast('DONE MORE の記録を直せなかったので、何も変えていません', true); await loadRels(); return false; }
+    return true;
+  }
+  // 公開分を消す。「ほかの場所にも出す」のもとなら、残ったほうの1つを、もとにする
+  function dropUnit(w, u) {
+    const kids = w.units.filter((x) => x.base === u.id);
+    if (kids.length) { const [k, ...rest] = kids; if (!k.chIds.length || k.sub === null) k.chIds = u.chIds.slice(); k.base = ''; rest.forEach((x) => { x.base = k.id; }); }
+    w.units = w.units.filter((x) => x !== u);
+  }
+  let unitBusy = false;
+  async function unitDo(fn) {
+    const w = getWork(currentWorkId); if (!w || unitBusy) return;
+    if (!relsOk) { showToast('公開の記録（DONE MORE）を読めていないので、変えられません。開き直してください', true); return; }
+    unitBusy = true; try { await loadRels(); settleUnits(w); await fn(w); } catch (err) { console.error(err); showToast('うまくいきませんでした：' + (err && err.message ? err.message : err), true); } finally { unitBusy = false; }
+  }
+  // 章と章のあいだを押した：つながっていれば切る、切れていればつなぐ、どこにも入っていなければ、そこまでで1本にする
+  const cutAt = (chId) => unitDo(async (w) => {
+    const all = chaptersOf(w.id), i = all.findIndex((c) => c.id === chId); if (i < 0) return;
+    const a = ownerOf(w, chId), nx = all[i + 1], b = nx ? ownerOf(w, nx.id) : null, ids = (l) => l.map((c) => c.id);
+    if ((a && lockedUnit(w, a)) || (b && a !== b && a && lockedUnit(w, b))) { showToast('公開済みの分は、区切りを動かせません。直すときは、DONE MORE の記録で「公開前に戻す」を押してください', true); return; }
+    if (a && a === b) {
+      const rest = a.chIds.filter((id) => all.findIndex((c) => c.id === id) > i), n = newUnit({ chIds: rest });
+      a.chIds = a.chIds.filter((id) => !rest.includes(id)); w.units.push(n); unitSelOf.set(w.id, a.id);
+      await unitsChanged(w, `「${unitLabel(w, a)}」と「${unitLabel(w, n)}」に分けました`);
+    } else if (a && b) {
+      if (!(await releaseUnits(w, [b], `「${unitLabel(w, b)}」を「${unitLabel(w, a)}」につなげて、1本にします。`))) return;
+      w.units.filter((x) => x.base === b.id).forEach((x) => { x.base = a.id; });
+      a.chIds = a.chIds.concat(b.chIds); w.units = w.units.filter((x) => x !== b); unitSelOf.set(w.id, a.id);
+      await unitsChanged(w, 'つなげて1本にしました');
+    } else if (a) { // 後ろは、まだどこにも入っていない章：次の公開分の手前までつなぐ
+      const add = []; for (let k = i + 1; k < all.length && !ownerOf(w, all[k].id); k++) add.push(all[k]);
+      a.chIds = a.chIds.concat(ids(add)); unitSelOf.set(w.id, a.id); await unitsChanged(w, 'つなげました');
+    } else {
+      let s = i; while (s > 0 && !ownerOf(w, all[s - 1].id)) s--;
+      const n = newUnit({ chIds: ids(all.slice(s, i + 1)) }); w.units.push(n); unitSelOf.set(w.id, n.id);
+      await unitsChanged(w);
+    }
+  });
+  const quickUnits = (mode) => unitDo(async (w) => {
+    const all = chaptersOf(w.id), free = all.filter((c) => !ownerOf(w, c.id));
+    if (mode === 'full') { const n = newUnit({ full: true }); w.units.push(n); unitSelOf.set(w.id, n.id); await unitsChanged(w); return; }
+    if (!free.length) return;
+    let list;
+    if (mode === 'one') list = [free];
+    else if (mode === 'old') { // 章ごとに記録していたころの公開：同じURL（なければ同じ日）の章を1本に
+      const g = new Map(); free.forEach((c) => { const url = isValidUrl(c.publishUrl) ? c.publishUrl : ''; if (!url && !c.publishedAt) return; const k = url || c.publishedAt + c.id; g.set(k, (g.get(k) || []).concat(c)); }); list = Array.from(g.values());
+    } else list = free.map((c) => [c]);
+    const made = list.map((l) => newUnitIn(w, l)); if (!made.length) return;
+    unitSelOf.set(w.id, made[0].id); await unitsChanged(w, `${made.length}本に分けました`);
+  });
+  function newUnitIn(w, l) { const n = newUnit({ chIds: l.map((c) => c.id) }); w.units.push(n); return n; }
+
+  function renderUnits(w) {
+    const all = chaptersOf(w.id), sel = curUnit(w), pubs = pubOf(w), out = []; let prev;
+    const chip = (u) => `<button type="button" class="u-head${sel === u ? ' is-sel' : ''}" data-unit="${escapeHtml(u.id)}" aria-pressed="${sel === u}"><b>${escapeHtml(unitLabel(w, u))}</b>${u.base ? '<span class="u-st">ほかの場所に出す分</span>' : ''}${unitTag(u)}</button>`;
+    all.forEach((c, i) => {
+      const u = ownerOf(w, c.id), key = u ? u.id : '';
+      if (key !== prev) out.push(u ? chip(u) : '<div class="u-head is-free">まだ分けていない章</div>');
+      prev = key;
+      const st = c.done ? ['is-done', '✓ 完成'] : c.final.trim() ? ['is-text', '推敲中'] : ['', '本文はまだ'], old = !u && pubs.get(c.id);
+      out.push(`<div class="u-ch${u ? (isPubUnit(u) ? ' is-pub' : ' is-in') : ''}${u && u === sel ? ' is-sel' : ''}"><span class="u-no">第${i + 1}章</span><span class="u-ti">${escapeHtml(c.title.trim())}</span><span class="u-cs ${st[0]}">${st[1]}${old ? `・${escapeHtml(old.date ? formatDay(old.date) + ' 公開' : '公開済み')}` : ''}</span></div>`);
+      const nx = all[i + 1], v = nx ? ownerOf(w, nx.id) : null, cut = !!u && u !== v, lock = cut ? lockedUnit(w, u) || !!(v && lockedUnit(w, v)) : !!u && lockedUnit(w, u);
+      if (!nx && u) return; if (lock && !cut) return;
+      out.push(`<button type="button" class="u-gap${cut ? ' is-cut' : ''}" data-cut="${escapeHtml(c.id)}"${lock ? ' disabled' : ''} title="${lock ? '公開済みの分の区切りは動かせません' : cut ? '押すと、次の章とつながります' : ''}">${lock ? '公開済みの区切り' : cut ? '✂ ここで区切っています（押すとつながる）' : u ? '＋ ここで区切る' : '＋ ここまでで1本にする'}</button>`);
+    });
+    const extra = sortedUnits(w).filter((u) => u.full || u.base || !unitChs(w, u).length);
+    if (extra.length) out.push('<div class="u-extra">' + extra.map(chip).join('') + '</div>');
+    $('unitSegs').innerHTML = out.join('');
+    const free = all.filter((c) => !ownerOf(w, c.id)), oldN = free.filter((c) => pubs.has(c.id)).length, q = [];
+    if (oldN) q.push(`<button type="button" class="btn small primary" data-quick="old">章に記録していた公開 ${oldN}章分から分ける</button>`);
+    if (free.length > 1 && !mainUnits(w).length) q.push('<button type="button" class="btn small" data-quick="one">全章を1本にする</button>');
+    if (free.length) q.push(`<button type="button" class="btn small" data-quick="each">${free.length > 1 ? '1章ずつに分ける' : 'この章を1本にする'}</button>`);
+    if (mainUnits(w).length > 1 && !w.units.some((u) => u.full)) q.push('<button type="button" class="btn small" data-quick="full">全章をまとめた完全版も出す</button>');
+    $('unitQuick').innerHTML = q.join('');
+    const n = pubs.size; $('unitSum').textContent = n ? `公開 ${n}／${all.length}章` : ''; $('unitSum').className = 'ck-sum' + (n === all.length ? ' is-ok' : ''); $('unitSum').hidden = !n;
+  }
+  const imgLabelOf = (w) => [[imgId(w.id, 'kv'), '表紙（縦3:4）'], [imgId(w.id, 'cover'), 'カバー（横16:9）'], ...chaptersOf(w.id).map((c, i) => [imgId(c.id, 'img'), `第${i + 1}章の画像`]), ...loreOf(w.id).map((l) => [imgId(l.id, 'img'), `設定画像：${l.name || '名前なし'}`])].filter(([id]) => images.has(id));
+  let unitShown = '';
+  function renderUnit(w) {
+    const u = curUnit(w), box = $('stepUnit'); box.classList.toggle('is-hidden', !u); if (!u) { unitShown = ''; return; }
+    const r = relOf(u), done = !!r && r.status === 'done', list = unitChs(w, u), all = chaptersOf(w.id);
+    $('unitTitle').textContent = `「${unitLabel(w, u)}」を出す`;
+    $('unitInfo').textContent = `${list.length === all.length ? '全章' : list.map((c) => all.indexOf(c) + 1).slice(0, 12).map((n) => `第${n}章`).join('・') + (list.length > 12 ? 'ほか' : '')}・${list.reduce((s, c) => s + countChars(c.final), 0).toLocaleString()}字`;
+    // 打っている最中の欄は書き直さない
+    const put = (id, v) => { const e = $(id); if (unitShown !== u.id || document.activeElement !== e) e.value = v; };
+    put('uName', u.name); $('uName').placeholder = u.sub || autoUnitName(w, u) || '（つけない：作品名だけになります）';
+    put('uCatch', u.catchCopy); put('uHype', u.hype); put('uLead', u.lead); $('uLead').placeholder = w.synopsis.trim() ? '空なら「⑥ 作品の概要」を使います' : 'この1本の紹介文（空なら「⑥ 作品の概要」を使います）';
+    unitShown = u.id;
+    const opts = imgLabelOf(w); $('uImg').innerHTML = '<option value="">選ばない</option>' + opts.map(([id, t]) => `<option value="${escapeHtml(id)}">${escapeHtml(t)}</option>`).join(''); $('uImg').value = opts.some(([id]) => id === u.imgId) ? u.imgId : '';
+    const iu = $('uImg').value ? imageUrl(u.imgId) : ''; $('uImgPrev').innerHTML = iu ? `<img src="${escapeHtml(iu)}" alt="">` : ''; $('uImgSave').disabled = !iu;
+    // 公開先（持ち主は DONE MORE。ここでは見るだけ）
+    const p = $('uPlace'); p.textContent = '';
+    const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; }, btn = (t, c, fn) => { const b = el('button', 'btn ' + c, t); b.type = 'button'; b.addEventListener('click', fn); return b; };
+    if (r) {
+      const row = el('div', 'u-rel'); row.append(el('b', '', SR.placeOf(r)), el('span', done ? 'u-ok' : '', SR.stateText(r)), el('span', 'u-dim', [r.kind, SR.priceText(r)].filter(Boolean).join('・')), SR.tag('DONE MORE', () => { if (!openOwner('donemore', { kind: 'release', id: r.id })) openRelForm(w, u, {}); }));
+      p.append(row);
+      if (r.url) { const a = el('a', 'u-link', '公開ページを開く'); a.href = r.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; if (isValidUrl(r.url)) p.append(a); }
+      if (!done) p.append(btn('公開した', 'go', () => openRelForm(w, u, { publish: true })));
+      p.append(el('p', 'field-hint', done ? '公開済みなので、章の区切りは動かせません。日付・値段・URL を直すときと、公開前に戻すときは、上の「DONE MORE ›」から。' : '予定日・値段・場所を直すときは、上の「DONE MORE ›」から。公開したら「公開した」を押すと、DONE MORE に記録します。'));
+    } else {
+      if (u.relId) p.append(el('p', 'field-hint is-warn', 'この公開分の記録は、DONE MORE で消されています。まだ同期が済んでいないだけのこともあります。'));
+      const cand = candRels(w); if (cand.length) {
+        const s = el('select', 'field-select'); s.id = 'uCand'; s.setAttribute('aria-label', 'DONE MORE にある公開の記録'); s.append(new Option('DONE MORE にある予定・記録から選ぶ', '')); cand.forEach((x) => s.append(new Option(`${SR.fullTitle(x)}（${SR.placeOf(x)}・${SR.stateText(x)}）`, x.id)));
+        const row = el('div', 'compose-row'); row.append(s, btn('これにつなぐ', '', () => bindRel(s.value))); p.append(row);
+      }
+      const row = el('div', 'u-acts'); row.append(btn(cand.length ? '新しく予定に入れる' : '公開先と予定を決める', 'primary', () => openRelForm(w, u, {})), btn('もう公開した', '', () => openRelForm(w, u, { publish: true }))); p.append(row, el('p', 'field-hint', '場所・予定日・値段は、DONE MORE の「公開の記録」に入ります。'));
+    }
+    $('uOther').classList.toggle('is-hidden', !r); $('uDrop').classList.toggle('is-hidden', lockedUnit(w, u));
+  }
+  // つなげる記録：まだどの原稿ともつながっていないもの（題名が同じもの → まだ公開していないもの → 新しいもの）
+  function candRels(w) {
+    const t = SR.squash(w.title), used = new Set(w.units.map((u) => (relOf(u) || {}).id)), same = (r) => (t.length > 1 && (SR.squash(r.title).includes(t) || t.includes(SR.squash(r.title))) ? 1 : 0);
+    return rels.filter((r) => !used.has(r.id) && (!r.src || !getWork(r.src.workId) || (r.src.workId === w.id && !unitOf(w, r.src.unitId))) && (r.status !== 'done' || same(r))).sort((a, b) => same(b) - same(a) || (a.status === 'done') - (b.status === 'done') || SR.byDate(a, b)).slice(0, 80);
+  }
+  const bindRel = (id) => unitDo(async (w) => {
+    const u = curUnit(w), r = rels.find((x) => x.id === id); if (!u) return; if (!r) { showToast('つなぐ記録を選んでください', true); return; }
+    if (!w.title.trim()) { showToast('先に作品タイトルを入れてください', true); return; }
+    const to = SR.fullTitle({ title: w.title.trim(), sub: unitName(w, u) });
+    if (SR.fullTitle(r) !== to && !(await ask(`DONE MORE の「${SR.fullTitle(r)}」につなぎます。\n記録の題名は「${to}」になります（この後は、作品名を変えると記録の題名も変わります）。`, { ok: 'つなぐ' }))) return;
+    await SR.bind(id, { app: 'manuscript', workId: w.id, unitId: u.id }, w.title.trim().slice(0, 80), unitName(w, u)); u.relId = id;
+    await loadRels(); settleUnits(w); await unitsChanged(w, 'つなぎました');
+  });
+  const openRelForm = (w0, u0, o) => unitDo(async (w) => {
+    const u = unitOf(w, u0.id); if (!u || w !== w0) return;
+    syncFromForm(); const title = w.title.trim().slice(0, 80); if (!title) { showToast('先に作品タイトルを入れてください', true); wTitle.focus(); return; }
+    const list = unitChs(w, u); if (o.publish) {
+      const lack = list.filter((c) => !c.final.trim()); if (!list.length || lack.length) { showToast(list.length ? `${lack.slice(0, 3).map(chapterNumLabel).join('・')}に本文がありません` : 'この公開分には章がありません', true); return; }
+      if (!(await confirmAnnotations(w, list, 'このまま「公開した」の記録へ進みますか？', '進む'))) return;
+    }
+    await workSaver.flush(); const r = relOf(u), opts = { app: 'manuscript', projects: dmProjects, publish: !!o.publish, openTask: () => { if (r) openOwner('donemore', { kind: 'release', id: r.id }); },
+      onDone: async (kind, rec) => { u.relId = rec.id; await loadRels(); settleUnits(w); unitSelOf.set(w.id, u.id); if (currentWorkId === w.id) await unitsChanged(w, kind === 'published' ? '公開しました。DONE MORE に記録しました' : 'DONE MORE に記録しました'); else await put(S.works, w); renderFinishIfOpen(); } };
+    if (r) opts.id = r.id; else {
+      const last = w.units.filter((x) => x !== u).map(relOf).filter(Boolean).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0], squashed = SR.squash(title), pj = dmProjects.find((p) => SR.squash(p.name) === squashed);
+      const old = list.map((c) => c).filter((c) => c.publishedAt || isValidUrl(c.publishUrl)), date = old.map((c) => c.publishedAt).filter(Boolean).sort()[0] || '';
+      opts.preset = { id: 'ms_' + u.id + (u.relId === 'ms_' + u.id ? '_' + Date.now().toString(36) : ''), title, sub: unitName(w, u), src: { app: 'manuscript', workId: w.id, unitId: u.id }, projectId: (last && last.projectId) || (pj ? pj.id : ''), ...(u.full && mainUnits(w).length ? { typeId: 'full' } : last && last.typeId ? { typeId: last.typeId } : {}), ...(last && !u.base ? { to: SR.placeOf(last) } : {}), ...(date ? { date, ym: date.slice(0, 7) } : {}), ...(old.length ? { url: (old.find((c) => isValidUrl(c.publishUrl)) || {}).publishUrl || '' } : {}) };
+      if (old.length) opts.publish = true;
+    }
+    await SR.openForm(opts);
+  });
+  function renderFinishIfOpen() { const w = getWork(currentWorkId); if (w && currentView === 'work' && currentTab === 'finish') { syncFromForm(); renderFinish(w); } }
+  // この公開分の本文：章が2つ以上なら、章の見出しを付けてつなぐ
+  function unitText(w, u, mark = '') {
+    const all = chaptersOf(w.id), list = unitChs(w, u).filter((c) => c.final.trim());
+    return list.map((c) => (list.length > 1 ? `${mark}第${all.indexOf(c) + 1}章${c.title.trim() ? '　' + c.title.trim() : ''}\n\n` : '') + c.final.trim()).join('\n\n\n');
+  }
+  $('unitSegs').addEventListener('click', (e) => {
+    const g = e.target.closest('[data-cut]'), h = e.target.closest('[data-unit]'), w = getWork(currentWorkId);
+    if (g) cutAt(g.dataset.cut); else if (h && w) { unitSelOf.set(w.id, h.dataset.unit); syncFromForm(); renderFinish(w); }
+  });
+  $('unitQuick').addEventListener('click', (e) => { const b = e.target.closest('[data-quick]'); if (b) quickUnits(b.dataset.quick); });
+  [['uName', 'name', 40], ['uCatch', 'catchCopy', 500], ['uHype', 'hype', 5000], ['uLead', 'lead', 20000]].forEach(([id, key, max]) => {
+    $(id).addEventListener('input', () => { const w = getWork(currentWorkId), u = w && curUnit(w); if (!u) return; u[key] = key === 'name' ? $(id).value.trim().slice(0, max) : $(id).value.slice(0, max); workSaver.schedule(); if (key === 'name') renderUnits(w); });
+    $(id).addEventListener('change', async () => { const w = getWork(currentWorkId); if (!w) return; await workSaver.flush(); if (key === 'name') { await pushUnitTitles(w); renderFinishIfOpen(); } else if (currentWorkId === w.id) renderFinish(w); });
+  });
+  $('uImg').addEventListener('change', () => { const w = getWork(currentWorkId), u = w && curUnit(w); if (!u) return; u.imgId = $('uImg').value; workSaver.schedule(); renderUnit(w); });
+  $('uImgSave').addEventListener('click', () => { const w = getWork(currentWorkId), u = w && curUnit(w), r = u && images.get(u.imgId); if (!r) return; const f = workImageFiles(w).find((x) => x.blob === r.blob); downloadBlob(r.blob, f ? f.name.replace(/^\d+_/, safeFileName(w.title, '無題') + '_') : r.name || 'image'); });
+  const uCopy = (id, get) => $(id).addEventListener('click', async (e) => {
+    const btn = e.currentTarget, w = getWork(currentWorkId), u = w && curUnit(w); if (!u) return; syncFromForm();
+    const v = get(w, u).trim(); if (!v) { showToast('まだ何も書いてありません', true); return; } copyText(v, btn);
+  });
+  uCopy('uCatchCopy', (w, u) => u.catchCopy); uCopy('uHypeCopy', (w, u) => u.hype); uCopy('uLeadCopy', (w, u) => (u.lead.trim() ? u.lead : w.synopsis));
+  $('uBodyCopy').addEventListener('click', async (e) => {
+    const btn = e.currentTarget, w = getWork(currentWorkId), u = w && curUnit(w); if (!u) return; syncFromForm();
+    const v = unitText(w, u); if (!v) { showToast('本文のある章がありません', true); return; }
+    if (await confirmAnnotations(w, unitChs(w, u), 'このままコピーしますか？', 'コピーする')) copyText(v, btn);
+  });
+  $('uBodyMd').addEventListener('click', async () => {
+    const w = getWork(currentWorkId), u = w && curUnit(w); if (!u) return; await workSaver.flush();
+    const v = unitText(w, u, '## '); if (!v) { showToast('本文のある章がありません', true); return; }
+    if (!(await confirmAnnotations(w, unitChs(w, u), 'このまま書き出しますか？', '書き出す'))) return;
+    const t = SR.fullTitle({ title: workDisplayTitle(w), sub: unitName(w, u) }); downloadText(`# ${t}\n\n${v}\n`, `${safeFileName(t, '無題')}_${dateStamp(new Date())}.md`); showToast('本文を書き出しました');
+  });
+  $('uOther').addEventListener('click', () => unitDo(async (w) => { const u = curUnit(w); if (!u) return; const n = newUnit(u.full ? { full: true, name: u.name } : { base: u.base || u.id, name: u.name }); w.units.push(n); unitSelOf.set(w.id, n.id); await unitsChanged(w, '同じ章を、ほかの場所にも出せるようにしました。公開先を決めてください'); }));
+  $('uDrop').addEventListener('click', () => unitDo(async (w) => {
+    const u = curUnit(w); if (!u || lockedUnit(w, u)) return; const n = unitLabel(w, u);
+    if (!(await releaseUnits(w, [u], `「${n}」の公開分をやめます（章と本文は消えません）。`))) return;
+    dropUnit(w, u); unitSelOf.delete(w.id); await unitsChanged(w, `「${n}」をやめました`);
+  }));
+  // DONE MORE などで公開の記録が変わった・この画面に戻ってきた
+  async function relsChanged() {
+    await loadRels(); if (unitBusy) return;
+    const w = getWork(currentWorkId); if (w && settleUnits(w)) { workSaver.schedule(); await workSaver.flush(); }
+    if (currentView === 'work') { renderFinishIfOpen(); if (w) updateWorkState(); } else renderAll();
+  }
+  SR.onChange(relsChanged);
+  // よそのアプリの札（「MANUSCRIPT ›」）から：その公開分・章を出す
+  let panelItem = null;
+  async function openFromPanel(item) {
+    if (!dbReady || !relsOk) { panelItem = item; return; }
+    if (document.querySelector('.modal-overlay.is-open, .confirm-overlay.is-open')) { showToast('開いている画面を閉じてから、もう一度押してください', true); return; }
+    const w = getWork(item.workId); if (!w) { showToast('元の原稿は見つかりませんでした。消したか、まだ同期されていません', true); return; }
+    if (currentWorkId && currentWorkId !== w.id) await closeWorkEditor();
+    if (currentWorkId !== w.id || currentView !== 'work') openWork(w.id);
+    if (item.kind === 'unit') { if (unitOf(w, item.id)) unitSelOf.set(w.id, item.id); await showTab('finish'); goToStep({ step: curUnit(w) ? 'stepUnit' : 'stepUnits' }); }
+    else if (item.kind === 'chapter' && getChapter(item.id)) goToStep({ step: 'stepFinal', chapterId: item.id, focus: 'chFinal' });
+  }
+  window.addEventListener('message', (e) => {
+    const m = e.data; if (window.parent === window || e.source !== window.parent || !m || m.type !== 'sideops:panel-open' || m.version !== 1 || !m.item || typeof m.item !== 'object') return;
+    openFromPanel(m.item);
+  });
+  $('chPubGo').addEventListener('click', () => { const w = getWork(currentWorkId), c = getChapter(currentChapterId), u = w && c && w.units.find((x) => unitChs(w, x).includes(c)); if (u) unitSelOf.set(w.id, u.id); goToStep({ step: u ? 'stepUnit' : 'stepUnits' }); });
   $('heroCoverBtn').addEventListener('click', () => goToStep({ step: 'stepVisual', focusSel: '.img-slot[data-slot="cover"] [data-img-act="pick"]' }));
 
   /* ---- たたむ（2026-10-10。2026-12-20 から ①〜⑥・⑨・⑩・⑪。ユーザー：「①〜⑥は最初、畳んでおけますか？ついでに⑨⑩も」） ----
@@ -4549,9 +4901,9 @@
      大きい段（作品の土台・章・本棚と書き出し）のたたむは、2026-11 に工程タブへ置き換えた。以前に覚えた base・chapter・book の値は
      「知らない見出し」として読み飛ばす（消さなくてよい） */
   const FOLD_KEY = 'sideops_manuscript_fold';
-  const FOLD_GROUPS = { neta: '元になるネタ', plot: '設定とプロット', assets: '素材をまとめて作る', lore: '設定集', visual: '作品ビジュアル', synopsis: '作品の概要', chimg: '章の画像', pub: 'この章の公開', summary: 'この章の要約' };
+  const FOLD_GROUPS = { neta: '元になるネタ', plot: '設定とプロット', assets: '素材をまとめて作る', lore: '設定集', visual: '作品ビジュアル', synopsis: '作品の概要', chimg: '章の画像', summary: 'この章の要約' };
   // はじめからたたんでおくもの（要約は 2026-10-12 から予備。今の流れでは使わない）。開いた・たたんだは工程ごとに端末で覚える（全作品で共通）
-  const FOLD_DEFAULT = { neta: true, plot: true, assets: true, lore: true, visual: true, synopsis: true, chimg: true, pub: true, summary: true };
+  const FOLD_DEFAULT = { neta: true, plot: true, assets: true, lore: true, visual: true, synopsis: true, chimg: true, summary: true };
   const foldSet = {}; // 端末に覚えた値（既定と違うものだけ）
   try {
     const v = JSON.parse(localStorage.getItem(FOLD_KEY) || '{}');
@@ -4587,7 +4939,7 @@
     const put = (g, t) => { const e = $('foldSum_' + g); if (e) e.textContent = t; };
     const chars = (v) => (v && v.trim() ? countChars(v).toLocaleString() + '字' : 'まだなし');
     const chs = chaptersOf(w.id), lores = loreOf(w.id);
-    put('neta', w.netaIds.length ? `ネタ${w.netaIds.length}件` : 'まだなし');
+    put('neta', w.netaIds.length ? `ネタ${w.netaIds.length}件` : w.plot.trim() ? 'なし（②から）' : 'まだなし');
     put('plot', chars(w.plot));
     const prompts = (w.kvPrompt.trim() ? 1 : 0) + chs.filter((c) => c.imgPrompt.trim()).length + lores.filter((l) => l.imgPrompt.trim()).length;
     put('assets', prompts ? `画像生成プロンプト${prompts}件` : 'まだなし');
@@ -4597,7 +4949,6 @@
     put('visual', vis.length ? vis.join('・') + 'あり' : 'まだなし');
     put('synopsis', chars(w.synopsis));
     put('chimg', ch ? [images.has(imgId(ch.id, 'img')) ? '画像あり' : '画像なし', ch.imgPrompt.trim() ? 'プロンプトあり' : ''].filter(Boolean).join('・') : '');
-    put('pub', ch && ch.publishUrl && isValidUrl(ch.publishUrl) ? '公開済み' + (ch.publishedAt ? `（${ch.publishedAt}）` : '') : 'まだ');
   }
 
   // ---- 1 ネタ ----
@@ -4812,7 +5163,6 @@
       requestAnimationFrame(autoGrowMemo); // 隠れているタブの中では高さを測れないので、出てから（showTab でも測り直す）
       chBody.value = ch ? ch.body : ''; chSummary.value = ch ? ch.summary : ''; chFinal.value = ch ? ch.final : '';
       chImgPrompt.value = ch ? ch.imgPrompt : '';
-      chUrl.value = ch ? ch.publishUrl : ''; chPubDate.value = ch ? ch.publishedAt : '';
       ['summary', 'polish', 'chimg'].forEach(clearOut);
       // 以前の本文（初稿）・章の筋が残っている章だけ、その欄を出す（章を開いたときに決める。消している途中で消えないように）
       $('stepBody').classList.toggle('is-hidden', !(ch && (ch.body.trim() || ch.outline.trim())));
@@ -4932,13 +5282,15 @@
     const chs = chaptersOf(w.id);
     if (chs.length <= 1) { showToast('最後の1章は削除できません', true); return; }
     await workSaver.flush();
-    const label = chapterFullLabel(ch);
-    if (!(await ask(`${label} を削除します。\n本文・章の画像と画像生成プロンプト・要約などがすべて消え、元に戻せません。`, { ok: '削除する', danger: true }))) return;
+    const label = chapterFullLabel(ch), inPub = w.units.filter((u) => isPubUnit(u) && unitChs(w, u).includes(ch));
+    if (!(await ask(`${label} を削除します。\n本文・章の画像と画像生成プロンプト・要約などがすべて消え、元に戻せません。${inPub.length ? `\n\nこの章は ${inPub.map((u) => `「${unitLabel(w, u)}」`).join('')} として公開済みです。公開の記録は残ります。` : ''}`, { ok: '削除する', danger: true }))) return;
     const idx = chs.findIndex((c) => c.id === ch.id);
     const iid = imgId(ch.id, 'img');
     if (images.has(iid) && await delSafe(S.images, iid)) { images.delete(iid); dropUrl(iid); }
     if (!(await delSafe(S.chapters, ch.id))) { showToast('削除に失敗しました', true); return; }
     chapters = chapters.filter((c) => c !== ch);
+    w.units.forEach((u) => { u.chIds = u.chIds.filter((id) => id !== ch.id); });
+    w.units = w.units.filter((u) => u.chIds.length || u.full || u.base || relOf(u) || u.catchCopy || u.hype || u.lead || w.units.some((x) => x.base === u.id)); // 章がなくなり、ほかに何もない公開分は片付ける
     const rest = chaptersOf(w.id);
     await selectChapter(rest[Math.max(0, idx - 1)].id, true);
     workSaver.schedule();
@@ -5261,6 +5613,9 @@
     rows.sort((a, b) => order[a.kind] - order[b.kind] || (a.num || 0) - (b.num || 0));
     const maxNum = Math.max(0, ...rows.filter((r) => r.kind === 'chapter').map((r) => r.num));
     const newChapters = Math.max(0, maxNum - chs.length);
+    // 説明のない設定（2026-12-30）：②に書いた設定が抜けたまま進まないように知らせる
+    const noBody = Array.from(new Map(rows.filter((r) => r.kind === 'lore').map((r) => [r.loreKind + ':' + r.name, r])).values()).filter((r) => !(r.lore && (r.lore.body || '').trim()) && !rows.some((x) => x.kind === 'lore' && x.field === 'body' && x.name === r.name && x.loreKind === r.loreKind));
+    if (noBody.length) warn.push(`説明が入らない項目 ${noBody.length}件（${noBody.slice(0, 5).map((r) => r.name).join('・')}${noBody.length > 5 ? ' ほか' : ''}）：② の設定が抜けていないか確かめてください`);
     if (parsed.promptItself) warn.push('AIに渡すプロンプトそのものを貼っていませんか？（「' + AS_PROMPT_ITSELF + '」が含まれています）AIの出力を貼ってください');
     if (parsed.before) warn.push('最初の見出しより前の文章は入れません');
     if (parsed.unknown.length) warn.push(`振り分け先のない見出し（${parsed.unknown.slice(0, 5).map((h) => '【' + h + '】').join('')}${parsed.unknown.length > 5 ? ' ほか' : ''}）は入れません`);
@@ -5999,7 +6354,7 @@
       if (one && c.id !== one) return;
       const n = `第${i + 1}章`;
       add('c', c, 'title', n + 'の章タイトル', 200); add('c', c, 'memo', n + 'の ✎ メモ', 5000); add('c', c, 'final', n + ' ⑧ 本文', 2000000); add('c', c, 'imgPrompt', n + ' ⑨ タイトル画像の生成プロンプト', 100000);
-      add('c', c, 'summary', n + ' ⑪ 要約', 100000); add('c', c, 'body', n + ' 以前の初稿', 2000000); add('c', c, 'outline', n + ' 以前の章の筋', 100000);
+      add('c', c, 'summary', n + ' ⑩ 要約', 100000); add('c', c, 'body', n + ' 以前の初稿', 2000000); add('c', c, 'outline', n + ' 以前の章の筋', 100000);
     });
     return t;
   }
@@ -6109,7 +6464,7 @@
       await openLoreModal(g.rec);
       el = { name: loreName, body: loreBody, imgPrompt: loreImgPrompt }[g.field];
     }
-    if (el) { openFoldOf(el); focusMatch(el, pos, len); } // たたんだ工程の中なら開く（2026-12-20 から ⑪ 要約だけでなく ①〜⑥・⑨・⑩ も）
+    if (el) { openFoldOf(el); focusMatch(el, pos, len); } // たたんだ工程の中なら開く（2026-12-20 から ⑪ 要約だけでなく ①〜⑥・⑨ も）
   });
   // 入力欄の中で pos の文字が何pxの高さにあるか（同じ文字組みの見えない箱で測る）
   function caretTop(ta, pos) {
@@ -6414,8 +6769,6 @@
       if (!w.title.trim()) { showToast('作品タイトルを入力してから登録してください', true); wTitle.focus(); return; }
       const done = chs.filter((c) => c.final.trim());
       if (!done.length) { showToast('本文のある章がありません。本文を貼ってから登録してください', true); return; }
-      const badUrl = chs.find((c) => c.publishUrl && !isValidUrl(c.publishUrl));
-      if (badUrl) { showToast(`${chapterNumLabel(badUrl)}の公開URLの形式を確認してください`, true); return; }
       const lacking = chs.map((c, i) => (c.final.trim() ? null : i + 1)).filter(Boolean);
       if (lacking.length && !(await ask(`第${lacking.join('・')}章には本文がありません。\n本棚では本文のある章だけが表示されます。登録しますか？`, { ok: '登録する' }))) return;
       if (!(await confirmAnnotations(w, done, 'このまま本棚に登録しますか？', '登録する'))) return;
@@ -6554,7 +6907,7 @@
     $('readerSynopsis').textContent = w.synopsis.trim(); // 作品の概要（空なら出さない）
 
     const all = chaptersOf(w.id);
-    const shown = all.filter((c) => c.final.trim());
+    const shown = all.filter((c) => c.final.trim()), pubs = pubOf(w);
     const toc = $('readerToc');
     toc.innerHTML = '';
     readerText.innerHTML = '';
@@ -6566,9 +6919,10 @@
       const iu = imageUrl(imgId(c.id, 'img'));
       if (iu) { const f = document.createElement('div'); f.className = 'rt-img'; const im = document.createElement('img'); im.src = iu; im.alt = ''; f.appendChild(im); sec.appendChild(f); }
       if (all.length > 1) { const h = document.createElement('h2'); h.textContent = label; sec.appendChild(h); }
-      if (c.publishUrl && isValidUrl(c.publishUrl)) {
+      const purl = (pubs.get(c.id) || {}).url;
+      if (purl && isValidUrl(purl)) {
         const p = document.createElement('div'); p.className = 'rt-link';
-        const a = document.createElement('a'); a.href = c.publishUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        const a = document.createElement('a'); a.href = purl; a.target = '_blank'; a.rel = 'noopener noreferrer';
         a.textContent = '公開ページを開く'; p.appendChild(a); sec.appendChild(p);
       }
       const b = document.createElement('div'); b.className = 'rt-body'; appendAnnotated(b, c.final); sec.appendChild(b); // 注釈（[…]・〔〔…〕〕）は色で強調
@@ -6914,6 +7268,12 @@
         };
         await sub(p.chapters, S.chapters, 'ch');
         await sub(p.lore, S.lore, 'lr');
+        // 公開分の章・画像の番号を、取り込んだ後のものに合わせる。複製は別の作品なので、公開の記録とはつながない
+        if (w.units.length) {
+          const img = (id) => { const i = id.lastIndexOf(':'), o = id.slice(0, i); return i < 0 ? '' : (idMap.get(o) || o) + id.slice(i); }, uid = new Map(w.units.map((u) => [u.id, isDup ? newId('un') : u.id]));
+          w.units = w.units.map((u) => ({ ...u, id: uid.get(u.id), base: uid.get(u.base) || '', chIds: u.chIds.map((id) => idMap.get(id) || id), imgId: img(u.imgId), tagsTpl: idMap.get(u.tagsTpl) || u.tagsTpl, ...(isDup ? { relId: '', sub: null } : {}) }));
+          await put(S.works, w);
+        }
         for (const im of p.images.filter((y) => y.workId && y.workId === w0.id)) {
           const ownerId = idMap.get(im.ownerId) || (im.ownerId === w0.id ? w.id : null);
           if (!ownerId) continue;

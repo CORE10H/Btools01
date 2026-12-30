@@ -82,7 +82,9 @@ sideops/
     │                        #   保存したスタイルは sideops_pasteup（同期する）、作品と画像は sideops_pasteup_work（同期しない）
     ├── backroom.html        # 会員の継続の確認・招待と、会員だけが読む記事の管理（2026-12-29〜）。画面の骨組みとCSS、CSP
     ├── backroom.js          #   本体。sideops_backroom（同期する）
-    ├── backroom-plan.js     #   公開計画。sideops_plan（同期する）
+    ├── backroom-plan.js     #   公開計画（見るだけ）
+    ├── sideops-release.js   # 公開の記録と記入窓。sideops_plan（同期する）。DONE MORE・MANUSCRIPT・RECON・BACKROOM が使う（2026-12-30〜）
+    ├── sideops-buyers.js    # だれの支払いか・どの記録の売上かの決め方。RECON・BACKROOM が使う（2026-12-30〜）
     ├── backroom-core.js     #   日付と継続判定の決まり（画面に触れない計算だけ）
     ├── vendor/              # 同梱の外部ライブラリ（CDNは使わない）
     │   ├── papaparse.min.js      # Papa Parse 5.7.0（CSV解析、MIT）。RECONが使用
