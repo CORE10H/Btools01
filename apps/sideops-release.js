@@ -201,6 +201,8 @@
   .so-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border:1px solid color-mix(in srgb,var(--cyan) 45%,var(--line));border-radius:99px;background:transparent;color:var(--cyan);font:inherit;font-size:11.5px;line-height:1.7;cursor:pointer;white-space:nowrap}.so-tag:disabled{cursor:default;opacity:.75}
   .sor-hint{margin:0 0 10px;font-size:12px;color:var(--text-dim)}.sor-note{margin:0 0 12px;padding:7px 11px;border-left:3px solid var(--amber);font-size:12.5px}.sor-sec{margin:14px 0 8px;font-size:12.5px;font-weight:700}
   .sor-ck{display:flex;gap:9px;align-items:flex-start;padding:8px 10px;margin-bottom:6px;border:1px solid var(--line);cursor:pointer}.sor-ck input{margin-top:4px;flex:none;width:auto}.sor-ck small{display:block;color:var(--text-dim)}.sor-ck.key{border-color:var(--amber)}
+  .sor-kit{margin:0 0 12px;border:1px solid var(--line)}.sor-kit>.sor-kh{padding:6px 10px;border-bottom:1px solid var(--line);font-size:12px;color:var(--text-dim)}.sor-kr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 10px}.sor-kr+.sor-kr{border-top:1px solid var(--line)}
+  .sor-kr b{font-size:12.5px}.sor-kr b i{margin-left:8px;font-style:normal;font-weight:400;font-size:11.5px;color:var(--text-dim)}.sor-kr.is-copied b::after{content:'✓ コピー済み';margin-left:8px;font-weight:400;font-size:11.5px;color:var(--cyan)}.sor-kr p{margin:2px 0 0;font-size:12px;color:var(--text-dim);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}.sor-kr .sor-kw{color:var(--amber);display:block}.sor-kr select{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box}
   .sor-err{flex-basis:100%;margin:0;color:var(--magenta);font-size:12.5px}.sor-err:empty{display:none}.sor-d{margin-bottom:12px;border:1px solid var(--line);padding:6px 11px}.sor-d summary{cursor:pointer;font-size:12.5px}.sor-d[open] summary{margin-bottom:10px}
   .sor-list{display:grid;gap:6px;max-height:46vh;overflow:auto;margin:8px 0}.sor-imp{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:10px;align-items:center;border-top:1px solid var(--line);padding:6px 2px}.sor-imp .sor-ck{border:0;padding:2px 0;margin:0}
   .sor-box .btn.armed{color:#fff;background:var(--magenta)}@media(max-width:520px){.sor-ov{padding:8px}.sor-imp{grid-template-columns:1fr}}`;
@@ -259,6 +261,8 @@
        projects … [{ id, name }]（DONE MORE のプロジェクト）
        taskOf   … (taskId) => { id, title } | null
        openTask … (taskId) => void、openSource … (src) => void
+       kit      … () => [{ key, label, info, text, warn, empty, act:{ label, fn }, pick:{ options:[[id, 名前]], value, set } }]（公開先に貼るもの。持ち主は呼んだ側で、ここではコピーするだけ）
+       copy     … (文字, ボタン) => Promise<bool>（kit のコピーに使う）
        onDone   … (kind, 記録, 前の記録) => void。kind：saved／added／published／reverted／removed */
   async function openForm(opts) {
     const today = localToday(), { works, cfg } = await read(), app = opts.app || 'donemore', cur = today.slice(0, 7);
@@ -270,7 +274,7 @@
     const child = works.find((x) => x.parentId === w.id), slot = child && child.status === 'slot' ? child : null, parentRec = w.parentId ? works.find((x) => x.id === w.parentId) : null;
     const ownTitle = !src && !task && !(w.status === 'slot' && parentRec), ownDate = !task || done;
     let dirty = false; const E = {}, body = h('div', {}); body.addEventListener('input', () => { dirty = true; });
-    const srcTag = src && tag('MANUSCRIPT', app === 'manuscript' ? null : opts.openSource && (() => { if (closeForm()) opts.openSource(src); })), taskTag = () => task && tag('DONE MORE のタスク', opts.openTask && (() => { closeForm(true); opts.openTask(task.id); }));
+    const srcTag = src && tag('MANUSCRIPT', app === 'manuscript' ? null : opts.openSource && (() => { closeForm(); if (!isOpen()) opts.openSource(src); })), taskTag = () => task && tag('DONE MORE のタスク', opts.openTask && (() => { closeForm(true); opts.openTask(task.id); }));
 
     /* なにを・どこに */
     if (w.status === 'wait') body.append(h('div', { class: 'sor-note' }, `タスクが完了になりました（${w.waitAt}）。${isNote(w) ? 'note の設定' : '公開先'}を確かめて「公開した」を押すと、公開済みになります。`));
@@ -315,6 +319,19 @@
       let line = '値段と見返り'; try { const n = collect(); line = `${priceText(n)}${note ? `・${LEVELS[n.level]}・見返り ${yen(n.value)}円分` : ''}`; } catch { /* 入れている途中 */ } sumLine.textContent = line; paintChecks();
     }
 
+    /* 公開先に貼るもの（2026-12-30）：タグや紹介文を取りに、この窓を閉じなくてよいように、設定の確認のすぐ上に置く */
+    const kitBox = h('div', { class: 'sor-kit', hidden: true }), copied = new Set(); ['input', 'change'].forEach((k) => kitBox.addEventListener(k, (e) => e.stopPropagation())); // セットを選んでも「直しかけ」にはしない
+    function paintKit() {
+      const L = opts.kit ? opts.kit() : []; kitBox.hidden = !L.length;
+      kitBox.replaceChildren(h('div', { class: 'sor-kh' }, '公開先に貼るもの（閉じずにコピーできます）'), ...L.map((x) => {
+        const row = h('div', { class: 'sor-kr' + (copied.has(x.key) ? ' is-copied' : ''), 'data-kit': x.key }), b = x.act ? h('button', { type: 'button', class: 'btn small', onclick: x.act.fn }, x.act.label)
+          : h('button', { type: 'button', class: 'btn small', disabled: !x.text, 'aria-label': `${x.label}をコピー`, onclick: async (e) => { if (await opts.copy(x.text, e.currentTarget)) { copied.add(x.key); row.classList.add('is-copied'); } } }, 'コピー');
+        const s = x.pick && x.pick.options.length > 1 && sel(x.pick.options, x.pick.value, { 'aria-label': `${x.label}のセット`, onchange: (e) => { x.pick.set(e.currentTarget.value); copied.delete(x.key); paintKit(); } });
+        row.append(h('div', {}, h('b', {}, x.label, x.info && h('i', {}, x.info)), (x.text || x.empty) && h('p', {}, x.text ? x.text.slice(0, 300) : x.empty), x.warn && h('p', { class: 'sor-kw' }, x.warn)), b, ...(s ? [s] : [])); return row;
+      }));
+    }
+    paintKit();
+
     /* 公開した */
     const ckBox = h('div', {}), pub = button('公開した', () => publish(), 'primary', true); let cks = [], ckSig = '';
     const past = w.date && w.date <= today, pd = input(w.status === 'wait' && w.waitAt ? w.waitAt : past ? w.date : w.ym < cur ? '' : today, { type: 'date', max: today });
@@ -337,7 +354,7 @@
     }
     if (done) body.append(field('公開したページのURL（あれば）', E.url));
     else {
-      const now = h('div', {}, h('p', { class: 'sor-hint' }, '公開先の設定を見ながら、全部にチェックを入れると「公開した」が押せます。'), ckBox, h('div', { class: 'sor-two' }, field('公開した日', pd), field('公開したページのURL（あとからでもよい）', E.url)));
+      const now = h('div', {}, h('p', { class: 'sor-hint' }, '公開先の設定を見ながら、全部にチェックを入れると「公開した」が押せます。'), kitBox, src && app === 'donemore' && opts.openSource && h('p', { class: 'sor-hint' }, 'タグ・紹介文・本文は、原稿の「04 公開」の「公開した」から開くと、この窓でコピーできます。 ', tag('MANUSCRIPT', () => { closeForm(); if (!isOpen()) opts.openSource(src); })), ckBox, h('div', { class: 'sor-two' }, field('公開した日', pd), field('公開したページのURL（あとからでもよい）', E.url)));
       body.append(isNew ? h('details', { class: 'sor-d', open: !!opts.publish }, h('summary', {}, 'もう公開した'), now) : h('div', {}, h('div', { class: 'sor-sec' }, '公開したら'), now));
       now.append(h('div', { style: 'text-align:right' }, pub));
     }

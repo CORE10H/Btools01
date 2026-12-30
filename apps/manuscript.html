@@ -4822,7 +4822,7 @@
       const lack = list.filter((c) => !c.final.trim()); if (!list.length || lack.length) { showToast(list.length ? `${lack.slice(0, 3).map(chapterNumLabel).join('・')}に本文がありません` : 'この公開分には章がありません', true); return; }
       if (!(await confirmAnnotations(w, list, 'このまま「公開した」の記録へ進みますか？', '進む'))) return;
     }
-    await workSaver.flush(); const r = relOf(u), opts = { app: 'manuscript', projects: dmProjects, publish: !!o.publish, openTask: () => { if (r) openOwner('donemore', { kind: 'release', id: r.id }); },
+    await workSaver.flush(); const r = relOf(u), opts = { app: 'manuscript', projects: dmProjects, publish: !!o.publish, openTask: () => { if (r) openOwner('donemore', { kind: 'release', id: r.id }); }, kit: () => unitKit(w.id, u.id), copy: copyText,
       onDone: async (kind, rec) => { u.relId = rec.id; await loadRels(); settleUnits(w); unitSelOf.set(w.id, u.id); if (currentWorkId === w.id) await unitsChanged(w, kind === 'published' ? '公開しました。DONE MORE に記録しました' : 'DONE MORE に記録しました'); else await put(S.works, w); renderFinishIfOpen(); } };
     if (r) opts.id = r.id; else {
       const last = w.units.filter((x) => x !== u).map(relOf).filter(Boolean).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0], squashed = SR.squash(title), pj = dmProjects.find((p) => SR.squash(p.name) === squashed);
@@ -4832,6 +4832,23 @@
     }
     await SR.openForm(opts);
   });
+  /* 「公開した」の窓に並べる、公開先に貼るもの（2026-12-30）。ユーザー：「タグは入れたか？」の場所にタグが無いと、窓を閉じて取りに行くことになる。
+     中身は 04 公開で決めたものをそのまま出す（窓では直せない。タグのセットだけは選び直せる）。注釈の確認画面は窓の下に隠れるので、残っている数を文字で出す */
+  function unitKit(wid, uid) {
+    const w = getWork(wid), u = w && unitOf(w, uid); if (!u || currentWorkId !== wid || curUnit(w) !== u) return [];
+    const cnt = (s) => `${countChars(s).toLocaleString()}字`, lead = (u.lead.trim() ? u.lead : w.synopsis).trim(), body = unitText(w, u), left = unitChs(w, u).reduce((s, c) => s + annotList(c.final).length, 0);
+    const pick = tagsTplOf(w), t = pick.id ? getTpl(pick.id) : null, tg = t ? tagsText(t, w) : { tags: [], text: '' };
+    const title = SR.fullTitle({ title: w.title.trim(), sub: unitName(w, u) });
+    return [
+      { key: 'title', label: '題名', text: title },
+      { key: 'tags', label: 'タグ', info: tg.tags.length ? `${tg.tags.length}個` : '', text: tg.text, empty: t ? 'このセットにはタグがありません' : 'タグのセットがありません（テンプレートのタブの「ハッシュタグ」で作ります）', pick: { options: tplsOf('tags').map((x) => [x.id, x.name]), value: pick.id || '', set: (v) => { $('tplSel_tags').value = v; $('tplSel_tags').dispatchEvent(new Event('change')); } } },
+      ...(u.catchCopy.trim() ? [{ key: 'catch', label: 'キャッチコピー', text: u.catchCopy.trim() }] : []),
+      ...(u.hype.trim() ? [{ key: 'hype', label: '煽り', info: cnt(u.hype), text: u.hype.trim() }] : []),
+      { key: 'lead', label: '紹介文', info: lead ? cnt(lead) : '', text: lead, empty: 'まだ書いていません' },
+      { key: 'body', label: '本文', info: body ? cnt(unitChs(w, u).map((c) => c.final).join('')) : '', text: body, empty: '本文のある章がありません', warn: left ? `消し忘れ（注釈・有料ラインの文）が ${left}か所残っています` : '' },
+      ...(u.imgId && images.has(u.imgId) ? [{ key: 'img', label: '画像', info: (imgLabelOf(w).find(([id]) => id === u.imgId) || [])[1] || '', act: { label: '保存', fn: () => $('uImgSave').click() } }] : []),
+    ];
+  }
   function renderFinishIfOpen() { const w = getWork(currentWorkId); if (w && currentView === 'work' && currentTab === 'finish') { syncFromForm(); renderFinish(w); } }
   // この公開分の本文：章が2つ以上なら、章の見出しを付けてつなぐ
   function unitText(w, u, mark = '') {
