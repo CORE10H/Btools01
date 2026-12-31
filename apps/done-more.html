@@ -1150,7 +1150,7 @@
     const today = todayStr();
     const dues = (isComplete(p) ? [] : undone).filter((t) => dateOf(t) >= today).sort((a, b) => dateOf(a).localeCompare(dateOf(b))).slice(0, 20).map((t) => ({ id: t.id, title: String(t.title || '').slice(0, 80), date: dateOf(t) }));
     if (pd && pd >= today && !isComplete(p)) dues.push({ id: '', title: '', date: pd });
-    return { id: p.id, name: String(p.name || '').slice(0, 80), due: byTask ? dateOf(first) : pd, taskId: next ? next.id : '', task: next ? String(next.title || '').slice(0, 80) : isCard(p) && !isComplete(p) ? (pd ? (list.length ? 'タスクは済み。公開はまだ' : '') : '締切を決めてください') : '',
+    return { id: p.id, name: String(p.name || '').slice(0, 80), due: byTask ? dateOf(first) : pd, taskId: next ? next.id : '', task: isCard(p) && !isComplete(p) && !pd && !first ? '締切を決めてください' : next ? String(next.title || '').slice(0, 80) : isCard(p) && !isComplete(p) && list.length ? 'タスクは済み。公開はまだ' : '',
       done: list.length - undone.length, total: list.length, complete: isComplete(p), color: brandColor(p), order: i, img: imageKey(imageOf(p.id)), dues };
   }
   function sendPanelFeed() { if (inHost && db) toHost({ type: 'sideops:panel-feed', panel: 'tasks', feed: 'tasks', data: { projects: orderedProjects().slice(0, 500).map(panelItem) } }); }
@@ -1656,13 +1656,17 @@
     try { return await settleCards(); } catch (e) { console.error('公開1本ごとの枠をそろえられませんでした', e); return []; }
   }
   const CH_SEEN = 'donemore_ms_seen'; // 前に数えて「次の枠はいらない」と分かったときの、章の id と公開の並び（変わっていなければ、本文ごと読み直さない）
+  // 次の枠に、前の枠のタスクを引き継ぐ（ユーザー：「入れておく」）：名前・ワークベンチ・並びだけ。未完了・日付なしで、公開先のつながり（pub）は写さない
+  const carryTasks = (from, pid, now) => (from ? tasksOfProject(from.id) : []).map((t, i) => ({ id: `${pid}_t${i + 1}`, projectId: pid, title: t.title, workbenchIds: t.workbenchIds.slice(), startDate: '', endDate: '', done: false, order: i + 1, createdAt: now, updatedAt: now }));
+  const untouched = (t) => !t.done && t.updatedAt === t.createdAt; // 引き継いだまま、まだ触っていない
   async function settleCards() {
-    const puts = new Map(), dels = [], recs = [], made = [], now = Date.now();
-    const add = (wid, id) => {
+    const puts = new Map(), dels = [], recs = [], made = [], now = Date.now(), tPuts = new Map(), tDels = [];
+    const add = (wid, id, isDone) => {
       const old = getProject(id); if (old) return old;
       const cs = cardsOf(wid), prev = cs[cs.length - 1], w = msWorks.get(wid), no = nextNo(wid), title = w.title || prev.src.title || prev.name;
       const p = { id, name: cardName(title, '', no), categoryId: prev.categoryId || '', brandId: prev.brandId || '', workbenchIds: (prev.workbenchIds || []).slice(), schedType: 'none', deadline: '', periodStart: '', periodEnd: '', order: prev.order,
         src: { app: 'manuscript', workId: wid, name: true, no, title, at: w.at, auto: true }, createdAt: now, updatedAt: now };
+      if (!isDone) carryTasks(prev, id, now).forEach((t) => { tasks.push(t); tPuts.set(t.id, t); });
       projects.push(p); puts.set(p.id, p); made.push(p); return p;
     };
     const linked = Array.from(new Set(projects.map(srcWork).filter((id) => msWorks.has(id)))), wait = [];
@@ -1672,7 +1676,7 @@
       mine.filter((r) => !r.projectId && !r.taskId && (r.status !== 'done' || (r.doneAt || 0) >= since)).sort((a, b) => isBaseRel(a) - isBaseRel(b) || (b.status === 'done') - (a.status === 'done') || SR.byDate(a, b)).forEach((r) => {
         let to = null;
         if (isBaseRel(r)) { const base = msWorks.get(wid).units.find((u) => u.id === r.src.unitId).base, b = mine.find((x) => x.src.unitId === base); to = b ? getProject(projOfRel(b)) : null; }
-        else to = cardsOf(wid).find((c) => !mainRels(c.id).length) || add(wid, 'ms_' + r.src.unitId);
+        else to = cardsOf(wid).find((c) => !mainRels(c.id).length) || add(wid, 'ms_' + r.src.unitId, r.status === 'done');
         if (!to) return;
         const n = { ...r, projectId: to.id }; releases[releases.findIndex((x) => x.id === r.id)] = n; mine[mine.indexOf(r)] = n; recs.push(n);
       });
@@ -1680,7 +1684,8 @@
       // 2. 公開前に戻したときなど、前の枠がまた空いたら、自動でできたまま何も入れていない枠は下げる
       const open = cardsOf(wid).filter((c) => !outCards.has(c.id));
       open.slice(1).forEach((c) => {
-        if (!c.src.auto || c.schedType !== 'none' || images.has(c.id) || tasksOfProject(c.id).length || relsOf(c.id).length) return;
+        if (!c.src.auto || c.schedType !== 'none' || images.has(c.id) || !tasksOfProject(c.id).every(untouched) || relsOf(c.id).length) return;
+        tasksOfProject(c.id).forEach((t) => { if (!tPuts.delete(t.id)) tDels.push(t.id); }); tasks = tasks.filter((t) => t.projectId !== c.id);
         projects = projects.filter((x) => x !== c); if (puts.has(c.id)) puts.delete(c.id); else dels.push(c.id); if (made.includes(c)) made.splice(made.indexOf(c), 1);
       });
       if (!open.length && !cardsOf(wid).some((c) => c.src.stop)) wait.push([wid, mine]);
@@ -1707,7 +1712,7 @@
       const r = mainRels(p.id)[0], name = cardName(title, (r && r.sub) || '', cardNo(p)); if (name === p.name && title === p.src.title) return;
       p.name = name; p.src = { ...p.src, title, at: fresh ? w.at : p.src.at }; p.updatedAt = now; puts.set(p.id, p);
     });
-    if (puts.size || dels.length) await write([S.proj], (st) => { puts.forEach((p) => st(S.proj).put(p)); dels.forEach((id) => st(S.proj).delete(id)); });
+    if (puts.size || dels.length) await write([S.proj, S.task], (st) => { puts.forEach((p) => st(S.proj).put(p)); dels.forEach((id) => st(S.proj).delete(id)); tPuts.forEach((t) => st(S.task).put(t)); tDels.forEach((id) => st(S.task).delete(id)); });
     if (recs.length) await SR.write(recs, [], todayStr());
     return made;
   }
@@ -2190,6 +2195,7 @@
       updatedAt: now,
     };
     if (peSrc) { p.src = { ...peSrc }; delete p.src.auto; } else delete p.src;
+    const carried = peAdd && !old ? carryTasks(cardsOf(peSrc.workId).pop(), p.id, now) : [];
     const resume = peAdd ? cardsOf(peSrc.workId).filter((x) => x.src.stop) : []; // 自分で増やしたら、次からはまた自動で増える
     const linked = peLink ? peSrc.workId : '';
     const cover = peCover;
@@ -2200,14 +2206,16 @@
       if (t) imgRec.thumb = window.SideOpsFrame.round(t);
     }
     try {
-      await write([S.proj, S.img], (st) => {
+      await write([S.proj, S.img, S.task], (st) => {
         st(S.proj).put(p);
+        carried.forEach((t) => st(S.task).put(t));
         resume.forEach((x) => { x.src = { ...x.src }; delete x.src.stop; x.updatedAt = now; st(S.proj).put(x); });
         if (imgRec) st(S.img).put(imgRec);
         else if (cover === 'remove') st(S.img).delete(p.id);
       });
     } catch (e) { console.error(e); showToast('保存できませんでした。容量不足の可能性があります', true); return; }
     if (old) { if (!p.src) delete old.src; Object.assign(old, p); } else projects.push(p);
+    tasks.push(...carried);
     if (imgRec) images.set(p.id, imgRec);
     else if (cover === 'remove') { images.delete(p.id); dropUrl(p.id); }
     lsSet(LAST_BRAND_KEY, peBrand);
