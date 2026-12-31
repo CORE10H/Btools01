@@ -273,8 +273,8 @@
       on: x.on !== false, name: str(x.name, 20), from: str(x.from, 100), subject: str(x.subject, 200), body: str(x.body, 200),
       text: str(x.text, 120), action: x.action === 'hide' ? 'hide' : 'notify', group: x.group === true, record: x.record === 'like' ? 'like' : '',
       flash: x.flash === true, // 届いたらINTELパネルを点滅させる（2026-12-13）
-      // 通知のキャラクター（js/mascot.js。2026-12-29）：''＝出さない・'default'＝イルカ・'random'＝おまかせ・それ以外＝足したキャラクターの id
-      mascot: typeof x.mascot === 'string' && /^[a-z0-9]{1,40}$/.test(x.mascot) ? x.mascot : '', happy: x.happy === true,
+      // 通知のキャラクター（js/mascot.js。2026-12-29）：''＝出さない・'default'＝イルカ・'random'＝おまかせ・'cat:名前'＝そのカテゴリからランダム・それ以外＝足したキャラクターの id（固定）
+      mascot: typeof x.mascot === 'string' && /^([a-z0-9]{1,40}|cat:[^\r\n]{1,12})$/.test(x.mascot) ? x.mascot : '', happy: x.happy === true,
     };
   }
   // ---- 通知する送り主（2026-12-15。ユーザー：「ドメインを指定して通知させる方法も欲しい」） ----
@@ -708,20 +708,13 @@
         // キャラクターで知らせる（2026-12-29）
         const mc = el('div', 'mail-mascot');
         const ml = el('label', 'mail-check'); const ms = el('select', 'mail-input'); ms.dataset.k = 'mascot';
-        const addOpt = (v, t) => { const o = el('option', '', t); o.value = v; ms.append(o); };
-        addOpt('', '出さない'); addOpt('default', 'イルカ'); addOpt('random', 'おまかせ（毎回変わる）');
-        ms.value = ['', 'default', 'random'].includes(rule.mascot) ? rule.mascot : '';
         ml.append(document.createTextNode('キャラクターで知らせる '), ms);
         const hl = el('label', 'mail-check'); const hi = el('input'); hi.type = 'checkbox'; hi.checked = rule.happy; hi.dataset.k = 'happy';
         hl.append(hi, document.createTextNode(' 喜ぶ（足したキャラクターなら「売れたとき」の動画）'));
         const tb = el('button', 'mail-mini', '試しに出す'); tb.type = 'button';
         const sync2 = () => { hl.hidden = tb.hidden = !rule.mascot; };
         sync2();
-        if (window.SideOpsMascot) window.SideOpsMascot.list().then((cs) => {
-          cs.forEach((c) => addOpt(c.id, c.name));
-          if (rule.mascot && !Array.from(ms.options).some((o) => o.value === rule.mascot)) addOpt(rule.mascot, '（この端末にないキャラクター：イルカで代用）');
-          ms.value = rule.mascot;
-        });
+        if (window.SideOpsMascot) window.SideOpsMascot.fill(ms, rule.mascot);
         ms.addEventListener('change', () => { rule.mascot = ms.value; sync2(); refresh(); scheduleRulesSave(); });
         hi.addEventListener('change', () => { rule.happy = hi.checked; scheduleRulesSave(); });
         tb.addEventListener('click', () => {
@@ -945,8 +938,8 @@
     return { login, account: state.account || '', enabled: !!state.enabled, intervalMin: state.intervalMin, lastCheckAt: state.lastCheckAt || 0, expiresAt: refresh && Number.isFinite(refresh.expiresAt) ? refresh.expiresAt : 0 };
   }
   window.SideOpsMail = {
-    // キャラクターの画面（js/mascot.js）から：使っているルールの数・消したときにイルカへ戻す
+    // キャラクターの画面（js/mascot.js）から：使っているルールの数・消した／カテゴリの名前を変えたときの付け替え
     mascotUse: (id) => rulesCfg.rules.filter((r) => r.mascot === id).length,
-    mascotGone: (id) => { rulesCfg.rules.forEach((r) => { if (r.mascot === id) r.mascot = 'default'; }); renderRules(); scheduleRulesSave(); },
+    mascotMove: (from, to) => { rulesCfg.rules.forEach((r) => { if (r.mascot === from) r.mascot = to; }); renderRules(); scheduleRulesSave(); },
     info, login: () => { say('Microsoftのログイン画面へ移ります…'); startLogin(); }, checkPattern, matchPattern, applyRules: (mail) => applyRules(rulesCfg, mail), toLogEntry: (mail) => toLogEntry(rulesCfg, mail), defaultRules, checkNow, get rules() { return rulesCfg; } };
 })();

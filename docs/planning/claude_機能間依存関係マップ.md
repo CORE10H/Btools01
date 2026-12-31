@@ -149,4 +149,4 @@ PASTEUP の「背景を透過する」は、STAMPWORKS の `detectKey`・`keyAlp
 - **色・テーマ関連を触る場合**：`ヘッダーと設定モーダル_仕様書.md`（基本色/派生色の設計）→`テーマブリッジ_仕様書.md`（アプリへの反映）
 
 ### メールの通知 → 通知のキャラクター（2026-12-29）
-`js/mail-notify.js` がルールの `mascot`・`happy` を見て `window.SideOpsMascot.show()`（`js/mascot.js`）を呼ぶ。`js/mascot.js` はキャラクターを消すとき `window.SideOpsMail.mascotUse / mascotGone` でルールをイルカに戻す。画像は `sideops_mascot`（同期の対象）。読み込み順は mascot.js → mail-notify.js。
+`js/mail-notify.js` がルールの `mascot`・`happy` を見て `window.SideOpsMascot.show()`（`js/mascot.js`）を呼ぶ。`js/mascot.js` はキャラクターを消す・カテゴリの名前を変えるとき `window.SideOpsMail.mascotUse / mascotMove` と `window.SideOpsTaskPanel.mascotMove` で、使っている設定を付け替える。選択肢は `SideOpsMascot.fill` がメールのルールと締切の知らせの両方に作る。画像は `sideops_mascot`（同期の対象）。読み込み順は mascot.js → mail-notify.js。

@@ -20,6 +20,9 @@
      6) 通知パネルが出ていない画面（スマホ）では何もしない
      7) 動画は中身で種類を見分け（MP4・WebM）、実際に再生できるか・長さ（10秒）・大きさ（10MB）を確かめてから入れる。音は出さない
      8) 動画を映せなければ、1枚絵 → 動画の1コマ目 → イルカ の順で代用する
+     9) カテゴリ（cat。自由な名前）：ルールは「カテゴリからランダム」（'cat:名前'）か「1体に固定」（id）を選ぶ。ランダムは続けて同じものを出さない。
+        カテゴリの名前を変えた・空になったときは、使っているルールも付け替える
+    10) 全部の合計は100MBまで。超える保存は断る（小さくする編集はできる）
    ===================================================================== */
 (() => {
   'use strict';
@@ -29,14 +32,15 @@
   const STORE = 'chars';
   const OFF_KEY = 'sideops_mascot_off'; // localStorage：出さない（この端末だけ）
   const NAME_MAX = 20;
-  const CHARS_MAX = 20;
+  const CAT_MAX = 12;
+  const CHARS_MAX = 100; // 実際に効くのは合計の大きさ（TOTAL_MAX）
   const IN_MAX = 20 * 1024 * 1024;   // 止まった絵の、読み込む元ファイルの上限
   const ANIM_MAX = 5 * 1024 * 1024;  // 動く画像は縮められないので、そのまま持てる大きさまで
   const EDGE_MAX = 512;
   const QUEUE_MAX = 3;
   const ENTER_MS = 1900, SPEAK_MS = 5200, HAPPY_MS = 1200, LEAVE_MS = 1500;
   const VIDEO_MAX = 10 * 1024 * 1024, VIDEO_SEC = 10;
-  const TOTAL_WARN = 100 * 1024 * 1024;
+  const TOTAL_MAX = 100 * 1024 * 1024; // 全キャラクターの合計。端末にも同期先にも入るので、ここで止める
   const STAY_MIN = 6000, OPEN_MS = 420, TYPE_MS = 60;
   const fx = () => window.SideOpsMascotFx;
   const ROLES = ['基本', '移動中', '喋る', '喜ぶ'];
@@ -83,11 +87,14 @@
     if (typeof indexedDB.databases !== 'function') return true;
     try { dbMade = (await indexedDB.databases()).some((d) => d.name === DB_NAME); return dbMade; } catch (e) { return true; }
   }
+  const cleanCat = (s) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, CAT_MAX).trim() : '');
+  const catKey = (cat) => 'cat:' + cat;
+  const catsOf = (list) => [...new Set(list.map((c) => c.cat).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ja'));
   function cleanChar(c) {
     if (!c || typeof c.id !== 'string') return null;
     if (c.kind === 'frame') {
       const b = (x) => (x instanceof Blob ? x : null), pct = (x) => (Number.isFinite(x) ? Math.max(0, Math.min(100, x)) : 50), pic = c.pic || {}, v = Array.isArray(c.video) ? c.video : [];
-      const o = { id: c.id, kind: 'frame', name: String(c.name || '名前なし').slice(0, NAME_MAX), video: [b(v[0]), b(v[1])], poster: b(c.poster), anim: c.anim === true,
+      const o = { id: c.id, kind: 'frame', name: String(c.name || '名前なし').slice(0, NAME_MAX), cat: cleanCat(c.cat), video: [b(v[0]), b(v[1])], poster: b(c.poster), anim: c.anim === true,
         pic: { base: b(pic.base), eye: b(pic.eye), mouth: b(pic.mouth), mask: b(pic.mask) }, size: Array.isArray(c.size) ? c.size.slice(0, 2).map(Number) : null,
         breath: pct(c.breath), sway: pct(c.sway), createdAt: Number(c.createdAt) || 0, updatedAt: Number(c.updatedAt) || 0 };
       return o.video[0] || o.pic.base ? o : null;
@@ -95,7 +102,7 @@
     if (!Array.isArray(c.frames)) return null;
     const frames = ROLES.map((_, i) => (c.frames[i] instanceof Blob ? c.frames[i] : null));
     if (!frames[0]) return null;
-    return { id: c.id, name: String(c.name || '名前なし').slice(0, NAME_MAX), anim: c.anim === true, frames, createdAt: Number(c.createdAt) || 0, updatedAt: Number(c.updatedAt) || 0 };
+    return { id: c.id, name: String(c.name || '名前なし').slice(0, NAME_MAX), cat: cleanCat(c.cat), anim: c.anim === true, frames, createdAt: Number(c.createdAt) || 0, updatedAt: Number(c.updatedAt) || 0 };
   }
   async function listChars() {
     if (!(await dbExists())) return [];
@@ -125,16 +132,23 @@
     function done() { clearTimeout(t); if (skip === done) skip = null; r(); }
     skip = done;
   });
+  const lastPick = new Map(); // ランダムで前に出したもの（続けて同じものを出さない）
+  function draw(key, pool) {
+    const p = pool.length > 1 ? pool.filter((c) => (c ? c.id : '') !== lastPick.get(key)) : pool;
+    const c = p[Math.floor(Math.random() * p.length)] || null;
+    lastPick.set(key, c ? c.id : '');
+    return c;
+  }
   async function pickChar(id) {
     if (!id || id === 'default') return null;
     const list = await listChars();
-    if (id === 'random') { const i = Math.floor(Math.random() * (list.length + 1)); return i ? list[i - 1] : null; }
+    if (id === 'random') return draw(id, [null, ...list]); // null＝イルカ
+    if (id.startsWith('cat:')) return draw(id, list.filter((c) => c.cat && catKey(c.cat) === id));
     return list.find((c) => c.id === id) || null; // 見つからなければイルカ
   }
-  // 重ねる場所：コスト・純利益のカードの上端から、通知パネルの下端まで（カードがなければ通知パネルだけ）。パネルは clip-path で切れるので、右の列に置く
+  // 重ねる場所：右の列の全体。通知パネルの上端（--cy）がキャラクターの真ん中になる。パネルは clip-path で切れるので、右の列に置く
   function place(panel, layer) {
-    const cost = document.getElementById('intelCost');
-    layer.style.top = (cost && cost.offsetParent === panel.offsetParent ? cost : panel).offsetTop + 'px';
+    layer.style.setProperty('--cy', panel.offsetTop + 'px');
     panel.parentElement.append(layer);
   }
   /* ---- 9:16の枠（動画が主役・1枚絵がサブ） ---- */
@@ -178,9 +192,9 @@
       layer.append(frame);
       place(panel, layer);
       const over = Math.max(0, Math.ceil(panel.getBoundingClientRect().bottom - window.innerHeight)); // パネルの下が画面の外に出ているぶんは使わない（字幕が切れるため）
-      layer.style.paddingBottom = over + 'px';
-      const pw = layer.clientWidth - 10, ph = Math.max(240, layer.clientHeight - over - 12), w = Math.floor(Math.min(pw, ph * 9 / 16, 360)); // 重ねる場所に収まるいちばん大きい9:16
-      frame.style.width = w + 'px'; frame.style.height = Math.floor(w * 16 / 9) + 'px';
+      const room = Math.max(240, layer.clientHeight - over), w = Math.floor(Math.min(panel.offsetWidth - 14, room * 9 / 16)), h = Math.floor(w * 16 / 9); // パネルの幅より少しだけ小さく。低い画面では高さに合わせて縮める
+      frame.style.width = w + 'px'; frame.style.height = h + 'px';
+      frame.style.top = Math.round(Math.max(0, Math.min(panel.offsetTop - h / 2, room - h))) + 'px'; // 真ん中＝通知パネルの上端。はみ出すときだけ寄せる
       if (o.test) document.body.classList.add('mascot-testing');
       let gone = false;
       frame.addEventListener('click', () => { gone = true; if (skip) skip(); });
@@ -223,6 +237,7 @@
     if (ch) { img = el('img', 'mascot-img'); img.alt = ''; img.src = urls[0]; pic.append(img); } else pic.innerHTML = DOLPHIN; // 固定の文字列だけ
     actor.append(pic);
     layer.append(actor, bubble);
+    if (ch) layer.style.setProperty('--half', '112px'); // 足した絵はイルカより背が高い（最大200px）
     actor.title = bubble.title = '押すと帰ります';
     const dismiss = () => { gone = true; if (skip) skip(); };
     actor.addEventListener('click', dismiss);
@@ -369,6 +384,32 @@
     const u = URL.createObjectURL(blob); thumbs.push(u); i.src = u;
     return i;
   }
+  // 使っているルール・締切の知らせを、別のキャラクター（カテゴリ）へ付け替える。戻り値：ルールの数
+  function moveUse(from, to) {
+    const n = usedBy(from), M = window.SideOpsMail, T = window.SideOpsTaskPanel;
+    if (n && M.mascotMove) M.mascotMove(from, to);
+    if (T && T.mascotMove) T.mascotMove(from, to);
+    return n;
+  }
+  // 選択肢を作る（メールのルール・締切の知らせで共通）。カテゴリがあれば、カテゴリごとに「ランダム」と「固定」を並べる
+  async function fill(sel, value) {
+    const list = await listChars(), cats = catsOf(list);
+    sel.textContent = '';
+    const add = (box, v, t) => { const o = el('option', '', t); o.value = v; box.append(o); };
+    add(sel, '', '出さない'); add(sel, 'default', 'イルカ'); add(sel, 'random', 'おまかせ（毎回変わる）');
+    const none = list.filter((c) => !c.cat);
+    if (!cats.length) none.forEach((c) => add(sel, c.id, c.name));
+    else [...cats, ''].forEach((cat) => {
+      const m = cat ? list.filter((c) => c.cat === cat) : none;
+      if (!m.length) return;
+      const g = el('optgroup'); g.label = cat || 'カテゴリなし';
+      if (cat) add(g, catKey(cat), `「${cat}」からランダム（${m.length}体）`);
+      m.forEach((c) => add(g, c.id, `${c.name}（固定）`));
+      sel.append(g);
+    });
+    if (value && !Array.from(sel.options).some((o) => o.value === value)) add(sel, value, '（この端末にないキャラクター：イルカで代用）');
+    sel.value = value;
+  }
   const test = (id, happy, rec) => {
     const ok = show({ char: id, rec, text: happy ? '売れました！ 試しに出てきました' : '試しに出てきました！', happy, test: true });
     if (!ok) say(busy ? 'いま出ているので、終わってから試してください' : 'この画面には通知パネルがないので出せません（パソコンの広い画面で出ます）', 'error');
@@ -393,17 +434,21 @@
     };
     const d = el('span', 'mascot-thumb'); d.innerHTML = DOLPHIN;
     row(d, 'イルカ', '最初から入っています', 'default');
-    for (const c of list) {
+    const cats = catsOf(list);
+    let head = null;
+    for (const c of cats.length ? [...cats, ''].flatMap((k) => list.filter((x) => x.cat === k)) : list) {
+      if (cats.length && head !== c.cat) { head = c.cat; box.append(catHead(c.cat, list.filter((x) => x.cat === c.cat).length)); }
       const r = row(thumb(c.kind ? c.pic.base || c.poster || c.video[0] : c.frames[0]), c.name, describe(c), c.id);
       const e = el('button', 'mail-mini', '編集'); e.type = 'button';
       e.addEventListener('click', () => { openDraft(c); });
       const x = el('button', 'mail-mini is-danger', '削除'); x.type = 'button';
       let armed = 0;
       x.addEventListener('click', async () => {
-        const used = usedBy(c.id);
+        const lone = c.cat && list.filter((x) => x.cat === c.cat).length === 1; // カテゴリの最後の1体
+        const used = usedBy(c.id) + (lone ? usedBy(catKey(c.cat)) : 0);
         if (Date.now() - armed > 4000) { armed = Date.now(); x.textContent = 'もう一度押すと削除'; if (used) say(`「${c.name}」は${used}件のルールで使っています。消すとイルカに変わります`, 'error'); return; }
         try { await withStore('readwrite', (s) => s.delete(c.id)); } catch (err) { say('削除できませんでした', 'error'); return; }
-        if (used && window.SideOpsMail) window.SideOpsMail.mascotGone(c.id);
+        moveUse(c.id, 'default'); if (lone) moveUse(catKey(c.cat), 'default');
         if (draft && draft.id === c.id) { draft = null; renderForm(); }
         say(`「${c.name}」を削除しました`, 'ok');
         render();
@@ -411,9 +456,39 @@
       r.append(e, x);
     }
     const total = list.reduce((a, c) => a + bytes(c), 0);
-    if (total) box.append(el('div', 'mail-field-hint' + (total > TOTAL_WARN ? ' is-warn' : ''), `合計 ${mb(total)}${total > TOTAL_WARN ? '。大きくなっています。使わないキャラクターを消すと軽くなります' : '（この端末と、同期先に入ります）'}`));
+    if (total) box.append(el('div', 'mail-field-hint' + (total > TOTAL_MAX * 0.8 ? ' is-warn' : ''), `合計 ${mb(total)} ／ ${mb(TOTAL_MAX)}まで${total > TOTAL_MAX * 0.8 ? '。残りが少なくなっています。使わないキャラクターを消すと空きます' : '（この端末と、同期先に入ります）'}`));
     $('mascotAdd').hidden = !!draft || list.length >= CHARS_MAX;
     if (draft) renderForm(); // 上で見本のURLを片付けたので、作り直す
+  }
+  // カテゴリの見出し：ランダムで試す・名前を変える
+  function catHead(cat, n) {
+    const h = el('div', 'mascot-cat');
+    h.append(el('b', 'mascot-h', `${cat || 'カテゴリなし'}（${n}体）`));
+    if (!cat) return h;
+    const btn = (t, f) => { const b = el('button', 'mail-mini', t); b.type = 'button'; b.addEventListener('click', f); return b; };
+    h.append(btn('ランダムで試す', () => test(catKey(cat), true)), btn('名前を変える', () => {
+      const i = el('input', 'mail-input'); i.type = 'text'; i.maxLength = CAT_MAX; i.value = cat; i.setAttribute('aria-label', 'カテゴリの名前');
+      const go = async () => {
+        const to = cleanCat(i.value);
+        if (!to) { say('カテゴリの名前を入れてください', 'error'); return; }
+        if (to === cat) { render(); return; }
+        try {
+          const list = await listChars();
+          if (list.some((c) => c.cat === to)) { say(`「${to}」はもうあります。別の名前にするか、キャラクターの「編集」で移してください`, 'error'); return; }
+          const at = Date.now(), mine = list.filter((c) => c.cat === cat);
+          await withStore('readwrite', (s) => { mine.forEach((c) => s.put({ ...c, cat: to, updatedAt: at })); });
+        } catch (e) { say('名前を変えられませんでした', 'error'); return; }
+        const used = moveUse(catKey(cat), catKey(to));
+        if (draft && draft.cat === cat) draft.cat = to;
+        if (lastCat === cat) lastCat = to;
+        say(`カテゴリの名前を「${to}」に変えました${used ? `（使っている${used}件のルールもそのまま使えます）` : ''}`, 'ok');
+        render();
+      };
+      i.addEventListener('keydown', (e) => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); go(); } });
+      h.textContent = ''; h.append(i, btn('決定', go), btn('やめる', () => { say(''); render(); }));
+      i.focus(); i.select();
+    }));
+    return h;
   }
   const blobsOf = (c) => (c.kind ? [...c.video, c.poster, ...Object.values(c.pic)] : c.frames).filter(Boolean);
   const bytes = (c) => blobsOf(c).reduce((a, b) => a + b.size, 0);
@@ -427,10 +502,11 @@
 
   /* ---- 追加・編集 ---- */
   // draft：{ id, name, video[2], poster, cv:{ base, eye, mouth, mask }（canvas）, animBlob（動く画像）, size, breath, sway, createdAt, old }
+  let lastCat = ''; // 続けて足すとき、前と同じカテゴリから始める
   let live = null; // フォームの中で動いている見本
   async function toCanvas(b, w, h) { const bmp = await createImageBitmap(b), c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0, w, h); bmp.close(); return c; }
   async function openDraft(c) {
-    const X = fx(), d = { id: '', name: '', video: [null, null], poster: null, cv: { base: null, eye: null, mouth: null, mask: null }, animBlob: null, size: null, breath: 50, sway: 50, createdAt: 0, old: false };
+    const X = fx(), d = { id: '', name: '', cat: c ? c.cat : lastCat, video: [null, null], poster: null, cv: { base: null, eye: null, mouth: null, mask: null }, animBlob: null, size: null, breath: 50, sway: 50, createdAt: 0, old: false };
     if (c) {
       Object.assign(d, { id: c.id, name: c.name, createdAt: c.createdAt });
       try {
@@ -455,7 +531,7 @@
       pic[k] = await toBlob(d.cv[k], 'image/webp', 1) || await toBlob(d.cv[k], 'image/png'); // 1＝劣化なし（あとで目や口を足すとき、元の絵との差を正しく取るため）
       if (!pic[k]) throw new Error('画像を保存できる形にできませんでした');
     }
-    return { id: d.id || 'm' + now.toString(36) + Math.random().toString(36).slice(2, 6), kind: 'frame', name: (d.name.trim() || '名前なし').slice(0, NAME_MAX), video: d.video.slice(), poster: d.poster, anim: !!d.animBlob, pic, size: d.size, breath: d.breath, sway: d.sway, createdAt: d.createdAt || now, updatedAt: now };
+    return { id: d.id || 'm' + now.toString(36) + Math.random().toString(36).slice(2, 6), kind: 'frame', name: (d.name.trim() || '名前なし').slice(0, NAME_MAX), cat: cleanCat(d.cat), video: d.video.slice(), poster: d.poster, anim: !!d.animBlob, pic, size: d.size, breath: d.breath, sway: d.sway, createdAt: d.createdAt || now, updatedAt: now };
   }
   const canvasBlob = (c) => { const k = document.createElement('canvas'); k.width = 135; k.height = 240; k.getContext('2d').drawImage(c, 0, 0, 135, 240); return k; };
   function renderForm() {
@@ -468,6 +544,11 @@
     const d = draft, X = fx();
     const name = el('input', 'mail-input'); name.type = 'text'; name.maxLength = NAME_MAX; name.placeholder = '名前（例：オペレーター）'; name.value = d.name; name.id = 'mascotName';
     name.addEventListener('input', () => { d.name = name.value; });
+
+    const cat = el('input', 'mail-input'); cat.type = 'text'; cat.maxLength = CAT_MAX; cat.placeholder = 'カテゴリ（例：売れた。なくてもよい）'; cat.value = d.cat; cat.id = 'mascotCat'; cat.autocomplete = 'off';
+    cat.addEventListener('input', () => { d.cat = cat.value; });
+    const dl = el('datalist'); dl.id = 'mascotCats'; cat.setAttribute('list', dl.id);
+    listChars().then((l) => catsOf(l).forEach((k) => { const o = el('option'); o.value = k; dl.append(o); }));
 
     // 1つの入れ口。read(file) は知らせる文 [文, 種類] を返す
     const slot = (key, title, hint, accept, preview, read, clear, lock) => {
@@ -530,7 +611,7 @@
       }, () => { d.cv[k] = null; }, noBase));
     });
 
-    const kids = [name,
+    const kids = [name, cat, dl, el('div', 'mail-field-hint', '同じカテゴリに何体か入れると、ルールで「カテゴリからランダム」を選べます。1体に固定もできます。'),
       el('b', 'mascot-h', '動画（主役）'), vids, el('div', 'mail-field-hint', '縦長（9:16）のMP4・WebM。10秒・10MBまで。音は出ません。最初と最後の姿勢が同じだと、繰り返しがなめらかです。'),
       el('b', 'mascot-h', '1枚絵（サブ）'), pics, el('div', 'mail-field-hint', '動画がないとき・映せないときに、1枚絵を動かして出します。動画だけでもかまいません。')];
     if (d.cv.base && X) kids.push(tuner(d, X));
@@ -540,11 +621,20 @@
       if (!d.name.trim()) { say('名前を入れてください', 'error'); name.focus(); return; }
       if (lacks()) { say(lacks(), 'error'); return; }
       save.disabled = true;
-      let rec;
-      try { rec = await build(d); await withStore('readwrite', (s) => s.put(rec)); dbMade = true; }
+      let rec, moved = 0;
+      try {
+        rec = await build(d);
+        const list = await listChars(), old = list.find((c) => c.id === rec.id), rest = list.filter((c) => c.id !== rec.id);
+        const left = TOTAL_MAX - rest.reduce((a, c) => a + bytes(c), 0), need = bytes(rec);
+        if (need > left && !(old && need <= bytes(old))) { // もう超えているとき（2台で足した後など）も、小さくする編集は通す
+          save.disabled = false; say(`全部の合計が${mb(TOTAL_MAX)}を超えるので、保存できません（これは${mb(need)}、残りは${mb(Math.max(0, left))}）。使わないものを消すか、動画を小さくしてください`, 'error'); return;
+        }
+        await withStore('readwrite', (s) => s.put(rec)); dbMade = true; lastCat = rec.cat;
+        if (old && old.cat && old.cat !== rec.cat && !rest.some((c) => c.cat === old.cat)) moved = moveUse(catKey(old.cat), rec.cat ? catKey(rec.cat) : rec.id); // 前のカテゴリが空になった
+      }
       catch (e) { console.warn(e); save.disabled = false; say('保存できませんでした（容量が足りないかもしれません）', 'error'); return; }
       draft = null; renderForm();
-      say(`「${rec.name}」を保存しました。定型文変換のルールで選べます`, 'ok');
+      say(`「${rec.name}」を保存しました。${moved ? `前のカテゴリを使っていた${moved}件のルールも、こちらに合わせました` : '定型文変換のルールで選べます'}`, 'ok');
       render();
     });
     const tries = [['試す', false], ['売れたときで試す', true]].map(([t, happy]) => {
@@ -611,6 +701,6 @@
     render();
   }
 
-  window.SideOpsMascot = { show, list: listChars, isOff, test, readImage, readVideo, sniff };
+  window.SideOpsMascot = { show, list: listChars, fill, TOTAL_MAX, isOff, test, readImage, readVideo, sniff };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

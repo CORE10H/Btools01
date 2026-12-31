@@ -1045,12 +1045,12 @@
   .log-item.is-unread .log-dot { background: var(--cyan); box-shadow: 0 0 5px var(--cyan); }
   /* アプリ内の出来事（SIDE-OPSの中で起きたこと）は琥珀色、外部の通知は水色（2026-11-26） */
   .log-item.log-source-app.is-unread .log-dot { background: var(--amber); box-shadow: 0 0 5px var(--amber); }
-  /* ===== 通知のキャラクター（js/mascot.js。2026-12-29）：コスト・純利益のカードと通知パネルに重ねる（上端は js の place） ===== */
-  .mascot-layer { position: absolute; inset: 0; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); overflow: hidden; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .7s; background: radial-gradient(ellipse at 50% 45%, rgba(var(--panel-rgb), .93), rgba(var(--panel-rgb), .6)); }
+  /* ===== 通知のキャラクター（js/mascot.js。2026-12-29）：右の列の全体に重ねる。--cy＝通知パネルの上端（js の place）が、キャラクターの真ん中 ===== */
+  .mascot-layer { position: absolute; inset: 0; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); overflow: hidden; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .7s; background: radial-gradient(ellipse at 50% var(--cy), rgba(var(--panel-rgb), .95) 30%, rgba(var(--panel-rgb), .6)); }
   .mascot-layer.is-in { opacity: 1; }
   .mascot-layer:not(.is-in) { transition-delay: .8s; }
   .mascot-layer.is-still { transition: none; }
-  .mascot-actor { position: absolute; left: 50%; top: 46%; width: min(66%, 190px); margin-left: calc(min(66%, 190px) / -2); cursor: pointer; pointer-events: auto; }
+  .mascot-actor { position: absolute; left: 5%; top: var(--cy); translate: 0 -50%; width: 90%; cursor: pointer; pointer-events: auto; }
   .mascot-pic svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--cyan) 65%, transparent)); }
   .mascot-img { display: block; width: 100%; height: auto; max-height: 200px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,.45)); }
   .msc-body { fill: color-mix(in srgb, var(--cyan) 16%, var(--panel)); stroke: var(--cyan); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
@@ -1064,16 +1064,16 @@
   @keyframes mscTail { from { transform: scaleY(.72) rotate(-9deg); } to { transform: scaleY(1.05) rotate(11deg); } }
   @keyframes mscFin { from { transform: rotate(-8deg); } to { transform: rotate(14deg); } }
   @keyframes mscHover { from { transform: translateY(-5px) rotate(-2deg); } to { transform: translateY(7px) rotate(2deg); } }
-  .mascot-bubble { position: absolute; left: 50%; bottom: 56%; transform: translate(-50%, 8px) scale(.9); transform-origin: 60% 100%; width: max-content; max-width: 88%; padding: 10px 14px; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--bg); background: var(--cyan); border-radius: 12px; opacity: 0; transition: opacity .25s, transform .25s; overflow-wrap: anywhere; cursor: pointer; }
+  .mascot-bubble { position: absolute; left: 50%; bottom: calc(100% - var(--cy) + var(--half, 92px)); transform: translate(-50%, 8px) scale(.9); transform-origin: 60% 100%; width: max-content; max-width: 88%; padding: 10px 14px; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--bg); background: var(--cyan); border-radius: 12px; opacity: 0; transition: opacity .25s, transform .25s; overflow-wrap: anywhere; cursor: pointer; }
   .mascot-bubble::after { content: ''; position: absolute; left: 60%; top: 100%; border: 7px solid transparent; border-top-color: var(--cyan); border-bottom: 0; }
   .mascot-bubble.is-in { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
   .mascot-foam { position: absolute; bottom: -14px; border: 1px solid var(--cyan); border-radius: 50%; opacity: 0; animation: mscFoam 4s linear infinite; }
   @keyframes mscFoam { 10% { opacity: .55; } 80% { opacity: .3; } to { transform: translateY(-340px); opacity: 0; } }
   .mascot-layer.is-still .msc-tail, .mascot-layer.is-still .msc-fin, .mascot-layer.is-still .mascot-pic { animation: none; }
   /* 9:16の枠（2026-12-30。動画・1枚絵） */
-  .mascot-layer.is-frame { display: flex; align-items: flex-start; padding-top: 6px; justify-content: center; background: rgba(var(--panel-rgb), .78); transition: opacity .3s; }
+  .mascot-layer.is-frame { clip-path: none; overflow: visible; background: none; transition: opacity .3s; }
   .mascot-layer.is-frame:not(.is-in) { transition-delay: .12s; }
-  .mascot-frame { position: relative; flex: none; overflow: hidden; border: 1px solid var(--cyan); background: linear-gradient(var(--bg), color-mix(in srgb, var(--cyan) 18%, var(--bg))); box-shadow: 0 0 22px color-mix(in srgb, var(--cyan) 30%, transparent); clip-path: inset(50% 0); transition: clip-path .38s cubic-bezier(.2, .8, .2, 1); cursor: pointer; pointer-events: auto; }
+  .mascot-frame { position: absolute; left: 50%; translate: -50% 0; overflow: hidden; border: 1px solid var(--cyan); background: linear-gradient(var(--bg), color-mix(in srgb, var(--cyan) 18%, var(--bg))); box-shadow: 0 0 22px color-mix(in srgb, var(--cyan) 30%, transparent); clip-path: inset(50% 0); transition: clip-path .38s cubic-bezier(.2, .8, .2, 1); cursor: pointer; pointer-events: auto; }
   .mascot-frame.is-in { clip-path: inset(0); }
   .mascot-layer.is-still .mascot-frame { transition: none; }
   .mascot-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -1087,6 +1087,9 @@
   .mail-mascot .mail-input { width: auto; }
   .mail-mascot [hidden] { display: none; }
   .mascot-list { display: grid; gap: 6px; margin-top: 8px; }
+  .mascot-cat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+  .mascot-cat .mascot-h { flex: 1; min-width: 90px; margin: 0; overflow-wrap: anywhere; }
+  .mascot-cat .mail-input { flex: 1; min-width: 90px; width: auto; }
   .mascot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line-soft); }
   .mascot-thumb { width: 48px; height: 40px; object-fit: contain; display: flex; align-items: center; flex-shrink: 0; }
   .mascot-thumb svg { width: 100%; }

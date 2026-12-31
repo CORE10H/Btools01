@@ -172,7 +172,7 @@
   const DUE_CFG = 'sideops_due_cfg', DUE_SEEN = 'sideops_due_seen'; // localStorage（この端末だけ）
   const readLs = (k) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } };
   const writeLs = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存できなければ次も知らせる */ } };
-  function dueCfg() { const c = readLs(DUE_CFG); return { on: c.on !== false, mascot: typeof c.mascot === 'string' && /^[a-z0-9]{0,40}$/.test(c.mascot) ? c.mascot : 'default' }; }
+  function dueCfg() { const c = readLs(DUE_CFG); return { on: c.on !== false, mascot: typeof c.mascot === 'string' && /^([a-z0-9]{0,40}|cat:[^\r\n]{1,12})$/.test(c.mascot) ? c.mascot : 'default' }; }
   const dueWord = (x) => (x.title ? `「${x.title}」（${x.name}）` : `「${x.name}」`);
   function checkDue() {
     const cfg = dueCfg(), H = window.SideOpsHost;
@@ -206,6 +206,8 @@
       window.SideOpsMascot.show({ char: cfg.mascot, text: fresh[0].length ? say(fresh[0], '今日') + (fresh[1].length ? `（明日は${fresh[1].length}件）` : '') : say(fresh[1], '明日') });
     }
   }
+  // キャラクターを消した・カテゴリの名前を変えたとき（js/mascot.js から）
+  function mascotMove(from, to) { const c = dueCfg(); if (c.mascot === from) writeLs(DUE_CFG, { on: c.on, mascot: to }); }
   function initDueUi() {
     const on = document.getElementById('dueOn'), sel = document.getElementById('dueMascot');
     if (!on || !sel) return;
@@ -213,13 +215,7 @@
     const fill = async () => {
       const c = dueCfg(), M = window.SideOpsMascot;
       on.checked = c.on;
-      const cs = M ? await M.list() : [];
-      sel.textContent = '';
-      const add = (v, t) => { const o = el('option', '', t); o.value = v; sel.append(o); };
-      add('', '出さない'); add('default', 'イルカ'); add('random', 'おまかせ（毎回変わる）');
-      cs.forEach((x) => add(x.id, x.name));
-      if (![...sel.options].some((o) => o.value === c.mascot)) add(c.mascot, '（この端末にないキャラクター：イルカで代用）');
-      sel.value = c.mascot;
+      if (M) await M.fill(sel, c.mascot);
     };
     on.addEventListener('change', store);
     sel.addEventListener('change', store);
@@ -353,5 +349,5 @@
   // 通知を押したとき（js/main.js）：1件ならその項目、まとめた知らせなら一覧
   window.addEventListener('sideops:plan-changed', renderSoon);
   const open = (ev, o) => o.planId ? openPlan(ev, o.planId) : go(ev, o.projectId ? { action: 'open', projectId: o.projectId, taskId: o.taskId } : { action: 'list' });
-  window.SideOpsTaskPanel = { refresh, open, openPlan, openItem, items: () => sorted(), hasHidden: () => !!hidden };
+  window.SideOpsTaskPanel = { mascotMove, refresh, open, openPlan, openItem, items: () => sorted(), hasHidden: () => !!hidden };
 })();
