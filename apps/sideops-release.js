@@ -82,11 +82,12 @@
   // まだ1件も記録のない端末では、空の DB を作らない
   const read = async () => ((await exists()) ? withDb(readDb) : { works: [], cfg: DEF });
   // ほかのアプリの DB は「あるときだけ」読む（無いのに開くと空の DB を作って、そのアプリを壊す）
-  async function peek(name, store) {
+  // keysOnly：id だけ（本文などの重い中身を読まずに、増減だけ知りたいとき）
+  async function peek(name, store, keysOnly) {
     if (!(await exists(name))) return null;
     const db = await new Promise((ok) => { const r = indexedDB.open(name); r.onupgradeneeded = () => r.transaction.abort(); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); });
     if (!db) return null;
-    try { return db.objectStoreNames.contains(store) ? await req(db.transaction(store).objectStore(store).getAll()) : null; } finally { db.close(); }
+    try { return db.objectStoreNames.contains(store) ? await req(((s) => (keysOnly ? s.getAllKeys() : s.getAll()))(db.transaction(store).objectStore(store))) : null; } finally { db.close(); }
   }
   // 書いたら、同じブラウザで開いているほかの画面（DONE MORE・MANUSCRIPT・BACKROOM）へ知らせる。中身は送らない（読み直すだけ）
   const chan = typeof BroadcastChannel === 'function' ? new BroadcastChannel('sideops_release') : null;

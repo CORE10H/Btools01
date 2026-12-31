@@ -17,6 +17,8 @@
 
 流れ：制作アプリ → DONE MORE → BACKROOM ← RECON
 
+**締切は DONE MORE だけが持つ**（2026-12-31）。制作アプリには出さない・渡さない。ユーザー：「データの上流と下流の考え方から言うと、manuscript に締切日は載せない。作ってる間は締切見ないし」。制作アプリが渡すのは「この作品がある」ことと題名・章の分け方だけ。
+
 ## 4つの決まり
 
 1. **入力欄になっているのは、自分のデータだけ**。よそのデータは文字で出し、持ち主の名前の札（「DONE MORE ›」）を付ける
@@ -25,6 +27,14 @@
 4. SIDE-OPS の中では写しを作らず、元を見る。外に渡したもの（note に貼った本文など）は追いかけない。会員の閲覧ページに出す記事だけは写しなので、「最新の原稿を入れる」で出し直す
 
 **例外は1つ**：公開の記録は、MANUSCRIPT の「04 公開」からも**DONE MORE の記入窓**を開いて書ける。窓には「DONE MORE に記録します」と出す（保存先は同じ1か所なので、マスタは増えない）。
+
+## 公開1本ごとの枠（2026-12-31。MANUSCRIPT の作品 → DONE MORE）
+
+DONE MORE の1枚のカード（プロジェクト）＝公開1本。ユーザーの決めた形：作品を入れると枠が1つ → 1本公開すると、その枠は完了になり、次の枠が1つできる → 最後の章を公開したら、増えずに完了。
+
+- **つながりを持つのは DONE MORE**（プロジェクトの `src`）。MANUSCRIPT は、プロジェクトを読んで「入っているか」だけを出す。押すと DONE MORE が開くだけで、何も書かない
+- **どの枠の公開かは、公開の記録の `projectId` だけが持つ**。MANUSCRIPT は空いている枠を入れて渡し、空なら DONE MORE が割り当てる
+- 決まりは DONE MORE の `settleCards()` 1か所。DONE MORE を開いたときと、公開の記録が変わったとき（本体が裏で DONE MORE を1回動かす。`js/task-panel.js`）に走る
 
 ## 公開の記録（`apps/sideops-release.js`＝`SORelease`）
 
@@ -60,12 +70,12 @@ DB は `sideops_plan`（名前は公開計画だったころのまま。変え�
 
 - アプリ → 本体：`{ type:'sideops:open-item', version:1, app, item }`。`app` は `donemore`・`manuscript`・`recon`・`backroom`。受けるのは `js/task-panel.js`（今 Stage に出ている、この4つのアプリからのものだけ）
 - 本体 → アプリ：`{ type:'sideops:panel-open', version:1, item }`。アプリは、読み込みが済んだら `sideops:panel-ready` を送る
-- `item`：DONE MORE `{kind:'release', id}`（id が空なら一覧）／MANUSCRIPT `{kind:'unit'|'chapter', workId, id}`／RECON `{kind:'works'|'guests'}`
+- `item`：DONE MORE `{kind:'release', id}`（id が空なら一覧）・`{kind:'project', workId}`（作品の枠。まだなら入れる画面）／MANUSCRIPT `{kind:'work'|'unit'|'chapter', workId, id}`／RECON `{kind:'works'|'guests'}`
 - 開いている窓があれば、消さずに「閉じてから」と知らせる
 
 ## 見張り
 
-`D:\dev\40_LAB\sideops_sync_verify\owner_check.mjs`：よそのアプリの DB を書ける形で開いていないか、公開の記録を直す関数を決めた画面だけが呼んでいるかを調べる。**アプリのあいだの行き来を触ったら必ず流す**。通しの確認は `dmplan_e2e.dart`（DONE MORE）・`plan_e2e.dart`（BACKROOM）・`recon_rel_e2e.dart`（RECON）・`msunits_e2e.dart`（MANUSCRIPT）。
+`D:\dev\40_LAB\sideops_sync_verify\owner_check.mjs`：よそのアプリの DB を書ける形で開いていないか、公開の記録を直す関数を決めた画面だけが呼んでいるかを調べる。**アプリのあいだの行き来を触ったら必ず流す**。通しの確認は `dmplan_e2e.dart`（DONE MORE）・`plan_e2e.dart`（BACKROOM）・`recon_rel_e2e.dart`（RECON）・`msunits_e2e.dart`（MANUSCRIPT）・`dmwork_e2e.dart`（作品を入れる・公開1本ごとの枠）。
 
 ## まだ決めていないこと
 

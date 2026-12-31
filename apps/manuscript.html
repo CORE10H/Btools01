@@ -319,6 +319,7 @@
   .hero-top .spacer { flex: 1; }
   .ms-hero .edit-title-input { width: 100%; font-size: 24px; padding: 6px 10px; }
   .ms-hero .edit-sub { margin: 0; }
+  .hero-dm { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; font-size: 11px; color: var(--text-faint); }
   .ms-hero .meta-row { margin: 0; }
   /* 進み具合の線（2段目）は、3段目で工程タブに置き換えた（タブが済み・いまここを出す） */
   /* 次にやること：画面でいちばん目立つボタン（琥珀色＝「ここ」） */
@@ -965,6 +966,11 @@
                 <!-- 文字の置き換え（以前の「検索・置換」）は 2026-11-15 から ☰ の「この作品」へ（ネタ帳と同じ場所） -->
               </div>
               <input type="text" class="edit-title-input" id="wTitle" placeholder="作品タイトル（未定なら空欄のまま）" maxlength="200" aria-label="作品タイトル">
+              <!-- 制作を始めたときに DONE MORE へ入れる入口（2026-12-31）。締切は DONE MORE だけが持つので、ここには出さない -->
+              <div class="hero-dm" id="heroDm">
+                <button type="button" class="btn small" id="heroDmBtn"></button>
+                <span id="heroDmNote"></span>
+              </div>
               <div class="edit-sub">
                 <span>作品ID</span>
                 <button type="button" class="id-chip" id="wIdChip" title="クリックでコピー"></button>
@@ -4332,6 +4338,11 @@
     // 本棚に登録した作品は「次にやること」の枠ごと隠す
     $('heroNext').classList.toggle('is-hidden', !p.next);
     $('heroNextText').textContent = p.next ? p.next.text : '';
+    // DONE MORE に入っているか（つながりを持つのは DONE MORE のプロジェクト。締切は読まない・出さない）。本棚の本は、これから入れる用がないので出さない
+    const inDm = dmProjects.some((x) => x.workId === w.id);
+    $('heroDm').classList.toggle('is-hidden', !inDm && w.isBook);
+    $('heroDmBtn').textContent = inDm ? 'DONE MORE ›' : 'DONE MORE に入れる';
+    $('heroDmNote').textContent = inDm ? 'タスクと締切は DONE MORE にあります' : '締切とタスクを決めて、制作を始められます（公開1本ごとに枠ができます）';
     renderTabStates(w, p);
   }
 
@@ -4600,7 +4611,7 @@
   let rels = [], relsOk = false, dmProjects = [];
   async function loadRels() {
     try { rels = (await SR.read()).works; relsOk = true; } catch (err) { console.error('公開の記録を読めませんでした', err); relsOk = false; }
-    try { dmProjects = ((await SR.peek('sideops_donemore', 'projects')) || []).filter((p) => p && p.id && p.name).map((p) => ({ id: p.id, name: p.name })); } catch (err) { console.error(err); dmProjects = []; }
+    try { dmProjects = ((await SR.peek('sideops_donemore', 'projects')) || []).filter((p) => p && p.id && p.name).map((p) => ({ id: p.id, name: p.name, workId: p.src && p.src.app === 'manuscript' ? p.src.workId : '', no: (p.src && p.src.no) || 1 })); } catch (err) { console.error(err); dmProjects = []; }
   }
   const relOf = (u) => (u.relId && rels.find((r) => r.id === u.relId)) || rels.find((r) => r.src && r.src.unitId === u.id) || null;
   const isPubUnit = (u) => { const r = relOf(u); return !!r && r.status === 'done'; };
@@ -4825,9 +4836,11 @@
     await workSaver.flush(); const r = relOf(u), opts = { app: 'manuscript', projects: dmProjects, publish: !!o.publish, openTask: () => { if (r) openOwner('donemore', { kind: 'release', id: r.id }); }, kit: () => unitKit(w.id, u.id), copy: copyText,
       onDone: async (kind, rec) => { u.relId = rec.id; await loadRels(); settleUnits(w); unitSelOf.set(w.id, u.id); if (currentWorkId === w.id) await unitsChanged(w, kind === 'published' ? '公開しました。DONE MORE に記録しました' : 'DONE MORE に記録しました'); else await put(S.works, w); renderFinishIfOpen(); } };
     if (r) opts.id = r.id; else {
-      const last = w.units.filter((x) => x !== u).map(relOf).filter(Boolean).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0], squashed = SR.squash(title), pj = dmProjects.find((p) => SR.squash(p.name) === squashed);
+      const last = w.units.filter((x) => x !== u).map(relOf).filter(Boolean).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0], squashed = SR.squash(title), cards = dmProjects.filter((p) => p.workId === w.id).sort((a, b) => a.no - b.no), pj = dmProjects.find((p) => SR.squash(p.name) === squashed);
+      // DONE MORE に入れた作品なら、公開1本ごとの枠：空いている枠に入れる。なければ空のまま渡し、DONE MORE の側で枠を足す
+      const card = u.base ? cards.find((p) => p.id === (relOf(unitOf(w, u.base) || {}) || {}).projectId) : cards.find((p) => !rels.some((x) => x.projectId === p.id));
       const old = list.map((c) => c).filter((c) => c.publishedAt || isValidUrl(c.publishUrl)), date = old.map((c) => c.publishedAt).filter(Boolean).sort()[0] || '';
-      opts.preset = { id: 'ms_' + u.id + (u.relId === 'ms_' + u.id ? '_' + Date.now().toString(36) : ''), title, sub: unitName(w, u), src: { app: 'manuscript', workId: w.id, unitId: u.id }, projectId: (last && last.projectId) || (pj ? pj.id : ''), ...(u.full && mainUnits(w).length ? { typeId: 'full' } : last && last.typeId ? { typeId: last.typeId } : {}), ...(last && !u.base ? { to: SR.placeOf(last) } : {}), ...(date ? { date, ym: date.slice(0, 7) } : {}), ...(old.length ? { url: (old.find((c) => isValidUrl(c.publishUrl)) || {}).publishUrl || '' } : {}) };
+      opts.preset = { id: 'ms_' + u.id + (u.relId === 'ms_' + u.id ? '_' + Date.now().toString(36) : ''), title, sub: unitName(w, u), src: { app: 'manuscript', workId: w.id, unitId: u.id }, projectId: cards.length ? (card ? card.id : '') : (last && last.projectId) || (pj ? pj.id : ''), ...(u.full && mainUnits(w).length ? { typeId: 'full' } : last && last.typeId ? { typeId: last.typeId } : {}), ...(last && !u.base ? { to: SR.placeOf(last) } : {}), ...(date ? { date, ym: date.slice(0, 7) } : {}), ...(old.length ? { url: (old.find((c) => isValidUrl(c.publishUrl)) || {}).publishUrl || '' } : {}) };
       if (old.length) opts.publish = true;
     }
     await SR.openForm(opts);
@@ -4911,6 +4924,12 @@
     openFromPanel(m.item);
   });
   $('chPubGo').addEventListener('click', () => { const w = getWork(currentWorkId), c = getChapter(currentChapterId), u = w && c && w.units.find((x) => unitChs(w, x).includes(c)); if (u) unitSelOf.set(w.id, u.id); goToStep({ step: u ? 'stepUnit' : 'stepUnits' }); });
+  // DONE MORE のプロジェクトの画面を開くだけ。作るのも締切を決めるのも DONE MORE（ここからは書かない）
+  $('heroDmBtn').addEventListener('click', async () => {
+    const w = getWork(currentWorkId); if (!w) return;
+    syncFromForm(); await workSaver.flush();
+    if (!openOwner('donemore', { kind: 'project', workId: w.id })) showToast('SIDE-OPS の中で開くと、DONE MORE へ移れます', true);
+  });
   $('heroCoverBtn').addEventListener('click', () => goToStep({ step: 'stepVisual', focusSel: '.img-slot[data-slot="cover"] [data-img-act="pick"]' }));
 
   /* ---- たたむ（2026-10-10。2026-12-20 から ①〜⑥・⑨・⑩・⑪。ユーザー：「①〜⑥は最初、畳んでおけますか？ついでに⑨⑩も」） ----

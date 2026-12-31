@@ -164,6 +164,19 @@
   }
   window.addEventListener('sideops:sync-applied', (e) => { if (e.detail && e.detail.dbs.includes(APP_DB)) { endHidden(); refresh(); } });
 
+  // MANUSCRIPT などで公開の記録が変わったら、裏で DONE MORE を1回動かす（公開した枠を完了にし、次の枠を作るため。2026-12-31）。
+  // DONE MORE を開いている間は、その画面が自分でする
+  if (typeof BroadcastChannel === 'function') {
+    let wait = 0;
+    new BroadcastChannel('sideops_release').onmessage = () => {
+      clearTimeout(wait);
+      wait = setTimeout(() => {
+        const H = window.SideOpsHost, open = Array.from(document.querySelectorAll('.stage-frame')).some((f) => H && H.stageSrcOf(f.contentWindow) === SRC);
+        if (!open) { endHidden(); refresh(); }
+      }, 700);
+    };
+  }
+
   /* ===================== 締切の知らせ（2026-12-29） =====================
      - 前日と当日に1回ずつ、通知パネルへ。まとめて1行（「明日が締切：3件（…）」）。キャラクターに言わせることもできる
      - 確かめるのは、裏で作り直した最新の要約が届いたときだけ（起動時・日付が変わったとき・同期の後）。

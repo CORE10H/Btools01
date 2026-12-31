@@ -391,6 +391,14 @@
   .pm-titles { flex: 1; min-width: 0; }
   .pm-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pm-sub { font-size: 10.5px; color: var(--text-faint); margin-top: 3px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .so-tag { display: inline-flex; align-items: center; padding: 2px 10px; border: 1px solid color-mix(in srgb, var(--cyan) 45%, var(--line)); border-radius: 99px; background: transparent; color: var(--cyan); font: inherit; font-size: 11.5px; line-height: 1.7; cursor: pointer; white-space: nowrap; }
+  .pm-sib { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 16px 0; font-size: 11px; color: var(--text-dim); }
+  .pm-sib[hidden] { display: none; }
+  .pm-sib button { font: inherit; padding: 2px 10px; border: 1px solid var(--line); border-radius: 99px; background: transparent; color: var(--text); cursor: pointer; }
+  .pm-sib button:hover { border-color: var(--cyan); } .pm-sib button.is-on { border-color: var(--cyan); color: var(--cyan); } .pm-sib button.is-out { color: var(--text-faint); }
+  .pe-src { font-size: 14px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+  .pe-src + select:not([hidden]) { margin-top: 8px; }
+  .pr-late { font-size: 11px; color: var(--amber); padding: 2px 0 6px; }
   .pm-sub .brand-tag { color: var(--on-accent); background: var(--brand, var(--line)); padding: 0 6px; font-weight: 600; }
   .pm-tools { display: flex; gap: 6px; flex-shrink: 0; }
   .pm-prog { padding: 8px 16px 10px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line-soft); }
@@ -545,6 +553,7 @@
         <button class="menu-panel-item danger" data-gear="delete" type="button">プロジェクトを削除</button>
       </div>
     </div>
+    <div class="pm-sib" id="pmSib" hidden></div>
     <div class="pm-prog" id="pmProg"></div>
     <div class="pm-modebar" id="pmModeBar" style="display:none;"></div>
     <div class="pm-list" id="pmList"></div>
@@ -559,9 +568,16 @@
       <span class="modal-title" id="peTitle">新しいプロジェクト</span>
       <button class="modal-close" id="peCloseBtn" type="button" aria-label="閉じる">✕</button>
     </div>
+    <!-- 元の原稿（MANUSCRIPT の作品とつながっているときだけ。2026-12-31） -->
+    <div class="field-group" id="peSrcBox" hidden>
+      <div class="field-label">元の原稿（MANUSCRIPT）<button class="link-btn" type="button" id="peSrcCut">つながりを切る</button></div>
+      <div class="pe-src" id="peSrcName"></div>
+      <select class="field-select" id="peSrcPick" aria-label="どのプロジェクトに入れるか"></select>
+    </div>
     <div class="field-group">
       <div class="field-label">プロジェクト名（作品名）</div>
       <input type="text" class="field-input" id="peName" maxlength="40" placeholder="例：作品A">
+      <div class="field-note" id="peNameNote" hidden></div>
     </div>
     <div class="field-group">
       <div class="field-label">カテゴリ</div>
@@ -797,6 +813,9 @@
        workbenches: { id, name, order, createdAt, updatedAt }                … どこで作業するか（grok・gemini…）
        projects   : { id, name, categoryId, brandId, workbenchIds[], schedType('none'|'deadline'|'period'),
                       deadline, periodStart, periodEnd, createdAt, updatedAt } … 作品ごとに1つ。categoryId='' は未分類
+                      src { app:'manuscript', workId, no, name, title, at, since, auto, stop }（2026-12-31。元の原稿。公開1本ごとに1つで、no は何本目か。
+                      name=true は、名前が原稿の題名と公開分の名前についていく（title・at＝写した題名と、その作品の updatedAt）。since＝入れた時刻。
+                      auto＝自動でできたまま。stop＝もう自動では増やさない）。締切を持つのはここだけで、MANUSCRIPT には出さない・渡さない
        tasks      : { id, projectId, title, workbenchIds[], startDate, endDate, done, order, createdAt, updatedAt }
                     日付は 'YYYY-MM-DD'（終日）。日付なしは ''。order はプロジェクトの中の並び順
                     公開するタスクは pub { to:'note', typeId, title } を持つ（2026-12-29。公開の記録とつながる。できた記録の id は rel。apps/sideops-release.js の link）
@@ -968,12 +987,14 @@
   function tasksOfProject(pid) { return tasks.filter((t) => t.projectId === pid).sort(byOrder); }
   function catIdOf(p) { return getCategory(p.categoryId) ? p.categoryId : UNCAT; } // 消えたカテゴリを指していたら未分類
   function projectsInCategory(cid) { return projects.filter((p) => catIdOf(p) === cid).sort(byOrder); } // 手で並べた順（なければ作った順）
-  const isComplete = (p) => { const l = tasksOfProject(p.id); return l.length > 0 && l.every((t) => t.done); };
+  // MANUSCRIPT の枠は、その1本を公開したとき（タスクが残っていても。タスクが済んだだけでは、まだ）。ほかは、タスクがぜんぶ済んだとき
+  const isCard = (p) => msWorks.has(srcWork(p));
+  const isComplete = (p) => { if (outCards.has(p.id)) return true; if (isCard(p)) return false; const l = tasksOfProject(p.id); return l.length > 0 && l.every((t) => t.done); };
   let wbFilter = lsGet(WB_FILTER_KEY) || '';
   let cardSort = lsGet(SORT_KEY) === 'deadline' ? 'deadline' : 'manual';
   let doneOpen = lsGet(DONE_OPEN_KEY) === '1';
   // カードの「次」：まだ終わっていない先頭のタスク（絞り込み中は、そのワークベンチのタスクだけから）
-  function nextTaskFor(p) { return tasksOfProject(p.id).find((t) => !t.done && (!wbFilter || t.workbenchIds.includes(wbFilter))) || null; }
+  function nextTaskFor(p) { return outCards.has(p.id) ? null : tasksOfProject(p.id).find((t) => !t.done && (!wbFilter || t.workbenchIds.includes(wbFilter))) || null; }
   // 締切が近い順の鍵：締切日／予定期間の終わり。どちらもなければタスクの日付の最後。日付がなければ最後に回す
   function dueKey(p) {
     if (p.schedType === 'deadline' && isDate(p.deadline)) return p.deadline;
@@ -991,8 +1012,10 @@
 
   /* ---- 画像（オブジェクトURLは使い回す） ---- */
   const urlCache = new Map();
+  // 画像のない枠は、同じ作品のほかの枠の画像を借りる（写しは作らない）
+  const imageOf = (pid) => images.get(pid) || cardsOf(srcWork(getProject(pid))).map((p) => images.get(p.id)).find(Boolean) || null;
   function imageUrl(pid) {
-    const rec = images.get(pid);
+    const rec = imageOf(pid);
     if (!rec || !rec.blob) return null;
     const c = urlCache.get(pid);
     if (c && c.blob === rec.blob) return c.url;
@@ -1090,8 +1113,8 @@
   openDb().then(async (d) => {
     db = d;
     db.onversionchange = () => { db.close(); showToast('DONE MORE が新しくなりました。開き直してください', true); };
-    await loadAll(); await loadReleases(); await settleTasks();
-    if (!PANEL_ONLY) renderAll();
+    await loadAll(); await loadReleases(); const made = await loadWorks(); await settleTasks();
+    if (!PANEL_ONLY) { renderAll(); if (made.length) showToast(madeText(made)); }
     sendPanelFeed();
     if (!PANEL_ONLY) toHost({ type: 'sideops:panel-ready' });
   }).catch((err) => {
@@ -1122,19 +1145,19 @@
     const first = undone.filter(dateOf).sort((a, b) => dateOf(a).localeCompare(dateOf(b)))[0];
     const pd = p.schedType === 'deadline' && isDate(p.deadline) ? p.deadline : p.schedType === 'period' && isDate(p.periodEnd) ? p.periodEnd : '';
     const byTask = first && (!pd || dateOf(first) <= pd);
-    const next = byTask ? first : undone[0];
+    const next = isComplete(p) ? null : byTask ? first : undone[0];
     // 締切の知らせ用：これからの締切（今日以降）。早い順に20件まで
     const today = todayStr();
-    const dues = undone.filter((t) => dateOf(t) >= today).sort((a, b) => dateOf(a).localeCompare(dateOf(b))).slice(0, 20).map((t) => ({ id: t.id, title: String(t.title || '').slice(0, 80), date: dateOf(t) }));
+    const dues = (isComplete(p) ? [] : undone).filter((t) => dateOf(t) >= today).sort((a, b) => dateOf(a).localeCompare(dateOf(b))).slice(0, 20).map((t) => ({ id: t.id, title: String(t.title || '').slice(0, 80), date: dateOf(t) }));
     if (pd && pd >= today && !isComplete(p)) dues.push({ id: '', title: '', date: pd });
-    return { id: p.id, name: String(p.name || '').slice(0, 80), due: byTask ? dateOf(first) : pd, taskId: next ? next.id : '', task: next ? String(next.title || '').slice(0, 80) : '',
-      done: list.length - undone.length, total: list.length, complete: isComplete(p), color: brandColor(p), order: i, img: imageKey(images.get(p.id)), dues };
+    return { id: p.id, name: String(p.name || '').slice(0, 80), due: byTask ? dateOf(first) : pd, taskId: next ? next.id : '', task: next ? String(next.title || '').slice(0, 80) : isCard(p) && !isComplete(p) ? (pd ? (list.length ? 'タスクは済み。公開はまだ' : '') : '締切を決めてください') : '',
+      done: list.length - undone.length, total: list.length, complete: isComplete(p), color: brandColor(p), order: i, img: imageKey(imageOf(p.id)), dues };
   }
   function sendPanelFeed() { if (inHost && db) toHost({ type: 'sideops:panel-feed', panel: 'tasks', feed: 'tasks', data: { projects: orderedProjects().slice(0, 500).map(panelItem) } }); }
   let panelTimer = 0;
   function schedulePanelFeed() { clearTimeout(panelTimer); panelTimer = setTimeout(sendPanelFeed, 150); }
   async function sendPanelImage(id) {
-    const r = images.get(id);
+    const r = imageOf(id);
     if (!r || !r.blob) return;
     try {
       const bmp = await createImageBitmap(r.blob);
@@ -1153,6 +1176,7 @@
   function openFromPanel(m) {
     if (isOpen(confirmOverlay) || window.SORelease.isOpen() || layerStack.some((l) => l.el !== projOverlay && l.el !== $('relOverlay'))) { showToast('開いている画面を閉じてから、もう一度選んでください', true); return; }
     // 札・公開の予定から：公開の記録（id がなければ一覧）
+    if (m.item && m.item.kind === 'project') { openFromWork(m.item.workId || ''); return; }
     if (m.item && m.item.kind === 'release') { if (m.item.id) openRelease(m.item.id); else openRelList(); return; }
     if (m.action === 'add') {
       if (isOpen(projOverlay)) { pmMode = 'normal'; closeProjPanel(); }
@@ -1218,7 +1242,7 @@
   ===================================================================== */
   function scheduleInfo(p) {
     const list = tasksOfProject(p.id);
-    const allDone = list.length > 0 && list.every((t) => t.done);
+    const allDone = isComplete(p);
     const today = todayStr();
     let text = '', rel = '', cls = '';
     const judge = (endStr) => {
@@ -1243,6 +1267,7 @@
         if (allDone) { rel = '完了'; cls = 'is-done'; }
       } else {
         text = '日程未定';
+        if (isCard(p) && !allDone) { text = '締切を決めてください'; cls = 'is-soon'; }
         if (allDone) { rel = '完了'; cls = 'is-done'; }
       }
     }
@@ -1289,7 +1314,7 @@
       }
     }
     boardView.innerHTML = html;
-    boardView.querySelectorAll('img[data-cover]').forEach((img) => { const r = images.get(img.dataset.cover); frameImg(img, r && r.thumb); });
+    boardView.querySelectorAll('img[data-cover]').forEach((img) => { const r = imageOf(img.dataset.cover); frameImg(img, r && r.thumb); });
     boardView.scrollTop = keep;
   }
   function toolsHtml() {
@@ -1320,13 +1345,13 @@
   function cardHtml(p) {
     const list = tasksOfProject(p.id);
     const done = list.filter((t) => t.done).length;
-    const pct = list.length ? Math.round(done / list.length * 100) : 0;
+    const complete = isComplete(p);
+    const pct = list.length ? Math.round(done / list.length * 100) : complete ? 100 : 0;
     const color = brandColor(p);
     const brand = getBrand(p.brandId);
     const url = imageUrl(p.id);
     const next = nextTaskFor(p);
     const sc = scheduleInfo(p);
-    const complete = list.length > 0 && done === list.length;
     return `<button type="button" class="p-card${color ? '' : ' no-brand'}" data-pid="${escapeHtml(p.id)}"${color ? ` style="--brand:${color}"` : ''}>
       <span class="pc-cover">
         ${url ? `<img src="${url}" alt="" data-cover="${escapeHtml(p.id)}">` : `<span class="pc-type">${escapeHtml(p.name)}</span>`}
@@ -1339,7 +1364,7 @@
         <span class="pc-bar"><i style="width:${pct}%"></i></span>
         <span class="pc-next">${next
           ? `<span class="pc-check" role="button" tabindex="0" data-quick-done="${escapeHtml(next.id)}" title="「${escapeHtml(next.title)}」を完了にする" aria-label="「${escapeHtml(next.title)}」を完了にする">✓</span><span class="nt"><b>次</b>${escapeHtml(next.title)}</span>`
-          : `<span class="nt"><b>次</b>${list.length ? 'ぜんぶ終わりました' : 'タスクはまだありません'}</span>`}</span>
+          : `<span class="nt"><b>次</b>${outCards.has(p.id) ? '公開しました' : !list.length ? 'タスクはまだありません' : isCard(p) ? 'タスクは済み。公開はまだ' : 'ぜんぶ終わりました'}</span>`}</span>
         ${relChips(p.id)}
         <span class="pc-sched ${sc.cls}"><span>${escapeHtml(sc.text)}</span>${sc.rel ? `<span class="rel">${escapeHtml(sc.rel)}</span>` : ''}</span>
       </span>
@@ -1407,9 +1432,13 @@
     const brand = getBrand(p.brandId), cat = getCategory(p.categoryId), sc = scheduleInfo(p);
     $('pmSub').innerHTML = (brand ? `<span class="brand-tag">${escapeHtml(brand.name)}</span>` : '')
       + `<span>${escapeHtml(cat ? cat.name : '未分類')}</span><span>${escapeHtml(sc.text)}${sc.rel ? '・' + escapeHtml(sc.rel) : ''}</span>`;
+    if (srcWork(p)) $('pmSub').append(msWorks.has(srcWork(p)) ? SR.tag('MANUSCRIPT', inHost ? () => openWorkSrc(srcWork(p)) : null) : '元の原稿はありません');
     const list = tasksOfProject(p.id);
     const done = list.filter((t) => t.done).length;
     $('pmProg').innerHTML = `<span class="pc-bar"><i style="width:${list.length ? Math.round(done / list.length * 100) : 0}%"></i></span><span class="num">${done} / ${list.length}</span>`;
+    const sib = isCard(p) ? cardsOf(srcWork(p)) : [];
+    $('pmSib').hidden = !sib.length || pmMode !== 'normal';
+    $('pmSib').innerHTML = sib.length ? '公開1本ごとの枠：' + sib.map((x) => { const r = mainRels(x.id)[0]; return `<button type="button" class="${x.id === p.id ? 'is-on' : ''}${outCards.has(x.id) ? ' is-out' : ''}" data-sib="${escapeHtml(x.id)}">${outCards.has(x.id) ? '✓ ' : ''}${escapeHtml((r && r.sub) || cardNo(x) + '本目')}</button>`; }).join('') + '<button type="button" data-sib="">＋ 枠を増やす</button>' : '';
     $('pmAddBtn').disabled = pmMode !== 'normal';
     $('pmRel').style.display = pmMode === 'normal' ? '' : 'none';
     renderProjRel(p.id);
@@ -1494,6 +1523,10 @@
   pmGearBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     if (isOpen(pmGearMenu)) closeGear(); else { pmGearMenu.classList.add('is-open'); pmGearBtn.classList.add('is-active'); }
+  });
+  $('pmSib').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sib]'); if (!b) return;
+    if (b.dataset.sib) openProjPanel(b.dataset.sib); else openProjEdit(null, '', { workId: srcWork(getProject(openProjectId)), add: true });
   });
   projModal.addEventListener('click', (e) => { if (isOpen(pmGearMenu) && !e.target.closest('#pmGearMenu, #pmGearBtn')) closeGear(); });
   pmGearMenu.addEventListener('click', (e) => {
@@ -1589,11 +1622,106 @@
      - 直すのは記入窓（SR.openForm）だけ。MANUSCRIPT の「公開」からも同じ窓が開く
      - プロジェクトの決め方：タスクにつながっていればそのタスクのプロジェクト、完全版の枠はもとの作品と同じ、それ以外は記録の projectId（写しは作らない） */
   let releases = [], relPlace = '', relTab = 'plan';
-  async function loadReleases() { try { releases = (await SR.read()).works.sort(SR.byDate); } catch (e) { console.error('公開の記録を読めませんでした', e); } }
+  async function loadReleases() { try { releases = (await SR.read()).works.sort(SR.byDate); markOut(); } catch (e) { console.error('公開の記録を読めませんでした', e); } }
   const taskOfRel = (w) => (w.taskId ? tasks.find((t) => t.id === w.taskId) || null : null);
   function projOfRel(w) {
     const t = taskOfRel(w), par = w.parentId && w.status === 'slot' ? releases.find((x) => x.id === w.parentId) : null;
     const id = t ? t.projectId : par ? projOfRel(par) : w.projectId; return getProject(id) ? id : '';
+  }
+
+  /* ---- 元の原稿（MANUSCRIPT の作品）とのつながり：公開1本ごとの枠（2026-12-31） ----
+     上流は MANUSCRIPT（作品がある・題名・章の分け方）、下流は DONE MORE（枠＝プロジェクト・締切・タスク・公開の記録）。向きは1つだけ：
+     - MANUSCRIPT の「DONE MORE に入れる」は、この画面を開くだけ。枠を作るのも、締切を決めるのも、ここ。締切は MANUSCRIPT に渡さない
+     - 枠は公開1本ごと。1本公開すると、その枠は完了になり、まだ公開していない章があれば次の枠が1つできる。最後の章なら増えない（ユーザーの決めた形）
+     - どの枠の公開かは、公開の記録の projectId だけが持つ（写しを作らない）。空なら、ここで空いている枠を割り当てる
+     - 自動でできる枠の id は、作品と順番・公開分から決める（2台で同じことをしても2つにならない）。まだ公開していない枠を消したら、もう自動では増やさない（src.stop） */
+  let msWorks = new Map();        // 作品の id → { title, pen, at, units }
+  let outCards = new Set();       // 公開した枠
+  const srcWork = (p) => (p && p.src && p.src.app === 'manuscript' && p.src.workId) || '';
+  const cardNo = (p) => (p.src && p.src.no) || 1;
+  const cardsOf = (wid) => (wid ? projects.filter((p) => srcWork(p) === wid).sort((a, b) => cardNo(a) - cardNo(b) || (a.createdAt || 0) - (b.createdAt || 0)) : []);
+  const openCard = (wid) => cardsOf(wid).find((p) => !outCards.has(p.id)) || null;
+  const nextNo = (wid) => cardsOf(wid).reduce((m, p) => Math.max(m, cardNo(p)), 0) + 1;
+  const cardName = (title, sub, no) => `${title}${sub ? '　' + sub : no > 1 ? `　${no}本目` : ''}`.slice(0, 80);
+  const isBaseRel = (r) => { const w = r.src && msWorks.get(r.src.workId), u = w && w.units.find((x) => x.id === r.src.unitId); return !!(u && u.base); }; // 同じ章を、ほかの場所にも出す分
+  function mainRels(pid) { const l = relsOf(pid).filter((r) => r.status !== 'slot'), m = l.filter((r) => !isBaseRel(r)); return m.length ? m : l; }
+  function markOut() { outCards = new Set(projects.filter((p) => srcWork(p) && mainRels(p.id).some((r) => r.status === 'done')).map((p) => p.id)); }
+  // 戻り値：新しくできた枠
+  async function loadWorks() {
+    try {
+      const list = (await SR.peek('sideops_manuscript', 'works')) || [];
+      msWorks = new Map(list.filter((w) => w && w.id).map((w) => [w.id, { title: String(w.title || '').trim().slice(0, 80), pen: String(w.penName || '').trim(), at: w.updatedAt || 0, units: Array.isArray(w.units) ? w.units : [] }]));
+    } catch (e) { console.error('MANUSCRIPT の作品を読めませんでした', e); return []; }
+    markOut();
+    try { return await settleCards(); } catch (e) { console.error('公開1本ごとの枠をそろえられませんでした', e); return []; }
+  }
+  const CH_SEEN = 'donemore_ms_seen'; // 前に数えて「次の枠はいらない」と分かったときの、章の id と公開の並び（変わっていなければ、本文ごと読み直さない）
+  async function settleCards() {
+    const puts = new Map(), dels = [], recs = [], made = [], now = Date.now();
+    const add = (wid, id) => {
+      const old = getProject(id); if (old) return old;
+      const cs = cardsOf(wid), prev = cs[cs.length - 1], w = msWorks.get(wid), no = nextNo(wid), title = w.title || prev.src.title || prev.name;
+      const p = { id, name: cardName(title, '', no), categoryId: prev.categoryId || '', brandId: prev.brandId || '', workbenchIds: (prev.workbenchIds || []).slice(), schedType: 'none', deadline: '', periodStart: '', periodEnd: '', order: prev.order,
+        src: { app: 'manuscript', workId: wid, name: true, no, title, at: w.at, auto: true }, createdAt: now, updatedAt: now };
+      projects.push(p); puts.set(p.id, p); made.push(p); return p;
+    };
+    const linked = Array.from(new Set(projects.map(srcWork).filter((id) => msWorks.has(id)))), wait = [];
+    for (const wid of linked) {
+      // 1. どの枠にも入っていない公開の記録に、枠を割り当てる（空いている枠 → なければ足す）。DONE MORE に入れる前に公開した分は、さかのぼって枠を作らない
+      const since = Math.min(...cardsOf(wid).map((c) => c.src.since || c.createdAt || 0)), mine = releases.filter((r) => r.src && r.src.workId === wid && r.status !== 'slot');
+      mine.filter((r) => !r.projectId && !r.taskId && (r.status !== 'done' || (r.doneAt || 0) >= since)).sort((a, b) => isBaseRel(a) - isBaseRel(b) || (b.status === 'done') - (a.status === 'done') || SR.byDate(a, b)).forEach((r) => {
+        let to = null;
+        if (isBaseRel(r)) { const base = msWorks.get(wid).units.find((u) => u.id === r.src.unitId).base, b = mine.find((x) => x.src.unitId === base); to = b ? getProject(projOfRel(b)) : null; }
+        else to = cardsOf(wid).find((c) => !mainRels(c.id).length) || add(wid, 'ms_' + r.src.unitId);
+        if (!to) return;
+        const n = { ...r, projectId: to.id }; releases[releases.findIndex((x) => x.id === r.id)] = n; mine[mine.indexOf(r)] = n; recs.push(n);
+      });
+      markOut();
+      // 2. 公開前に戻したときなど、前の枠がまた空いたら、自動でできたまま何も入れていない枠は下げる
+      const open = cardsOf(wid).filter((c) => !outCards.has(c.id));
+      open.slice(1).forEach((c) => {
+        if (!c.src.auto || c.schedType !== 'none' || images.has(c.id) || tasksOfProject(c.id).length || relsOf(c.id).length) return;
+        projects = projects.filter((x) => x !== c); if (puts.has(c.id)) puts.delete(c.id); else dels.push(c.id); if (made.includes(c)) made.splice(made.indexOf(c), 1);
+      });
+      if (!open.length && !cardsOf(wid).some((c) => c.src.stop)) wait.push([wid, mine]);
+    }
+    // 3. 枠がぜんぶ公開済みなら、まだ公開していない章があるかを見て、次の枠を1つ作る
+    if (wait.length) {
+      const keys = (await SR.peek('sideops_manuscript', 'chapters', true)) || [], sig = JSON.stringify([keys.length, keys.reduce((h, k) => { for (const c of String(k)) h = (h * 31 + c.charCodeAt(0)) | 0; return h; }, 7), wait.map(([wid, l]) => [wid, l.filter((r) => r.status === 'done').map((r) => r.id).sort()])]);
+      if (lsGet(CH_SEEN) !== sig) {
+        const chs = (await SR.peek('sideops_manuscript', 'chapters')) || []; let none = true;
+        wait.forEach(([wid, l]) => {
+          const { units } = msWorks.get(wid), out = new Set(), fin = l.filter((r) => r.status === 'done').map((r) => units.find((u) => u.id === r.src.unitId)); let all = false;
+          if (fin.includes(undefined)) { none = false; return; } // 公開の記録だけ先に同期で届いた：原稿がそろってから数える
+          fin.forEach((u) => { const base = u.base && units.find((x) => x.id === u.base), ids = u.chIds && u.chIds.length ? u.chIds : base ? base.chIds || [] : []; if (ids.length) ids.forEach((id) => out.add(id)); else if (u.full) all = true; });
+          if (all || !chs.some((c) => c.workId === wid && !out.has(c.id))) return;
+          none = false; add(wid, `ms_${wid}_${nextNo(wid)}`);
+        });
+        if (none) lsSet(CH_SEEN, sig);
+      }
+    }
+    // 4. 名前：MANUSCRIPT の題名＋公開分の名前。もう一方の端末で古い題名に戻さないよう、写した題名より古い作品は見ない
+    projects.forEach((p) => {
+      if (!srcWork(p) || !p.src.name) return;
+      const w = msWorks.get(srcWork(p)), fresh = w && w.title && w.at >= (p.src.at || 0), title = fresh ? w.title : p.src.title || ''; if (!title) return;
+      const r = mainRels(p.id)[0], name = cardName(title, (r && r.sub) || '', cardNo(p)); if (name === p.name && title === p.src.title) return;
+      p.name = name; p.src = { ...p.src, title, at: fresh ? w.at : p.src.at }; p.updatedAt = now; puts.set(p.id, p);
+    });
+    if (puts.size || dels.length) await write([S.proj], (st) => { puts.forEach((p) => st(S.proj).put(p)); dels.forEach((id) => st(S.proj).delete(id)); });
+    if (recs.length) await SR.write(recs, [], todayStr());
+    return made;
+  }
+  const madeText = (l) => (l.length ? `「${l[0].name}」の枠を作りました。締切を決めてください` : '');
+  const openWorkSrc = (workId) => toHost({ type: 'sideops:open-item', app: 'manuscript', item: { kind: 'work', workId } });
+  // MANUSCRIPT の「DONE MORE に入れる」から：もう入っていれば、そのプロジェクト。まだなら、プロジェクトの画面を「締切日」で開く
+  async function openFromWork(workId) {
+    await loadWorks(); renderAll();
+    if (isOpen(projOverlay)) { pmMode = 'normal'; closeProjPanel(); }
+    const cs = cardsOf(workId), p = openCard(workId) || cs[cs.length - 1], w = msWorks.get(workId);
+    if (p) { openProjPanel(p.id); return; }
+    if (!w) { showToast('その作品は見つかりません（消したか、まだ同期していません）', true); return; }
+    const t = SR.squash(w.title), same = t ? projects.find((x) => !srcWork(x) && SR.squash(x.name) === t) : null;
+    openProjEdit(same ? same.id : null, '', { workId });
   }
   const relsOf = (pid) => releases.filter((w) => projOfRel(w) === pid);
   function relChips(pid) { // カード：場所ごとに1つ（公開済みの新しいもの・次の予定）。多いときは「ほかn件」
@@ -1603,8 +1731,9 @@
   }
   const relRow = (w, proj) => `<button type="button" class="rel-row${w.status === 'done' ? ' is-done' : ''}" data-rel="${escapeHtml(w.id)}"><i style="background:${safeColor(w.color) || '#93a1ad'}"></i><span class="rr-main"><b>${escapeHtml(SR.fullTitle(w))}</b><small>${escapeHtml([w.kind, SR.priceText(w), proj ? (getProject(projOfRel(w)) || {}).name || 'プロジェクトなし' : '', w.src ? 'MANUSCRIPT の作品' : ''].filter(Boolean).join('・'))}</small></span><span class="rr-st">${escapeHtml(SR.placeOf(w))}<b>${escapeHtml(SR.stateText(w, todayStr()))}</b></span></button>`;
   function renderProjRel(pid) {
-    const list = relsOf(pid);
-    $('pmRel').innerHTML = `<div class="pr-head"><span>公開の記録</span><button type="button" class="icon-btn sm" id="pmRelAdd" title="公開の記録を足す" aria-label="公開の記録を足す">＋</button></div>${list.length ? list.map((w) => relRow(w)).join('') : '<div class="pr-empty">まだありません。予定が決まったら ＋ から（MANUSCRIPT の作品は、作品の「04 公開」からも足せます）。</div>'}`;
+    const list = relsOf(pid), p = getProject(pid), first = list.find((w) => w.status === 'plan' && w.date);
+    const late = first && p.schedType === 'deadline' && isDate(p.deadline) && first.date > p.deadline ? `<div class="pr-late">公開予定日（${md(first.date)}）が、締切（${md(p.deadline)}）より後になっています</div>` : '';
+    $('pmRel').innerHTML = `<div class="pr-head"><span>公開の記録</span><button type="button" class="icon-btn sm" id="pmRelAdd" title="公開の記録を足す" aria-label="公開の記録を足す">＋</button></div>${late}${list.length ? list.map((w) => relRow(w)).join('') : '<div class="pr-empty">まだありません。予定が決まったら ＋ から（MANUSCRIPT の作品は、作品の「04 公開」からも足せます）。</div>'}`;
   }
   // 記入窓を開く。id が無ければ新しく足す
   function openRelease(id, preset) {
@@ -1617,15 +1746,15 @@
     }).catch((e) => { console.error(e); showToast('公開の記録を開けませんでした', true); });
   }
   async function relDone(kind, w) {
-    await loadReleases();
+    await loadReleases(); const made = await loadWorks();
     const t = taskOfRel(w);
     if (kind === 'published' && t && !t.done) { const x = await setTaskDone(t.id, true); if (x) await planApply(x); }
     if (kind === 'removed' && t && t.pub) { delete t.pub; t.updatedAt = Date.now(); try { await putOne(S.task, t); } catch (e) { console.error(e); } }
     renderAll();
     if (isOpen(relOverlay)) renderRelList();
     const next = releases.find((x) => x.status !== 'done');
-    showToast({ added: '公開の予定に入れました', saved: '保存しました', removed: '公開の記録を消しました', reverted: `公開前に戻しました。${SR.isNote(w) ? 'note の記事' : '公開したページ'}は公開されたままです`,
-      published: `${md(w.date)}の公開にしました。おめでとうございます！${next ? `　次は「${SR.fullTitle(next)}」（${next.date ? md(next.date) : Number(next.ym.slice(5)) + '月'}）` : ''}` }[kind]);
+    showToast((made.length && kind !== 'published' ? madeText(made) + '　' : '') + { added: '公開の予定に入れました', saved: '保存しました', removed: '公開の記録を消しました', reverted: `公開前に戻しました。${SR.isNote(w) ? 'note の記事' : '公開したページ'}は公開されたままです`,
+      published: `${md(w.date)}の公開にしました。おめでとうございます！${made.length ? `　次の「${made[0].name}」の枠を作りました。締切を決めてください` : next ? `　次は「${SR.fullTitle(next)}」（${next.date ? md(next.date) : Number(next.ym.slice(5)) + '月'}）` : ''}` }[kind]);
   }
   // MANUSCRIPT などで「公開した」になった記録のタスクを、完了にそろえる。タスクの方を後から直していれば、触らない（完了を外したのに、また完了にしない）
   async function settleTasks() {
@@ -1637,7 +1766,7 @@
       Object.assign(t, next); doneLog = doneLog.filter((l) => l.id !== log.id).concat(log);
     }
   }
-  if (!PANEL_ONLY) SR.onChange(async () => { if (!db) return; await loadReleases(); await settleTasks(); renderAll(); if (isOpen(relOverlay)) renderRelList(); });
+  if (!PANEL_ONLY) SR.onChange(async () => { if (!db) return; await loadReleases(); const made = await loadWorks(); await settleTasks(); renderAll(); if (isOpen(relOverlay)) renderRelList(); if (made.length) showToast(madeText(made)); });
 
   /* ---- 公開の記録の一覧（☰） ---- */
   const relOverlay = $('relOverlay');
@@ -1808,9 +1937,13 @@
     if (!p) return;
     const n = tasksOfProject(pid).length;
     const kept = await planNote(tasksOfProject(pid));
+    // まだ公開していない枠を消した：出さないと決めたとみなして、自動で作り直さない
+    const ends = isCard(p) && !outCards.has(pid) ? cardsOf(srcWork(p)).filter((x) => x.id !== pid) : [];
     const ok = await ask([
       `プロジェクト「${p.name}」を削除します。`, '',
       n ? `・このプロジェクトのタスク${n}件も一緒に消えます` : '・タスクはありません',
+      isCard(p) ? '・MANUSCRIPT の原稿は消えません' : null,
+      ends.length ? '・この作品の次の枠は、もう自動ではできなくなります（「＋ 枠を増やす」で、また増やせます）' : null,
       images.has(pid) ? '・カードの画像も消えます' : null,
       kept,
       '・元に戻せません（ゴミ箱はありません）',
@@ -1823,6 +1956,7 @@
         tids.forEach((id) => st(S.task).delete(id));
         st(S.img).delete(pid);
         st(S.proj).delete(pid);
+        ends.forEach((x) => { x.src = { ...x.src, stop: true }; x.updatedAt = Date.now(); st(S.proj).put(x); });
       });
     } catch (err) { console.error(err); showToast('削除できませんでした（何も消していません）', true); return; }
     tasks = tasks.filter((t) => t.projectId !== pid);
@@ -1879,6 +2013,26 @@
   let peSched = 'none';
   let peCover = null;              // { blob, type, name, w, h, thumb } 新しく選んだ画像。'remove'＝外す。null＝変えない
   let pePrevUrl = null;
+  let peSrc = null, peLink = false, peAdd = false; // peSrc：元の原稿（{ app, workId, name, at }）。peLink：MANUSCRIPT の「DONE MORE に入れる」から開いた
+
+  // 元の原稿の欄。題名の持ち主が MANUSCRIPT のとき（name）は、名前を入力欄にしない
+  const peOwnTitle = () => { const w = peSrc && peSrc.name ? msWorks.get(peSrc.workId) : null; return !w || !w.title ? '' : peId && !peLink ? getProject(peId).name : cardName(w.title, '', peSrc.no || 1); };
+  function renderPeSrc() {
+    const w = peSrc ? msWorks.get(peSrc.workId) : null, title = peOwnTitle();
+    $('peSrcBox').hidden = !peSrc; $('peSrcCut').hidden = peLink; $('peSrcPick').hidden = !peLink;
+    $('peSrcName').textContent = !peSrc ? '' : w ? w.title || '（題名はまだ）' : '見つかりません（消したか、まだ同期していません）';
+    if (peLink) {
+      const free = orderedProjects().filter((p) => !srcWork(p)).sort((a, b) => isComplete(a) - isComplete(b));
+      $('peSrcPick').innerHTML = '<option value="">新しいプロジェクトを作る</option>' + free.map((p) => `<option value="${escapeHtml(p.id)}">今ある「${escapeHtml(p.name)}」に入れる${isComplete(p) ? '（完了済み）' : ''}</option>`).join('');
+      $('peSrcPick').value = peId || '';
+    }
+    if (title) $('peName').value = title.slice(0, 40);
+    $('peName').hidden = !!title;
+    $('peNameNote').hidden = !(peSrc && peSrc.name && w);
+    $('peNameNote').textContent = title ? `「${title}」　名前は MANUSCRIPT の題名と公開分の名前です。直すときは MANUSCRIPT で` : '仮の名前です。MANUSCRIPT で題名を付けると、その題名に変わります';
+  }
+  $('peSrcPick').addEventListener('change', () => { if (peLink && peSrc) openProjEdit($('peSrcPick').value || null, '', { workId: peSrc.workId, add: peAdd }); });
+  $('peSrcCut').addEventListener('click', () => { peSrc = null; renderPeSrc(); showToast('保存すると、原稿とのつながりが切れます（原稿もプロジェクトも消えません）'); });
 
   function renderPeCategory(cid) {
     const sel = $('peCategory');
@@ -1922,19 +2076,26 @@
     $('peCoverRemove').disabled = !blob;
   }
 
-  function openProjEdit(pid, presetCat) {
+  // link：{ workId }。MANUSCRIPT の作品を、このプロジェクトに入れる（pid がなければ新しく作る）
+  function openProjEdit(pid, presetCat, link) {
     const p = pid ? getProject(pid) : null;
     if (pid && !p) return;
     peId = p ? p.id : null;
-    $('peTitle').textContent = p ? 'プロジェクトを編集' : '新しいプロジェクト';
-    $('peName').value = p ? p.name : '';
-    renderPeCategory(p ? p.categoryId : (presetCat || ''));
+    peLink = !!link; peAdd = !!(link && link.add);
+    const prev = peAdd ? cardsOf(link.workId).pop() : null; // 枠を増やすときは、前の枠のカテゴリ・ブランド・ワークベンチを引き継ぐ
+    peSrc = link ? { app: 'manuscript', workId: link.workId, no: peAdd ? nextNo(link.workId) : 1, name: !p, at: 0, since: Date.now() } : p && srcWork(p) ? { ...p.src } : null;
+    $('peTitle').textContent = peAdd ? 'この作品の枠を増やす' : link ? '作品を DONE MORE に入れる' : p ? 'プロジェクトを編集' : '新しいプロジェクト';
+    $('peName').value = p ? p.name : prev ? cardName(prev.src.title || prev.name, '', peSrc.no).slice(0, 40) : '';
+    renderPeSrc();
+    renderPeCategory(p ? p.categoryId : prev ? prev.categoryId : (presetCat || ''));
     const last = lsGet(LAST_BRAND_KEY) || '';
-    peBrand = p ? (getBrand(p.brandId) ? p.brandId : '') : (getBrand(last) ? last : '');
+    const pen = link && !p ? brands.find((b) => b.name === (msWorks.get(link.workId) || {}).pen) : null; // 作品の名義と同じ名前のブランドがあれば、それ
+    peBrand = p ? (getBrand(p.brandId) ? p.brandId : '') : prev ? (getBrand(prev.brandId) ? prev.brandId : '') : pen ? pen.id : (getBrand(last) ? last : '');
     renderPeBrands();
-    peWb.clear(); (p ? p.workbenchIds : []).forEach((id) => { if (wbName(id)) peWb.add(id); });
+    peWb.clear(); (p ? p.workbenchIds : prev ? prev.workbenchIds : []).forEach((id) => { if (wbName(id)) peWb.add(id); });
     renderWbChips($('peWorkbenches'), peWb);
     peSched = p ? p.schedType || 'none' : 'none';
+    if (link && peSched === 'none') peSched = 'deadline'; // 制作を始めるときに入れるのは、締切のため
     $('peDeadline').value = p && isDate(p.deadline) ? p.deadline : '';
     $('pePeriodStart').value = p && isDate(p.periodStart) ? p.periodStart : '';
     $('pePeriodEnd').value = p && isDate(p.periodEnd) ? p.periodEnd : '';
@@ -1942,7 +2103,7 @@
     peCover = null; renderPeCover();
     $('peError').classList.remove('is-shown');
     openLayer(projEditOverlay, closeProjEdit);
-    setTimeout(() => $('peName').focus(), 30);
+    setTimeout(() => (link && (p || peOwnTitle()) ? $('peDeadline') : $('peName')).focus(), 30);
   }
   function closeProjEdit() {
     closeLayer(projEditOverlay);
@@ -1999,8 +2160,10 @@
   $('peSaveBtn').addEventListener('click', async () => {
     const err = $('peError');
     const fail = (m) => { err.textContent = m; err.classList.add('is-shown'); };
-    const name = $('peName').value.trim();
-    if (!name) return fail('プロジェクト名を入力してください。');
+    const name = peOwnTitle() || $('peName').value.trim();
+    if (!name) return fail('プロジェクト名を入力してください。' + (peLink ? '仮の名前でかまいません。' : ''));
+    const twin = peLink && !peAdd && cardsOf(peSrc.workId)[0];
+    if (twin) return fail(`この原稿は、もう「${twin.name}」に入っています。`);
     const dl = $('peDeadline').value, ps = $('pePeriodStart').value, pe = $('pePeriodEnd').value;
     if (peSched === 'deadline' && !isDate(dl)) return fail('締切日を入れてください（いらなければ「なし」）。');
     if (peSched === 'period') {
@@ -2010,7 +2173,7 @@
     const dup = projects.find((x) => x.id !== peId && x.name === name);
     if (dup && !(await ask(`「${name}」という名前のプロジェクトはもうあります。同じ名前でよいですか？`, { ok: '同じ名前で保存' }))) return;
     err.classList.remove('is-shown');
-    const old = peId ? getProject(peId) : null;
+    const old = peId ? getProject(peId) : null, wasSched = old ? { schedType: old.schedType, deadline: old.deadline || '', periodStart: old.periodStart || '', periodEnd: old.periodEnd || '' } : {};
     if (peId && !old) { closeProjEdit(); return; } // 編集中に消された
     const now = Date.now();
     const newCat = $('peCategory').value;
@@ -2026,6 +2189,9 @@
       periodEnd: peSched === 'period' ? pe : '',
       updatedAt: now,
     };
+    if (peSrc) { p.src = { ...peSrc }; delete p.src.auto; } else delete p.src;
+    const resume = peAdd ? cardsOf(peSrc.workId).filter((x) => x.src.stop) : []; // 自分で増やしたら、次からはまた自動で増える
+    const linked = peLink ? peSrc.workId : '';
     const cover = peCover;
     let imgRec = null;
     if (cover && cover !== 'remove') {
@@ -2036,16 +2202,26 @@
     try {
       await write([S.proj, S.img], (st) => {
         st(S.proj).put(p);
+        resume.forEach((x) => { x.src = { ...x.src }; delete x.src.stop; x.updatedAt = now; st(S.proj).put(x); });
         if (imgRec) st(S.img).put(imgRec);
         else if (cover === 'remove') st(S.img).delete(p.id);
       });
     } catch (e) { console.error(e); showToast('保存できませんでした。容量不足の可能性があります', true); return; }
-    if (old) Object.assign(old, p); else projects.push(p);
+    if (old) { if (!p.src) delete old.src; Object.assign(old, p); } else projects.push(p);
     if (imgRec) images.set(p.id, imgRec);
     else if (cover === 'remove') { images.delete(p.id); dropUrl(p.id); }
     lsSet(LAST_BRAND_KEY, peBrand);
     closeProjEdit();
+    const made = linked || p.src ? await loadWorks() : [];
+    // 入れた先のプロジェクトが、もう1本公開した後なら：いま決めた日程は、これから出す次の枠のもの
+    if (linked && !peAdd && old && made[0] && outCards.has(p.id)) {
+      const nx = made[0], before = ['schedType', 'deadline', 'periodStart', 'periodEnd'].reduce((o, k) => ({ ...o, [k]: wasSched[k] }), {});
+      Object.assign(nx, { schedType: old.schedType, deadline: old.deadline, periodStart: old.periodStart, periodEnd: old.periodEnd }); nx.src = { ...nx.src }; delete nx.src.auto; Object.assign(old, before);
+      try { await write([S.proj], (st) => { st(S.proj).put(nx); st(S.proj).put(old); }); } catch (e) { console.error(e); showToast('次の枠に日程を移せませんでした', true); }
+      renderAll(); showToast(`「${old.name}」は公開済みなので、次の「${nx.name}」の枠を作り、日程はそちらに入れました`, false, inHost ? { label: 'MANUSCRIPT に戻る', fn: () => openWorkSrc(linked) } : null); return;
+    }
     renderAll();
+    if (linked && !peAdd) { showToast(`「${p.name}」を DONE MORE に入れました${p.deadline ? `（締切 ${md(p.deadline)}）` : ''}`, false, inHost ? { label: 'MANUSCRIPT に戻る', fn: () => openWorkSrc(linked) } : null); return; }
     showToast(old ? 'プロジェクトを更新しました' : 'プロジェクトを作りました。カードを開いてタスクを足しましょう');
   });
 
