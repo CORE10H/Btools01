@@ -373,6 +373,28 @@
   const LIKE_TITLE_MAX = 200;
   const MEMBER_MAX = 5000;
   const SNAPSHOT_MAX = 200;
+  let likeStatus = null; // 本体のメールの通知の状況（この端末の分。保存しない）
+  function setLikeStatus(s) {
+    if (!s || typeof s !== 'object') return;
+    const n = (v, max) => (Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), max) : 0);
+    likeStatus = { enabled: s.enabled === true, loginLost: s.loginLost === true, lastCheckAt: n(s.lastCheckAt, 8e15), missed: n(s.missed, 9999), missDays: n(s.missDays, 365) || 30 };
+    renderFans();
+  }
+  // スキの受け取りの状況：最後に受け取った日時・読み取れなかった数・止まっているときの知らせ
+  function likeStatusEls() {
+    const fmt = (t) => new Date(t).toLocaleString('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const out = [];
+    const line = el('p', 'field-hint', `最後に受け取ったスキ：${likes.length ? fmt(likes[0].at) : 'まだありません'}`);
+    line.id = 'likeStatus';
+    out.push(line);
+    if (!likeStatus) return out;
+    if (likeStatus.lastCheckAt) line.textContent += `　／　最後にメールを確かめた：${fmt(likeStatus.lastCheckAt)}（この端末）`;
+    const warn = (t) => out.push(el('p', 'field-hint fans-warn', t));
+    if (!likeStatus.enabled) warn('⚠ この端末では、メールの通知の「新着を確かめる」が入っていません。スキは記録されません（☁ → メールの通知）。');
+    else if (likeStatus.loginLost) warn('⚠ Outlookのログインが切れていて、スキの受け取りが止まっています（☁ → メールの通知 →「ログインし直す」）。');
+    if (likeStatus.missed) warn(`⚠ 記事名を読み取れなかったスキのメール：${likeStatus.missed}通（直近${likeStatus.missDays}日・この端末）。noteのメールの文面が変わったのかもしれません。☁ → メールの通知 → 定型文変換の「試してみる」に件名と本文を貼ると確かめられます。`);
+    return out;
+  }
   function validLike(x) {
     if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !/^mail:.{1,210}$/.test(x.id)) return null;
     const t = Date.parse(x.at);
@@ -415,7 +437,7 @@
   window.addEventListener('message', (e) => {
     if (window.parent === window || e.source !== window.parent) return;
     const m = e.data;
-    if (m && m.type === 'sideops:inbox' && m.version === 1 && m.kind === 'likes') receiveLikes(m.items);
+    if (m && m.type === 'sideops:inbox' && m.version === 1 && m.kind === 'likes') { setLikeStatus(m.status); receiveLikes(m.items); }
   });
   function requestLikes() {
     if (window.parent === window) return;
@@ -576,9 +598,9 @@
 
     // スキ
     const sec2 = el('section', 'fans-sec');
-    sec2.append(el('h3', 'fans-h', 'スキ'));
+    sec2.append(el('h3', 'fans-h', 'スキ'), ...likeStatusEls());
     if (!likes.length) {
-      sec2.append(el('p', 'field-hint', 'SIDE-OPS本体の「メールの通知」でnoteのスキのメールを受け取ると、だれがどの記事にスキしたかがここに貯まります（設定 → メールの通知 → 定型文変換で「スキとしてRECONに記録」が付いたルール）。'));
+      sec2.append(el('p', 'field-hint', 'SIDE-OPS本体の「メールの通知」でnoteのスキのメールを受け取ると、だれがどの記事にスキしたかがここに貯まります（☁ → メールの通知 → 定型文変換で「スキとしてRECONに記録」が付いたルール）。'));
       box.append(sec2);
       return;
     }
