@@ -578,6 +578,7 @@
     del: (id) => { const tx = requireDb().transaction(S_REACT, 'readwrite'); tx.objectStore(S_REACT).delete(id); return txDone(tx); },
     putSeries: (v) => putOne(S_SETTINGS, { key: 'reactSeries', value: v }),
     changed: () => renderBackupAlert(),
+    openOwner: (app, item) => openOwner(app, item),
   });
   // ---- ファンの画面 ----
   let fansWho = 'all'; // よくスキをくれる人：'all'＝全員／'buyer'＝購入あり／'none'＝購入なし（開き直すと全員に戻る）
@@ -3143,6 +3144,7 @@
     const m = e.data;
     if (window.parent === window || e.source !== window.parent || !m || m.type !== 'sideops:panel-open' || m.version !== 1 || !m.item || !db) return;
     if ($('confirmOverlay').classList.contains('is-open') || MODAL_IDS.some((id) => $(id).classList.contains('is-open')) || preview) { showToast('開いている画面を閉じてから、もう一度押してください', true); return; }
+    if (m.item.kind === 'react') { switchTab('react'); reactions.openPaste(); } // DONE MORE の週1回のタスクから
     if (m.item.kind === 'works') switchTab('works');
     if (m.item.kind === 'guests') { switchTab('customers'); const b = $('pendingBlock'); if (b.tagName === 'DETAILS') b.open = true; else { const d = b.closest('details'); if (d) d.open = true; } b.scrollIntoView({ block: 'start' }); }
   });

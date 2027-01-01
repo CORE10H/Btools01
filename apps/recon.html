@@ -453,13 +453,25 @@
   .rx-fn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rx-mid { font-size: 11px; color: var(--text-dim); }
   .rx-hist { margin-top: 14px; } .rx-hist summary { cursor: pointer; color: var(--text-dim); font-size: 12px; margin-bottom: 8px; }
-  .rx-modal { max-width: 620px; }
+  .rx-note { font-size: 12px; margin: 0 0 10px; }
+  .rx-two { grid-template-columns: 1fr 1fr; }
+  .rx-grow { margin-bottom: 14px; }
+  .rx-chart { display: block; width: 100%; height: auto; margin-bottom: 6px; }
+  .rx-chart text { fill: var(--text-dim); font-size: 11px; }
+  .rx-grid { stroke: var(--line-soft); }
+  .rx-line { --c: var(--cyan); } .rx-leg { --c: var(--cyan); }
+  .rx-line.is-l1, .rx-leg.is-l1 { --c: var(--amber); } .rx-line.is-l2, .rx-leg.is-l2 { --c: var(--magenta); } .rx-line.is-l3, .rx-leg.is-l3 { --c: var(--text-dim); }
+  .rx-line polyline { fill: none; stroke: var(--c); stroke-width: 2; } .rx-line circle { fill: var(--c); }
+  .rx-line:not(.is-l0) polyline { stroke-dasharray: 6 4; }
+  .rx-leg { display: flex; align-items: center; gap: 8px; font-size: 12px; } .rx-leg i { width: 14px; height: 3px; background: var(--c); flex: none; }
+  .rx-modal { max-width: 620px; } #reactDetailOverlay .rx-modal { max-width: 720px; }
+  .rx-plain td { font-size: 12px; white-space: normal; } .rx-plain td, .rx-plain th { padding-left: 5px; padding-right: 5px; }
   .rx-text { width: 100%; height: 180px; resize: vertical; font-family: inherit; }
   .rx-result { min-height: 40px; margin: 8px 0; font-size: 12px; line-height: 1.7; }
   .rx-ok { color: var(--cyan); } .rx-warn { color: var(--amber); }
   #reactDetailOverlay .rx-tbl { margin-bottom: 10px; }
   @media (max-width: 700px) {
-    .rx-msort { display: flex; }
+    .rx-msort { display: flex; } .rx-chart text { font-size: 17px; }
     .rx-tiles { grid-template-columns: 1fr 1fr; } .rx-tile { border-left: 0; border-top: 1px solid var(--line-soft); }
     .rx-tbl:not(.rx-plain), .rx-tbl:not(.rx-plain) tbody { display: block; } .rx-tbl:not(.rx-plain) thead { display: none; }
     .rx-tbl:not(.rx-plain) tr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px 8px; border-bottom: 1px solid var(--line); padding: 8px 0; }
@@ -881,6 +893,8 @@
     <div class="modal-head"><span class="modal-title" id="rxPTitle">note の一覧を貼り付ける</span><button class="modal-close" type="button" data-close="reactPasteOverlay" aria-label="閉じる">✕</button></div>
     <div class="field-hint modal-lead">note のダッシュボードの記事一覧（タイトル・インプレッション・ページビュー・スキ・コメント・売上）を、見出しごとコピーして貼ります。何ページかあるときは、1ページずつ貼っても同じ日の記録にまとまります。</div>
     <div class="rx-row"><label for="rxDate">いつの一覧か</label><input class="field-input rx-auto" type="date" id="rxDate"></div>
+    <div class="rx-row"><label for="rxPer">取得期間</label><select class="field-input rx-auto" id="rxPer"><option value="">選んでください</option><option value="all">全期間</option><option value="365">直近365日</option><option value="28">直近28日</option><option value="7">直近7日</option><option value="other">今月・先月・そのほか</option></select></div>
+    <div class="field-hint modal-lead">note では、いつも<b>全期間</b>で取ってください。全期間がなければ「カスタム」で、最初の記事の公開日より前から今日までにして、ここでは「全期間」を選びます。</div>
     <div class="rx-row" id="rxBrandRow"><label for="rxBrand">ブランド</label><select class="field-input rx-auto" id="rxBrand"></select></div>
     <textarea class="field-input rx-text" id="rxText" aria-label="note の記事一覧" placeholder="ここに貼り付け"></textarea>
     <div class="rx-result" id="rxResult" role="status"></div>

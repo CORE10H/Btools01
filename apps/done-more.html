@@ -421,6 +421,8 @@
   .t-title { display: block; width: 100%; text-align: left; background: none; border: none; font-size: 12.5px; color: var(--text); cursor: pointer; padding: 0; line-height: 1.5; word-break: break-word; }
   .t-title:hover { color: var(--cyan); }
   .t-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; align-items: center; }
+  .go-tag { background: none; cursor: pointer; font-family: inherit; }
+  .wb-tag.go-tag { color: var(--cyan); border-color: var(--cyan-dim); }
   .wb-tag { font-size: 10px; padding: 1px 6px; border: 1px solid var(--line); color: var(--text-dim); }
   .t-dates { font-size: 10.5px; color: var(--text-faint); }
   .t-dates.is-over { color: var(--magenta); }
@@ -670,6 +672,11 @@
       </div>
     </div>
     <div class="field-group">
+      <div class="field-label">くり返し</div>
+      <select class="field-select" id="tkRep"><option value="">なし</option><option value="7">毎週</option><option value="14">2週に1回</option><option value="28">4週に1回</option></select>
+      <div class="field-note" id="tkRepNote" hidden>完了にすると、その回を記録して、日付が次の回（同じ曜日）へ進みます。やめるときは「なし」に戻します。</div>
+    </div>
+    <div class="field-group">
       <div class="field-label">プロジェクト</div>
       <select class="field-select" id="tkProject"></select>
     </div>
@@ -819,6 +826,8 @@
        tasks      : { id, projectId, title, workbenchIds[], startDate, endDate, done, order, createdAt, updatedAt }
                     日付は 'YYYY-MM-DD'（終日）。日付なしは ''。order はプロジェクトの中の並び順
                     公開するタスクは pub { to:'note', typeId, title } を持つ（2026-12-29。公開の記録とつながる。できた記録の id は rel。apps/sideops-release.js の link）
+                    くり返すタスクは rep（7・14・28＝何日ごとか。2027-01-02）を持つ。完了にすると done にはせず、日付を次の回へ進めて doneLog に1件足す。
+                    go:'recon-react' は、RECON の反応タブ（note の一覧の貼り付け）を開く札を付ける印
        images     : { id(=projectId), blob, type, name, w, h, thumb{ar,z,cx,cy}, updatedAt } … カードの画像（16:9）
      版3（2026-12-01）：doneLog を足す（消すデータはない）。projects に order（カテゴリの中の手で並べた順）
        doneLog    : { id, taskId, projectId, projectName, title, doneAt(ms) } … 完了の記録（今週の達成・連続日数）。
@@ -1177,6 +1186,14 @@
     if (isOpen(confirmOverlay) || window.SORelease.isOpen() || layerStack.some((l) => l.el !== projOverlay && l.el !== $('relOverlay'))) { showToast('開いている画面を閉じてから、もう一度選んでください', true); return; }
     // 札・公開の予定から：公開の記録（id がなければ一覧）
     if (m.item && m.item.kind === 'project') { openFromWork(m.item.workId || ''); return; }
+    // RECON の反応タブから：note の一覧を貼る週1回のタスク。もうあれば開き、なければ入力画面を出す（保存するまで何も作らない）
+    if (m.item && m.item.kind === 'rxTask') {
+      const t = tasks.find((x) => x.go === 'recon-react' && !x.done && getProject(x.projectId));
+      if (t) { openFromPanel({ projectId: t.projectId, taskId: t.id }); return; }
+      const home = projects.find((p) => p.name === REP_HOME && !isCard(p));
+      openTaskEdit(null, home ? home.id : NEW_HOME, { title: 'note の一覧を RECON に貼る（全期間）', rep: 7, go: 'recon-react' });
+      return;
+    }
     if (m.item && m.item.kind === 'release') { if (m.item.id) openRelease(m.item.id); else openRelList(); return; }
     if (m.action === 'add') {
       if (isOpen(projOverlay)) { pmMode = 'normal'; closeProjPanel(); }
@@ -1480,7 +1497,7 @@
         ${lead}
         <div class="t-main">
           <button type="button" class="t-title" data-edit="${escapeHtml(t.id)}">${escapeHtml(t.title)}</button>
-          ${wbs.length || dates || t.pub ? `<div class="t-meta">${t.pub ? `<span class="wb-tag">公開：${escapeHtml(t.pub.to)}</span>` : ''}${wbs.map((n) => `<span class="wb-tag">${escapeHtml(n)}</span>`).join('')}${dates ? `<span class="t-dates${over ? ' is-over' : ''}">${dates}</span>` : ''}</div>` : ''}
+          ${wbs.length || dates || t.pub || t.go ? `<div class="t-meta">${repOf(t) ? `<span class="wb-tag">${REPS[repOf(t)]}</span>` : ''}${t.go === 'recon-react' && inHost ? `<button type="button" class="wb-tag go-tag" data-go="react">RECON で貼る ›</button>` : ''}${t.pub ? `<span class="wb-tag">公開：${escapeHtml(t.pub.to)}</span>` : ''}${wbs.map((n) => `<span class="wb-tag">${escapeHtml(n)}</span>`).join('')}${dates ? `<span class="t-dates${over ? ' is-over' : ''}">${dates}</span>` : ''}</div>` : ''}
         </div>
         ${move}
       </div>`;
@@ -1495,6 +1512,7 @@
   });
   pmList.addEventListener('click', (e) => {
     const t = e.target;
+    if (t.closest('[data-go]')) { toHost({ type: 'sideops:open-item', app: 'recon', item: { kind: 'react' } }); return; }
     if (t.dataset.done) { toggleDone(t.dataset.done); return; }
     if (t.dataset.pick) { if (t.checked) pmPicked.add(t.dataset.pick); else pmPicked.delete(t.dataset.pick); renderProjPanel(); return; }
     const up = t.closest('[data-up]'), down = t.closest('[data-down]');
@@ -1556,6 +1574,29 @@
     if (lc.del) doneLog = doneLog.filter((l) => l.id !== lc.del.id);
   }
   // タスクと記録を1つの書き込みで変える（途中で失敗したらどちらも変わらない）
+  /* ---- くり返すタスク（2027-01-02）：✓ で、その回を記録して次の回の日付へ進める。公開先・公開1本ごとの枠とは一緒に使わない ---- */
+  const REPS = { 7: '毎週', 14: '2週に1回', 28: '4週に1回' };
+  const repOf = (t) => (t && !t.pub && Object.prototype.hasOwnProperty.call(REPS, t.rep) && (t.endDate || t.startDate) ? Number(t.rep) : 0);
+  const addDays = (s, n) => { const d = parseDateStr(s); d.setDate(d.getDate() + n); return formatDateStr(d); };
+  async function repDone(t) {
+    const today = todayStr(), end = t.endDate || t.startDate, start = t.startDate || end, rep = repOf(t);
+    // 続けて押して、次の回まで済ませてしまわないように
+    if (doneLog.some((l) => l.taskId === t.id && formatDateStr(new Date(l.doneAt)) === today)) { showToast(`今日の分はもう済んでいます。次は${md(end)}です`); renderAll(); return; }
+    const n = Math.max(1, Math.floor(diffDays(end, today) / rep) + 1) * rep; // 何回か過ぎていたら、今日より後の最初の回へ。曜日は変えない
+    const was = { startDate: t.startDate, endDate: t.endDate }, now = Date.now(), before = calcStats();
+    const next = { ...t, startDate: addDays(start, n), endDate: addDays(end, n), done: false, updatedAt: now }, lc = logChange(t, false, true, now);
+    try { await write([S.task, S.log], (st) => { st(S.task).put(next); st(S.log).put(lc.add); }); } catch (e) { console.error(e); showToast('保存に失敗しました', true); renderAll(); return; }
+    Object.assign(t, next); applyLog(lc); renderAll();
+    const after = calcStats();
+    showToast(`完了！ 次は${md(next.endDate)}です${after.streak > before.streak && after.streak >= 2 ? `　🔥${after.streak}日連続` : `　今日${after.today}件目`}`, false, [{ label: '戻す', fn: async () => {
+      const live = tasks.find((x) => x.id === t.id);
+      if (!live || live.updatedAt !== now) { showToast('その後に変わっているので、戻せません', true); return; }
+      const back = { ...live, ...was, updatedAt: Date.now() };
+      try { await write([S.task, S.log], (st) => { st(S.task).put(back); st(S.log).delete(lc.add.id); }); } catch (e) { console.error(e); showToast('保存に失敗しました', true); return; }
+      Object.assign(live, back); applyLog({ add: null, del: lc.add }); renderAll();
+    } }]);
+    renderStatsBtn(true);
+  }
   async function setTaskDone(tid, done) {
     const t = tasks.find((x) => x.id === tid);
     if (!t || !!t.done === done) return null;
@@ -1825,6 +1866,7 @@
   async function toggleDone(tid) {
     const t0 = tasks.find((x) => x.id === tid);
     if (!t0) return;
+    if (!t0.done && repOf(t0)) { await repDone(t0); return; }
     const before = calcStats();
     const t = await setTaskDone(tid, !t0.done);
     if (!t) return;
@@ -2240,6 +2282,11 @@
   let tkId = null;
   const tkWb = new Set();
   let tkPubTypes = [], tkPubAuto = ''; // tkPubAuto：自動で入れた作品名（手で直していなければ、プロジェクトを変えたとき一緒に変える）
+  // 定期的な作業を入れておくプロジェクト。選ばれて保存したときに、はじめて作る
+  const NEW_HOME = '__new_home', REP_HOME = '定期作業';
+  const newHome = () => ({ id: genId(), name: REP_HOME, categoryId: '', brandId: '', workbenchIds: [], schedType: 'none', deadline: '', periodStart: '', periodEnd: '', order: nextOrder(projects.filter((x) => catIdOf(x) === UNCAT)), createdAt: Date.now(), updatedAt: Date.now() });
+  let tkGo = '';
+  function syncRep() { const on = !!$('tkRep').value; $('tkDoneWrap').hidden = on; $('tkDoneWrap').style.display = on ? 'none' : 'flex'; $('tkRepNote').hidden = !on; }
   async function fillPub(pub, pid) {
     $('tkPub').value = pub ? 'note' : '';
     $('tkPubBox').hidden = !pub;
@@ -2252,52 +2299,66 @@
     put(tkPubTypes);
     try { tkPubTypes = (await PL().types()).filter((x) => !SR.FIXED.includes(x.id) || x.id === 'free'); put(tkPubTypes); } catch (e) { console.error(e); }
   }
-  function openTaskEdit(tid, pid) {
+  function openTaskEdit(tid, pid, preset) {
     const t = tid ? tasks.find((x) => x.id === tid) : null;
     if (tid && !t) return;
     const projId = t ? t.projectId : pid;
-    const p = getProject(projId);
+    const p = projId === NEW_HOME ? { name: REP_HOME, workbenchIds: [] } : getProject(projId);
     if (!p) return;
+    tkGo = t ? t.go || '' : preset ? preset.go : '';
     tkId = t ? t.id : null;
     $('tkTitle').textContent = t ? 'タスクを編集' : `タスクを追加：${p.name}`;
-    $('tkName').value = t ? t.title : '';
+    $('tkName').value = t ? t.title : preset ? preset.title : '';
     tkWb.clear();
     (t ? t.workbenchIds : p.workbenchIds).forEach((id) => { if (wbName(id)) tkWb.add(id); }); // 新しいタスクはプロジェクトの初期値から
     renderWbChips($('tkWorkbenches'), tkWb);
     $('tkStart').value = t ? t.startDate : '';
     $('tkEnd').value = t ? t.endDate : '';
+    if (preset) $('tkStart').value = $('tkEnd').value = todayStr();
+    $('tkRep').value = t ? String(repOf(t) || '') : preset ? String(preset.rep) : '';
+    syncRep();
     const sel = $('tkProject');
     sel.innerHTML = orderedProjects().map((x) => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name)}</option>`).join('');
+    if (projId === NEW_HOME) sel.insertAdjacentHTML('afterbegin', `<option value="${NEW_HOME}">＋ 新しいプロジェクト「${REP_HOME}」</option>`);
     sel.value = projId;
     $('tkDone').checked = !!(t && t.done);
     fillPub(t ? t.pub : null, projId);
     $('tkDeleteBtn').style.display = t ? '' : 'none';
-    $('tkSaveMoreBtn').style.display = t ? 'none' : '';
+    $('tkSaveMoreBtn').style.display = t || preset ? 'none' : '';
     $('tkError').classList.remove('is-shown');
     openLayer(taskOverlay, closeTaskEdit);
     setTimeout(() => $('tkName').focus(), 30);
   }
   function closeTaskEdit() { closeLayer(taskOverlay); }
   $('tkPub').addEventListener('change', () => { $('tkPubBox').hidden = !$('tkPub').value; });
+  $('tkRep').addEventListener('change', syncRep);
   $('tkPubType').addEventListener('change', () => { $('tkPubType').dataset.v = $('tkPubType').value; });
   $('tkProject').addEventListener('change', () => { const p = getProject($('tkProject').value); if (p && tkPubAuto && $('tkPubTitle').value === tkPubAuto) { tkPubAuto = p.name; $('tkPubTitle').value = p.name; } });
   $('tkCloseBtn').addEventListener('click', closeTaskEdit);
   $('tkCancelBtn').addEventListener('click', closeTaskEdit);
-  $('tkName').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveTask(!tkId); } });
+  $('tkName').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveTask(!tkId && !tkGo); } });
   $('tkSaveBtn').addEventListener('click', () => saveTask(false));
   $('tkSaveMoreBtn').addEventListener('click', () => saveTask(true));
 
-  async function saveTask(keepOpen) {
+  let tkSaving = false; // 続けて押して、2つ作らない
+  async function saveTask(keepOpen) { if (tkSaving) return; tkSaving = true; try { await saveTaskNow(keepOpen); } finally { tkSaving = false; } }
+  async function saveTaskNow(keepOpen) {
     const err = $('tkError');
     const fail = (m) => { err.textContent = m; err.classList.add('is-shown'); err.scrollIntoView({ block: 'nearest' }); };
     const title = $('tkName').value.trim();
-    const pid = $('tkProject').value;
+    const home = $('tkProject').value === NEW_HOME ? newHome() : null;
+    const pid = home ? home.id : $('tkProject').value;
+    const rep = Number($('tkRep').value) || 0;
     let s = $('tkStart').value, e = $('tkEnd').value;
     if (!title) return fail('タスク名を入力してください。');
-    if (!getProject(pid)) return fail('プロジェクトを選んでください。');
+    if (!home && !getProject(pid)) return fail('プロジェクトを選んでください。');
     if (s && !e) e = s; // 片方だけなら1日のタスクにする
     if (e && !s) s = e;
     if (s && e && e < s) return fail('終了日は、開始日と同じか後の日にしてください。');
+    if (rep && !e) return fail('くり返すタスクには、次にやる日（終了日）を入れてください。');
+    if (rep && $('tkPub').value) return fail('くり返すタスクに、公開先は付けられません。');
+    if (rep && !home && isCard(getProject(pid))) return fail('MANUSCRIPT の作品のプロジェクトは、公開したら終わるので、くり返すタスクは入れられません。ほかのプロジェクトを選んでください。');
+    if (rep && diffDays(s, e) >= rep) return fail('開始日から終了日までが、くり返しの間隔より長くなっています。');
     let pub = null;
     if ($('tkPub').value) {
       pub = { to: 'note', typeId: $('tkPubType').value, title: $('tkPubTitle').value.trim() }; const had = tkId && (tasks.find((x) => x.id === tkId) || {}).pub; if (had && had.rel) pub.rel = had.rel;
@@ -2314,22 +2375,26 @@
       ...(old || { id: genId(), createdAt: now, done: false }),
       projectId: pid, title, workbenchIds: Array.from(tkWb).filter(wbName),
       startDate: s || '', endDate: e || '',
-      done: $('tkDone').checked,
+      done: rep ? false : $('tkDone').checked,
       order: old && !movedProject ? old.order : nextOrder(tasks.filter((x) => x.projectId === pid)),
       updatedAt: now,
     };
     if (pub) t.pub = pub; else delete t.pub;
+    if (rep) t.rep = rep; else delete t.rep;
+    if (tkGo) t.go = tkGo;
     const hadPub = !!(old && old.pub);
     const before = calcStats();
-    const lc = logChange(t, !!(old && old.done), !!t.done, now);
+    const lc = rep ? { add: null, del: null } : logChange(t, !!(old && old.done), !!t.done, now); // 済んだタスクをくり返しに変えても、前の記録は残す
     try {
-      await write([S.task, S.log], (st) => {
+      await write(home ? [S.proj, S.task, S.log] : [S.task, S.log], (st) => {
+        if (home) st(S.proj).put(home);
         st(S.task).put(t);
         if (lc.add) st(S.log).put(lc.add);
         if (lc.del) st(S.log).delete(lc.del.id);
       });
     } catch (ex) { console.error(ex); showToast('保存に失敗しました', true); return; }
-    if (old) { if (!pub) delete old.pub; Object.assign(old, t); } else tasks.push(t);
+    if (home) projects.push(home);
+    if (old) { if (!pub) delete old.pub; if (!rep) delete old.rep; Object.assign(old, t); } else tasks.push(t);
     applyLog(lc);
     renderAll();
     const res = pub ? await planApply(t) : null;

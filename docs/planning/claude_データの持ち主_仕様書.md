@@ -70,7 +70,7 @@ DB は `sideops_plan`（名前は公開計画だったころのまま。変え�
 
 - アプリ → 本体：`{ type:'sideops:open-item', version:1, app, item }`。`app` は `donemore`・`manuscript`・`recon`・`backroom`。受けるのは `js/task-panel.js`（今 Stage に出ている、この4つのアプリからのものだけ）
 - 本体 → アプリ：`{ type:'sideops:panel-open', version:1, item }`。アプリは、読み込みが済んだら `sideops:panel-ready` を送る
-- `item`：DONE MORE `{kind:'release', id}`（id が空なら一覧）・`{kind:'project', workId}`（作品の枠。まだなら入れる画面）／MANUSCRIPT `{kind:'work'|'unit'|'chapter', workId, id}`／RECON `{kind:'works'|'guests'}`
+- `item`：DONE MORE `{kind:'release', id}`（id が空なら一覧）・`{kind:'project', workId}`（作品の枠。まだなら入れる画面）・`{kind:'rxTask'}`（noteの一覧を貼る週1回のタスク）／MANUSCRIPT `{kind:'work'|'unit'|'chapter', workId, id}`／RECON `{kind:'works'|'guests'|'react'}`
 - 開いている窓があれば、消さずに「閉じてから」と知らせる
 
 ## 見張り
