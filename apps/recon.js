@@ -551,6 +551,7 @@
   }
 
   // ---- ファンの画面 ----
+  let fansWho = 'all'; // よくスキをくれる人：'all'＝全員／'buyer'＝購入あり／'none'＝購入なし（開き直すと全員に戻る）
   function renderFans() {
     const box = $('fansInner');
     if (!box) return;
@@ -558,6 +559,8 @@
     const item = (label, value, cls) => { const s = el('span', cls || '', label); s.append(el('b', 'num', value)); return s; };
     const buyers = new Set();
     txAll.forEach((t) => { if (t.kind === 'sale' && t.buyerStatus !== 'unidentifiable') buyers.add(t.buyerKey); });
+    // 顧客にまとめた人・特定したゲストは、顧客の名前でも見る
+    buildCustomerGroups(txAll).groups.forEach((g) => { if (g.sales && g.name) buyers.add(normKey(g.name)); });
     const readerIds = new Set(Array.from(readersById.values()).map((r) => r.noteId).filter(Boolean));
 
     // メンバーシップ
@@ -614,16 +617,32 @@
     const sum = el('div', 'tx-summary works-summary');
     sum.append(item('今月', `${likes.filter((x) => x.ym === cur).length}件`, 'is-net'), item('先月', `${likes.filter((x) => x.ym === prevYm).length}件`), item('記録の全件', `${likes.length}件`), item('人数', `${new Set(likes.map((x) => x.nameKey)).size}人`));
     sec2.append(sum);
-    const rank = (keyOf, labelOf) => {
+    const rank = (keyOf, labelOf, keep) => {
       const m = new Map();
       likes.forEach((x) => { const k = keyOf(x); const g = m.get(k) || { label: labelOf(x), n: 0, last: x.date }; g.n++; if (x.date > g.last) g.last = x.date; m.set(k, g); });
-      return Array.from(m.entries()).sort((a, b) => b[1].n - a[1].n || (a[1].last < b[1].last ? 1 : -1)).slice(0, 20);
+      return Array.from(m.entries()).filter(([k]) => !keep || keep(k)).sort((a, b) => b[1].n - a[1].n || (a[1].last < b[1].last ? 1 : -1)).slice(0, 20);
     };
     const grid = el('div', 'fans-grid');
     const people = el('div', 'fans-col');
     people.append(el('div', 'fans-sub', 'よくスキをくれる人（上位20）'));
+    const likers = new Set(likes.map((x) => x.nameKey));
+    const nBuyer = Array.from(likers).filter((k) => buyers.has(k)).length;
+    const seg = el('div', 'fans-who');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', 'よくスキをくれる人の絞り込み');
+    [['all', '全員', likers.size], ['buyer', '購入あり', nBuyer], ['none', '購入なし', likers.size - nBuyer]].forEach(([v, label, n]) => {
+      const b = el('button', 'fans-who-btn', `${label} ${n}人`);
+      b.type = 'button';
+      b.dataset.who = v;
+      b.setAttribute('aria-pressed', String(fansWho === v));
+      b.addEventListener('click', () => { fansWho = v; renderFans(); const nb = box.querySelector(`.fans-who-btn[data-who="${v}"]`); if (nb) nb.focus({ preventScroll: true }); });
+      seg.append(b);
+    });
+    people.append(seg);
     const pl = el('ol', 'fans-rank');
-    rank((x) => x.nameKey, (x) => x.name).forEach(([k, g]) => {
+    const top = rank((x) => x.nameKey, (x) => x.name, fansWho === 'all' ? null : (k) => buyers.has(k) === (fansWho === 'buyer'));
+    if (!top.length) people.append(el('p', 'field-hint', fansWho === 'buyer' ? '購入が確認できた人からのスキは、まだありません。' : '当てはまる人はいません。'));
+    top.forEach(([k, g]) => {
       const li = el('li');
       li.append(el('span', 'fans-name', shownBuyer(g.label, 'unmatched')), el('span', 'num', `${g.n}回`));
       if (buyers.has(k)) li.append(el('span', 'fans-tag', '購入あり'));
@@ -640,7 +659,7 @@
     });
     arts.append(al);
     grid.append(people, arts);
-    sec2.append(grid, el('p', 'field-hint', '「購入あり」は、販売履歴に同じ名前の購入者がいる人です（同じ表示名の別人は見分けられません）。'));
+    sec2.append(grid, el('p', 'field-hint', '「購入あり」は、販売履歴か顧客に同じ名前の購入者がいる人です（同じ表示名の別人は見分けられません）。「購入なし」は購入が確認できていない人で、別の名前で買った人や、まだ特定していないゲストも入ります。'));
     box.append(sec2);
   }
 
