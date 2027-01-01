@@ -411,7 +411,10 @@
     return { id: x.id, at: new Date(t).toISOString(), date, ym: date.slice(0, 7), name, nameKey: normKey(name), title, titleKey: normKey(title), createdAt: Date.now() };
   }
   // kind：'likes'＝スキ／'rates'＝高評価（形は同じで、しまう場所だけが違う）
-  async function receiveLikes(items, kind) {
+  // 本体は返事を受け取るたびに残りを送り直すので、前の保存が終わる前に同じ記録がまた届く。必ず1つずつ順に処理する（重ねて数えない。2027-01-02）
+  let receiving = Promise.resolve();
+  function receiveLikes(items, kind) { receiving = receiving.then(() => receiveNow(items, kind)).catch((e) => console.error(e)); return receiving; }
+  async function receiveNow(items, kind) {
     if (!db || !Array.isArray(items)) return;
     const isRate = kind === 'rates';
     const cur = isRate ? rates : likes;
@@ -437,7 +440,8 @@
         fresh.forEach((v) => tx.objectStore(store).put(v));
         await done;
         fresh.forEach((v) => ack.push(v.id));
-        const next = (isRate ? rates : likes).concat(fresh).sort((a, b) => (a.at < b.at ? 1 : -1));
+        const now = isRate ? rates : likes, ids = new Set(now.map((x) => x.id)); // 保存の間に読み込み直していることもあるので、足す直前にもう一度見る
+        const next = now.concat(fresh.filter((x) => !ids.has(x.id))).sort((a, b) => (a.at < b.at ? 1 : -1));
         if (isRate) rates = next; else likes = next;
         renderFans();
         if (isRate) reactions.render();
@@ -567,7 +571,7 @@
   const reactions = window.ReconReactions.create({
     $, el, yen, normKey,
     today: () => localYmd(new Date()),
-    brands: () => brands, rates: () => rates,
+    brands: () => brands, rates: () => ratesOnce(),
     shownName: (n) => shownBuyer(n, 'unmatched'),
     toast: showToast, confirm: (m, ok) => confirmDialog(m, ok), open: (id) => openModal(id), close: (id) => closeModal(id),
     put: (rec) => putOne(S_REACT, rec),
@@ -688,7 +692,13 @@
     box.append(sec2, ratesSection(buyers));
   }
   // 高評価：有料記事を読んだ人が付けるもの。数が少ないので、順位ではなく新しい順に出す
+  // 同じ人が同じ記事に付け直すと、メールがもう1通来る。高評価は1人1記事1つなので、新しいほうだけを数える（名前で見分けられない「ゲスト」などはまとめない）
+  function ratesOnce() {
+    const seen = new Set();
+    return rates.filter((x) => { if (SB.isGeneric(x.name)) return true; const k = `${x.nameKey}\n${x.titleKey}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  }
   function ratesSection(buyers) {
+    const rates = ratesOnce();
     const sec = el('section', 'fans-sec');
     sec.id = 'ratesSec';
     sec.append(el('h3', 'fans-h', `高評価（${rates.length}件）`));
