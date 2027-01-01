@@ -592,6 +592,18 @@
           <button class="btn" id="mailRulesBtn" type="button">定型文変換を編集</button>
           <button class="btn" id="mailLoginBtn" type="button">Outlookにログイン</button>
         </div>
+        <!-- 過去のスキ（2027-01-02）：読み取った結果を見てから RECON へ入れる。通知は出さない -->
+        <details class="mail-more" id="likePast">
+          <summary>過去のスキをRECONに入れる</summary>
+          <div class="settings-row-hint">受信箱に残っているスキのメールを読み直して、だれがどの記事にスキしたかをRECONに入れます。通知は出しません。メールも変わりません。受信箱から消したメールや、ほかのフォルダへ移したメールは読めません。</div>
+          <div class="mail-buttons">
+            <select class="mail-input" id="likePastRange" aria-label="さかのぼる期間" style="width:auto"><option value="90">直近90日</option><option value="365" selected>直近1年</option><option value="0">すべて</option></select>
+            <button class="btn" id="likePastScan" type="button">受信箱を調べる</button>
+            <button class="btn primary" id="likePastAdd" type="button" hidden>RECONに入れる</button>
+          </div>
+          <div class="mail-msg" id="likePastMsg"></div>
+          <div class="mail-peek" id="likePastResult"></div>
+        </details>
         <details class="mail-more">
           <summary>届かないときの確認</summary>
           <div class="mail-buttons">

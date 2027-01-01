@@ -414,7 +414,7 @@
   function loadInbox() {
     try { const a = JSON.parse(localStorage.getItem(INBOX_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
   }
-  function saveInbox(a) { try { localStorage.setItem(INBOX_KEY, JSON.stringify(a.slice(-INBOX_MAX))); } catch (e) { /* 容量不足 */ } }
+  function saveInbox(a) { try { localStorage.setItem(INBOX_KEY, JSON.stringify(a.slice(-INBOX_MAX))); return true; } catch (e) { return false; /* 容量不足 */ } }
   function addToInbox(item) {
     const a = loadInbox();
     if (a.some((x) => x.id === item.id)) return;
@@ -583,6 +583,112 @@
     if (!state.lastAt || Date.parse(state.lastAt) > Date.parse(back)) state.lastAt = back;
     saveState();
     await checkNow(true);
+  }
+  /* ===================== 過去のスキを RECON へ（2027-01-02） =====================
+     受信箱を新しい順に読み直し、スキのメールだけを拾う。調べる → 件数を見る → 入れる の2段。
+     通知・点滅・キャラクターは出さない。「知らせたメール」「どこまで確かめたか」「読み取れなかった数」も変えない。
+     同じメールは新着の記録と同じ id なので、何度やっても二重にならない（RECON側でも弾く） */
+  const PAST_PAGE = 100;
+  const PAST_PAGES_MAX = 100; // 1万通まで
+  let past = null; // 調べている・調べ終わった結果 { items, missed, missSample, scanned, more, stop, done }
+  function pastSay(t, kind) { const e = $('likePastMsg'); if (e) { e.textContent = t; e.className = 'mail-msg' + (kind ? ' ' + kind : ''); } }
+  async function graphGetRetry(url, job) {
+    for (let i = 0; ; i++) {
+      const res = await fetch(url, { headers: { Authorization: 'Bearer ' + access.value } });
+      if ((res.status === 429 || res.status === 503) && i < 3 && !job.stop) { // 混んでいるとき：言われた秒数（最大30秒）待つ
+        const s = Number(res.headers.get('Retry-After'));
+        await new Promise((r) => setTimeout(r, Math.min(s > 0 ? s : 5, 30) * 1000));
+        continue;
+      }
+      if (res.status === 401) { access = null; throw new MailError('Outlookのログインが切れました。「ログインし直す」を押してください', 'login'); }
+      if (!res.ok) throw new MailError(`受信箱を読めませんでした（${res.status}）`, 'http');
+      return res.json();
+    }
+  }
+  async function scanPastLikes() {
+    const btn = $('likePastScan');
+    if (past && !past.done) { past.stop = true; btn.disabled = true; return; } // 調べている間は「中止」
+    const rule = rulesCfg.rules.find((r) => r.on && r.record === 'like' && !ruleError(r));
+    $('likePastAdd').hidden = true;
+    $('likePastResult').textContent = '';
+    if (!rule) { pastSay('「スキとしてRECONに記録する」が付いたルールがありません（定型文変換を編集 → スキのルール → 詳しい設定）', 'is-error'); return; }
+    const job = past = { items: [], missed: 0, missSample: '', scanned: 0, more: false, stop: false, done: false };
+    btn.textContent = '中止';
+    $('likePastRange').disabled = true;
+    try {
+      const days = Number($('likePastRange').value) || 0;
+      const filter = days ? '&$filter=' + encodeURIComponent(`receivedDateTime ge ${new Date(Date.now() - days * 86400000).toISOString()}`) : '';
+      let url = `${GRAPH}/v1.0/me/mailFolders/inbox/messages?$select=id,subject,from,receivedDateTime,bodyPreview${filter}&$orderby=receivedDateTime desc&$top=${PAST_PAGE}`;
+      const ids = new Set();
+      for (let p = 0; url && !job.stop; p++) {
+        if (p >= PAST_PAGES_MAX || job.items.length >= INBOX_MAX) { job.more = true; break; }
+        pastSay(`調べています…（${job.scanned}通を確認・スキ ${job.items.length}件）`);
+        if (!(await ensureToken())) throw new MailError('Outlookにログインしていません（「ログインし直す」を押してください）', 'login');
+        const j = await graphGetRetry(url, job);
+        for (const raw of Array.isArray(j && j.value) ? j.value : []) {
+          if (!raw || typeof raw.id !== 'string' || ids.has(raw.id)) continue;
+          ids.add(raw.id);
+          job.scanned++;
+          const addr = raw.from && raw.from.emailAddress ? raw.from.emailAddress : {};
+          const mail = {
+            id: raw.id, subject: typeof raw.subject === 'string' ? raw.subject.slice(0, 300) : '', preview: typeof raw.bodyPreview === 'string' ? raw.bodyPreview.slice(0, 600) : '',
+            fromName: typeof addr.name === 'string' ? addr.name.slice(0, 100) : '', fromAddr: typeof addr.address === 'string' ? addr.address.slice(0, 200) : '', at: raw.receivedDateTime,
+          };
+          if (!Number.isFinite(Date.parse(mail.at))) continue;
+          const hit = applyRules({ rules: [rule] }, mail);
+          if (!hit) continue;
+          const like = likeOf(hit, mail);
+          if (like) job.items.push({ id: 'mail:' + mail.id.slice(0, 200), at: mail.at, name: like.name, title: like.title });
+          else { job.missed++; if (!job.missSample) job.missSample = `${fmtAt(mail.at)}　${mail.subject.slice(0, 40)}　／　${mail.preview.replace(/\s+/g, ' ').slice(0, 80)}`; }
+        }
+        const next = j && j['@odata.nextLink'];
+        url = typeof next === 'string' && next.startsWith(GRAPH + '/') ? next : ''; // 続きのURLが Graph 以外なら、トークンを送らない
+      }
+      job.items = job.items.slice(0, INBOX_MAX);
+      job.done = true;
+      showPastResult(job);
+    } catch (e) {
+      job.done = true;
+      past = null;
+      pastSay((e.code ? e.message : 'Microsoftにつながりません') + '（何も入れていません）', 'is-error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '受信箱を調べる';
+      $('likePastRange').disabled = false;
+    }
+  }
+  function showPastResult(job) {
+    const out = $('likePastResult');
+    const masked = host() && host().isMasked();
+    const day = (iso) => new Date(iso).toLocaleDateString('ja-JP');
+    out.textContent = '';
+    const line = (t) => out.append(el('div', '', t));
+    const n = job.items.length;
+    pastSay(`${job.stop ? '途中で止めました。' : ''}${job.scanned}通を調べて、スキを ${n}件 見つけました`, n ? 'is-ok' : '');
+    if (n) {
+      line(`期間：${day(job.items[n - 1].at)} 〜 ${day(job.items[0].at)}`);
+      line('読み取りの例（新しい順）：');
+      job.items.slice(0, 3).forEach((x) => line(masked ? '・（伏せています）' : `・${x.name} が「${x.title}」にスキ`));
+    }
+    if (job.missed) line(`⚠ 記事名を読み取れなかったスキのメール：${job.missed}通（入れません）${masked ? '' : '\n　例：' + job.missSample}`);
+    if (job.more) line('⚠ 数が多いため、新しいほうから途中までです。入れたあと、RECONのファンタブに出るか確かめてください');
+    const b = $('likePastAdd');
+    b.hidden = !n;
+    b.textContent = `${n}件をRECONに入れる`;
+  }
+  function addPastLikes() {
+    if (!past || !past.done || !past.items.length) return;
+    const box = loadInbox();
+    const have = new Set(box.map((x) => x.id));
+    const add = past.items.filter((x) => !have.has(x.id)).reverse(); // 古い順に
+    if (box.length + add.length > INBOX_MAX) { pastSay('RECONに渡す前のスキがたまっています。先にRECONを開いてから、もう一度押してください', 'is-error'); return; }
+    if (!saveInbox(box.concat(add))) { pastSay('この端末の保存の空きが足りず、入れられませんでした（何も変わっていません）', 'is-error'); return; }
+    const n = past.items.length;
+    past = null;
+    $('likePastAdd').hidden = true;
+    $('likePastResult').textContent = '';
+    pastSay(`${n}件を渡しました。RECONを開くとファンタブに入ります（すでに入っているスキは二重になりません）`, 'is-ok');
+    offerInbox();
   }
   function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
   function startTimer() {
@@ -887,6 +993,8 @@
       b.textContent = 'さかのぼって知らせる（24時間）';
       backfill24h();
     });
+    $('likePastScan').addEventListener('click', scanPastLikes);
+    $('likePastAdd').addEventListener('click', addPastLikes);
     $('mailEnabled').addEventListener('change', () => {
       state.enabled = $('mailEnabled').checked;
       saveState();

@@ -407,12 +407,17 @@
   async function receiveLikes(items) {
     if (!db || !Array.isArray(items)) return;
     const have = new Set(likes.map((x) => x.id));
+    // メールをフォルダへ移して戻すと id が変わるので、時刻・人・記事が同じものも「もう持っている」とみなす
+    const sameKey = (x) => `${x.at}\n${x.nameKey}\n${x.titleKey}`;
+    const haveSame = new Set(likes.map(sameKey));
     const ack = [];
     const fresh = [];
     items.slice(0, 1000).forEach((raw) => {
       if (raw && typeof raw.id === 'string' && have.has(raw.id)) { ack.push(raw.id); return; } // もう持っている：受け取った扱い
       const v = validLike(raw);
       if (!v) { if (raw && typeof raw.id === 'string') ack.push(raw.id); return; } // 形の合わないものは捨てる（箱に残し続けない）
+      if (haveSame.has(sameKey(v))) { ack.push(v.id); return; }
+      haveSame.add(sameKey(v));
       fresh.push(v);
     });
     if (fresh.length) {
@@ -600,7 +605,7 @@
     const sec2 = el('section', 'fans-sec');
     sec2.append(el('h3', 'fans-h', 'スキ'), ...likeStatusEls());
     if (!likes.length) {
-      sec2.append(el('p', 'field-hint', 'SIDE-OPS本体の「メールの通知」でnoteのスキのメールを受け取ると、だれがどの記事にスキしたかがここに貯まります（☁ → メールの通知 → 定型文変換で「スキとしてRECONに記録」が付いたルール）。'));
+      sec2.append(el('p', 'field-hint', 'SIDE-OPS本体の「メールの通知」でnoteのスキのメールを受け取ると、だれがどの記事にスキしたかがここに貯まります（☁ → メールの通知 → 定型文変換で「スキとしてRECONに記録」が付いたルール）。前に届いた分は、☁ → メールの通知 →「過去のスキをRECONに入れる」で入れられます。'));
       box.append(sec2);
       return;
     }
