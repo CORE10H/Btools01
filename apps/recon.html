@@ -424,6 +424,49 @@
   .brand-names { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .fans-sec { margin-bottom: 22px; }
   .fans-h { font-family: var(--font-display); font-size: 13px; font-weight: 600; color: var(--text); margin: 6px 0 4px; letter-spacing: .03em; }
+  /* ---- 反応（recon-reactions.js） ---- */
+  .rx-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+  .rx-row[hidden] { display: none; }
+  .rx-auto { width: auto; }
+  .rx-msort { display: none; }
+  .rx-tiles { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--line-soft); border-radius: 10px; margin-bottom: 14px; }
+  .rx-tile { padding: 9px 14px; border-left: 1px solid var(--line-soft); }
+  .rx-tile:first-child { border-left: 0; }
+  .rx-big { font-size: 20px; font-weight: 600; line-height: 1.35; }
+  .rx-tbl { width: 100%; border-collapse: collapse; }
+  .rx-tbl th { font-weight: 500; font-size: 11.5px; color: var(--text-dim); text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .rx-tbl td { padding: 7px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; white-space: nowrap; }
+  .rx-tbl .rx-r, .rx-fr .rx-r { text-align: right; }
+  .rx-tbl .rx-ttl { white-space: normal; width: 40%; }
+  .rx-sort, .rx-link { background: none; border: 0; cursor: pointer; color: inherit; text-align: left; }
+  .rx-sort:hover, .rx-link:hover, .rx-link[aria-expanded="true"] { color: var(--cyan); }
+  .rx-flags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .rx-flag { font-size: 10.5px; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; color: var(--text-dim); }
+  .rx-flag.is-low { color: var(--magenta); border-color: var(--magenta-dim); }
+  .rx-flag.is-good { color: var(--cyan); border-color: var(--cyan-dim); }
+  .rx-flag.is-warn { color: var(--amber); border-color: var(--amber-dim); }
+  .rx-bar { display: inline-block; width: 56px; height: 6px; border-radius: 3px; background: var(--line-soft); margin-right: 8px; vertical-align: middle; text-align: left; }
+  .rx-bar i { display: block; height: 100%; border-radius: 3px; background: var(--cyan); }
+  .rx-fall { padding: 4px 0 8px; white-space: normal; max-width: 640px; }
+  .rx-fr { display: grid; grid-template-columns: minmax(70px, 150px) 1fr 44px 46px 34px; gap: 8px; align-items: center; padding: 2px 0; }
+  .rx-fr .rx-bar { width: 100%; margin: 0; height: 8px; }
+  .rx-fn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rx-mid { font-size: 11px; color: var(--text-dim); }
+  .rx-hist { margin-top: 14px; } .rx-hist summary { cursor: pointer; color: var(--text-dim); font-size: 12px; margin-bottom: 8px; }
+  .rx-modal { max-width: 620px; }
+  .rx-text { width: 100%; height: 180px; resize: vertical; font-family: inherit; }
+  .rx-result { min-height: 40px; margin: 8px 0; font-size: 12px; line-height: 1.7; }
+  .rx-ok { color: var(--cyan); } .rx-warn { color: var(--amber); }
+  #reactDetailOverlay .rx-tbl { margin-bottom: 10px; }
+  @media (max-width: 700px) {
+    .rx-msort { display: flex; }
+    .rx-tiles { grid-template-columns: 1fr 1fr; } .rx-tile { border-left: 0; border-top: 1px solid var(--line-soft); }
+    .rx-tbl:not(.rx-plain), .rx-tbl:not(.rx-plain) tbody { display: block; } .rx-tbl:not(.rx-plain) thead { display: none; }
+    .rx-tbl:not(.rx-plain) tr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px 8px; border-bottom: 1px solid var(--line); padding: 8px 0; }
+    .rx-tbl:not(.rx-plain) td { display: block; border: 0; padding: 2px 0; text-align: left; } .rx-tbl:not(.rx-plain) .rx-ttl, .rx-drop td { grid-column: 1 / -1; width: auto; }
+    .rx-tbl:not(.rx-plain) td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; color: var(--text-dim); } .rx-tbl td[data-l] .rx-bar { display: none; }
+    .rx-plain td, .rx-plain th { padding: 6px 4px; font-size: 11px; white-space: normal; }
+  }
   .fans-who { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
   .fans-who-btn { cursor: pointer; background: transparent; border: 1px solid var(--line); border-radius: 99px; padding: 4px 12px; font-size: 11px; font-family: inherit; color: var(--text-dim); }
   .fans-who-btn[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); }
@@ -526,8 +569,8 @@
     .menu-item.narrow-only { display: block; }
     .hamburger-btn.is-masked { border-color: var(--amber); color: var(--amber); }
   }
-  /* さらに狭い画面（320px級）では、タブ名を2文字の短い名前にする（5つを☰と重ねずに並べるため） */
-  @media (max-width: 350px) {
+  /* スマホの幅では、タブ名を短い名前にする（7つを☰と重ねずに並べるため。2027-01-02 に 350px から広げた） */
+  @media (max-width: 480px) {
     .tab .t-long { display: none; }
     .tab .t-short { display: inline; }
   }
@@ -550,6 +593,7 @@
         <button class="tab" role="tab" type="button" data-tab="works" aria-selected="false"><span class="t-long">作品別売上</span><span class="t-short">作品</span></button>
         <button class="tab" role="tab" type="button" data-tab="customers" aria-selected="false"><span class="t-long">顧客管理</span><span class="t-short">顧客</span></button>
         <button class="tab" role="tab" type="button" data-tab="fans" aria-selected="false"><span class="t-long">ファン</span><span class="t-short">ファン</span></button>
+        <button class="tab" role="tab" type="button" data-tab="react" aria-selected="false"><span class="t-long">反応</span><span class="t-short">反応</span></button>
       </nav>
     </div>
     <div class="bar-right">
@@ -746,6 +790,11 @@
       <div class="view-inner works-inner" id="fansInner"></div>
     </section>
 
+    <!-- ================= 反応（noteの記事一覧を貼り付けて見比べる。recon-reactions.js。2027-01-02） ================= -->
+    <section class="view" id="view-react" role="tabpanel">
+      <div class="view-inner works-inner" id="reactInner"></div>
+    </section>
+
     <section class="view" id="view-customers" role="tabpanel">
       <div class="filters">
         <select id="cBrand" aria-label="ブランドで絞り込み"></select>
@@ -823,6 +872,28 @@
       <button class="btn" type="button" id="mpCancel">やめる</button>
       <button class="btn primary" type="button" id="mpCommit">取り込む</button>
     </div>
+  </div>
+</div>
+
+<!-- 反応：noteの記事一覧を貼り付ける（2027-01-02） -->
+<div class="modal-overlay" id="reactPasteOverlay">
+  <div class="modal rx-modal" role="dialog" aria-modal="true" aria-labelledby="rxPTitle">
+    <div class="modal-head"><span class="modal-title" id="rxPTitle">note の一覧を貼り付ける</span><button class="modal-close" type="button" data-close="reactPasteOverlay" aria-label="閉じる">✕</button></div>
+    <div class="field-hint modal-lead">note のダッシュボードの記事一覧（タイトル・インプレッション・ページビュー・スキ・コメント・売上）を、見出しごとコピーして貼ります。何ページかあるときは、1ページずつ貼っても同じ日の記録にまとまります。</div>
+    <div class="rx-row"><label for="rxDate">いつの一覧か</label><input class="field-input rx-auto" type="date" id="rxDate"></div>
+    <div class="rx-row" id="rxBrandRow"><label for="rxBrand">ブランド</label><select class="field-input rx-auto" id="rxBrand"></select></div>
+    <textarea class="field-input rx-text" id="rxText" aria-label="note の記事一覧" placeholder="ここに貼り付け"></textarea>
+    <div class="rx-result" id="rxResult" role="status"></div>
+    <div class="modal-actions"><button class="btn" type="button" id="rxCancel">やめる</button><button class="btn primary" type="button" id="rxSave" disabled>この内容で残す</button></div>
+  </div>
+</div>
+<!-- 反応：記事1つの動き・シリーズの直し -->
+<div class="modal-overlay" id="reactDetailOverlay">
+  <div class="modal rx-modal" role="dialog" aria-modal="true" aria-labelledby="rxDTitle">
+    <div class="modal-head"><span class="modal-title" id="rxDTitle"></span><button class="modal-close" type="button" data-close="reactDetailOverlay" aria-label="閉じる">✕</button></div>
+    <div id="rxDBody"></div>
+    <div class="rx-row"><label for="rxSeries">シリーズ</label><input class="field-input rx-auto" type="text" id="rxSeries" maxlength="60" list="rxSeriesList"><datalist id="rxSeriesList"></datalist><button class="btn primary" type="button" id="rxSeriesSave">保存</button></div>
+    <div class="field-hint">空欄で保存すると、題名からの自動の分け方に戻ります。</div>
   </div>
 </div>
 
@@ -975,6 +1046,7 @@
 <script src="vendor/papaparse.min.js"></script>
 <script src="sideops-release.js"></script>
 <script src="sideops-buyers.js"></script>
+<script src="recon-reactions.js"></script>
 <script src="recon.js"></script>
 </body>
 </html>

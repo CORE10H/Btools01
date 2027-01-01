@@ -42,6 +42,8 @@
   const MISS_DAYS = 30;     // 読み取れなかったスキのメールを数える日数
   const MISS_MAX = 500;
   const LIKE_BODY_OLD = '{名前}さんが「{記事}」にスキしました！'; // 2027-01-02 までの既定（本物のメールと違っていた）
+  const RATE_SUBJECT = '記事が高評価されました！';
+  const RATE_BODY = '{名前}さんが高評価しました。'; // 高評価（有料記事向け。スキとは別）。記事名は recordOf が次の行から取り出す（2027-01-02）
   const LIKE_BODY = '{名前}さんがスキしました！ 作品が読者に届いています！ {記事}';
   const RULES_MAX = 100;
   const INTERVALS = [3, 5, 10, 15];
@@ -211,7 +213,7 @@
       senderMode: 'all',      // 通知するメール：'all'＝すべて／'list'＝指定した送り主だけ（2026-12-15）
       senders: ['note.com'],  // 指定した送り主（ドメイン or メールアドレス）
       rules: [
-        r('d1', '記事が高評価されました！', '記事が高評価されました'),
+        r('d1', RATE_SUBJECT, '記事が高評価されました', { body: RATE_BODY, record: 'rate' }),
         r('d2', '{名前}さんからメッセージが届きました', 'メッセージが届きました', { flash: true, mascot: 'default' }),
         r('d3', '{名前}さんにスキされました！', '記事にスキがつきました', { body: LIKE_BODY, group: true, record: 'like' }),
         r('d4', '{名前}さんにフォローされました！', 'フォローされました', { group: true }),
@@ -278,11 +280,13 @@
     if (!x || typeof x !== 'object') return null;
     const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
     // 保存済みのルールが前の既定のままなら、本物のメールに合う型へ差し替える（自分で直した型はさわらない）
-    const body = x.record === 'like' && x.body === LIKE_BODY_OLD ? LIKE_BODY : str(x.body, 200);
+    let body = x.record === 'like' && x.body === LIKE_BODY_OLD ? LIKE_BODY : str(x.body, 200);
+    let record = ['like', 'rate'].includes(x.record) ? x.record : '';
+    if (x.id === 'd1' && x.subject === RATE_SUBJECT && !body && !record) { body = RATE_BODY; record = 'rate'; } // 前の既定のままの高評価のルールは、記録するようにする
     return {
       id: typeof x.id === 'string' && x.id ? x.id.slice(0, 40) : 'r' + i + '_' + Date.now().toString(36),
       on: x.on !== false, name: str(x.name, 20), from: str(x.from, 100), subject: str(x.subject, 200), body,
-      text: str(x.text, 120), action: x.action === 'hide' ? 'hide' : 'notify', group: x.group === true, record: x.record === 'like' ? 'like' : '',
+      text: str(x.text, 120), action: x.action === 'hide' ? 'hide' : 'notify', group: x.group === true, record,
       flash: x.flash === true, // 届いたらINTELパネルを点滅させる（2026-12-13）
       // 通知のキャラクター（js/mascot.js。2026-12-29）：''＝出さない・'default'＝イルカ・'random'＝おまかせ・'cat:名前'＝そのカテゴリからランダム・それ以外＝足したキャラクターの id（固定）
       mascot: typeof x.mascot === 'string' && /^([a-z0-9]{1,40}|cat:[^\r\n]{1,12})$/.test(x.mascot) ? x.mascot : '', happy: x.happy === true,
@@ -323,7 +327,7 @@
       const caps = matchPattern(rule.subject, mail.subject, true);
       if (!caps) continue;
       const bodyCaps = rule.body ? matchPattern(rule.body, mail.preview, false) : null;
-      if (rule.body && !bodyCaps && rule.record !== 'like') continue; // 本文の型があるルールは、本文にも当たったときだけ（記録用のルールは件名だけでも通知する）
+      if (rule.body && !bodyCaps && !rule.record) continue; // 本文の型があるルールは、本文にも当たったときだけ（記録用のルールは件名だけでも通知する）
       return { rule, caps: { ...(bodyCaps || {}), ...caps }, bodyHit: !!bodyCaps };
     }
     return null;
@@ -341,6 +345,27 @@
     if (!title || /^https?:/.test(title) || /^スキ\s*[\d,]+$/.test(title) || title.includes('スキしてくれた人')) return null;
     return { name: hit.caps['名前'], title };
   }
+  // 高評価のメールから { name, title } を取り出す。本文は「○○さんが高評価しました。／○○／記事名／クリエイター名／配信停止…」（2027-01-02 に本物で確認）
+  function rateOf(hit, mail) {
+    if (!hit || hit.rule.record !== 'rate' || !hit.bodyHit || !hit.caps['名前']) return null;
+    const name = hit.caps['名前'];
+    const lines = nfkc(mail.preview).split(/\r?\n|\r/).map((x) => x.trim()).filter(Boolean);
+    const at = lines.findIndex((x) => x.includes('高評価しました'));
+    if (at < 0) return null;
+    const rest = lines.slice(at + 1)
+      .map((x) => x.replace(/\]?\s*[(<]https?:.*$/, '').replace(/^\[(?=[^\]]*$)/, '').trim())
+      .filter((x) => x && !/^https?:/.test(x) && !/^\[?見出し画像\]?$/.test(x));
+    if (rest.length > 1 && rest[0] === name) rest.shift(); // 付けた人の名前がもう一度出る
+    const title = rest[0] || '';
+    if (!title || /^(配信停止|ヘルプ)/.test(title)) return null;
+    return { name, title: title.slice(0, CAPTURE_MAX) };
+  }
+  // 記録するもの：{ kind: 'like'｜'rate', name, title } または null
+  function recordOf(hit, mail) {
+    const r = likeOf(hit, mail) || rateOf(hit, mail);
+    return r ? { kind: hit.rule.record, ...r } : null;
+  }
+  const RECORD_LABEL = { like: 'スキ', rate: '高評価' };
   // 通知に変える。戻り値は SideOpsHost.log に渡す形（null＝通知しない）
   function toLogEntry(cfg, mail) {
     if (!senderAllowed(cfg, mail)) return null; // 「指定した送り主だけ」で、一覧にない送り主
@@ -430,13 +455,15 @@
     const from = Date.now() - MISS_DAYS * 86400000;
     // status：ファンのタブに「止まっていないか・読み取れなかった数」を出すため（この端末の分。名前や件名は入れない）
     const status = { enabled: state.enabled, loginLost: state.lastError === 'login', lastCheckAt: state.lastCheckAt, missed: state.likeMiss.filter((t) => t >= from).length, missDays: MISS_DAYS };
-    H.postToStage({ type: 'sideops:inbox', version: 1, kind: 'likes', items: a.slice(0, 500), status });
+    const rate = (x) => x.kind === 'rate';
+    H.postToStage({ type: 'sideops:inbox', version: 1, kind: 'likes', items: a.filter((x) => !rate(x)).slice(0, 500), status });
+    H.postToStage({ type: 'sideops:inbox', version: 1, kind: 'rates', items: a.filter(rate).slice(0, 500) }); // 高評価は別に送る（古い画面のRECONがスキと取り違えないように）
   }
   window.addEventListener('message', (e) => {
     const H = host();
     if (!H || H.stageSrcOf(e.source) !== RECON_SRC) return;
     const m = e.data;
-    if (!m || m.version !== 1 || m.kind !== 'likes') return;
+    if (!m || m.version !== 1 || !['likes', 'rates'].includes(m.kind)) return;
     if (m.type === 'sideops:inbox-request') offerInbox();
     if (m.type === 'sideops:inbox-ack' && Array.isArray(m.ids)) {
       const done = new Set(m.ids.filter((x) => typeof x === 'string'));
@@ -509,10 +536,10 @@
         const fh = senderAllowed(rulesCfg, mail) ? applyRules(rulesCfg, mail) : null; // 「知らせない」ルールでも、点滅だけさせることはできる（一覧にない送り主は光らせない）
         if (fh && fh.rule.flash) wantFlash = true;
         if (fh && fh.rule.mascot) shows.push({ rule: fh.rule, ...mascotText(fh) });
-        // スキの記録：「知らせない」ルールでも記録はする（通知と記録は別）
-        if (fh && fh.rule.record === 'like') {
-          const like = likeOf(fh, mail);
-          if (like) addToInbox({ id: 'mail:' + mail.id.slice(0, 200), at: mail.at, name: like.name, title: like.title });
+        // スキ・高評価の記録：「知らせない」ルールでも記録はする（通知と記録は別）
+        if (fh && fh.rule.record) {
+          const rec = recordOf(fh, mail);
+          if (rec) addToInbox({ id: 'mail:' + mail.id.slice(0, 200), at: mail.at, kind: rec.kind, name: rec.name, title: rec.title });
           else state.likeMiss.push(Date.parse(mail.at));
         }
       }
@@ -608,10 +635,10 @@
   async function scanPastLikes() {
     const btn = $('likePastScan');
     if (past && !past.done) { past.stop = true; btn.disabled = true; return; } // 調べている間は「中止」
-    const rule = rulesCfg.rules.find((r) => r.on && r.record === 'like' && !ruleError(r));
+    const rules = rulesCfg.rules.filter((r) => r.on && r.record && !ruleError(r));
     $('likePastAdd').hidden = true;
     $('likePastResult').textContent = '';
-    if (!rule) { pastSay('「スキとしてRECONに記録する」が付いたルールがありません（定型文変換を編集 → スキのルール → 詳しい設定）', 'is-error'); return; }
+    if (!rules.length) { pastSay('「RECONに記録する」が付いたルールがありません（定型文変換を編集 → スキや高評価のルール → 詳しい設定）', 'is-error'); return; }
     const job = past = { items: [], missed: 0, missSample: '', scanned: 0, more: false, stop: false, done: false };
     btn.textContent = '中止';
     $('likePastRange').disabled = true;
@@ -622,7 +649,7 @@
       const ids = new Set();
       for (let p = 0; url && !job.stop; p++) {
         if (p >= PAST_PAGES_MAX || job.items.length >= INBOX_MAX) { job.more = true; break; }
-        pastSay(`調べています…（${job.scanned}通を確認・スキ ${job.items.length}件）`);
+        pastSay(`調べています…（${job.scanned}通を確認・スキと高評価 ${job.items.length}件）`);
         if (!(await ensureToken())) throw new MailError('Outlookにログインしていません（「ログインし直す」を押してください）', 'login');
         const j = await graphGetRetry(url, job);
         for (const raw of Array.isArray(j && j.value) ? j.value : []) {
@@ -635,10 +662,10 @@
             fromName: typeof addr.name === 'string' ? addr.name.slice(0, 100) : '', fromAddr: typeof addr.address === 'string' ? addr.address.slice(0, 200) : '', at: raw.receivedDateTime,
           };
           if (!Number.isFinite(Date.parse(mail.at))) continue;
-          const hit = applyRules({ rules: [rule] }, mail);
+          const hit = applyRules({ rules }, mail);
           if (!hit) continue;
-          const like = likeOf(hit, mail);
-          if (like) job.items.push({ id: 'mail:' + mail.id.slice(0, 200), at: mail.at, name: like.name, title: like.title });
+          const rec = recordOf(hit, mail);
+          if (rec) job.items.push({ id: 'mail:' + mail.id.slice(0, 200), at: mail.at, kind: rec.kind, name: rec.name, title: rec.title });
           else { job.missed++; if (!job.missSample) job.missSample = `${fmtAt(mail.at)}　${mail.subject.slice(0, 40)}　／　${mail.preview.replace(/\s+/g, ' ').slice(0, 80)}`; }
         }
         const next = j && j['@odata.nextLink'];
@@ -664,13 +691,14 @@
     out.textContent = '';
     const line = (t) => out.append(el('div', '', t));
     const n = job.items.length;
-    pastSay(`${job.stop ? '途中で止めました。' : ''}${job.scanned}通を調べて、スキを ${n}件 見つけました`, n ? 'is-ok' : '');
+    const nRate = job.items.filter((x) => x.kind === 'rate').length;
+    pastSay(`${job.stop ? '途中で止めました。' : ''}${job.scanned}通を調べて、スキを ${n - nRate}件・高評価を ${nRate}件 見つけました`, n ? 'is-ok' : '');
     if (n) {
       line(`期間：${day(job.items[n - 1].at)} 〜 ${day(job.items[0].at)}`);
       line('読み取りの例（新しい順）：');
-      job.items.slice(0, 3).forEach((x) => line(masked ? '・（伏せています）' : `・${x.name} が「${x.title}」にスキ`));
+      job.items.filter((x) => x.kind !== 'rate').slice(0, 3).concat(job.items.filter((x) => x.kind === 'rate').slice(0, 3)).forEach((x) => line(masked ? '・（伏せています）' : `・${x.name} が「${x.title}」に${RECORD_LABEL[x.kind]}`));
     }
-    if (job.missed) line(`⚠ 記事名を読み取れなかったスキのメール：${job.missed}通（入れません）${masked ? '' : '\n　例：' + job.missSample}`);
+    if (job.missed) line(`⚠ 記事名を読み取れなかったスキ・高評価のメール：${job.missed}通（入れません）${masked ? '' : '\n　例：' + job.missSample}`);
     if (job.more) line('⚠ 数が多いため、新しいほうから途中までです。入れたあと、RECONのファンタブに出るか確かめてください');
     const b = $('likePastAdd');
     b.hidden = !n;
@@ -681,13 +709,13 @@
     const box = loadInbox();
     const have = new Set(box.map((x) => x.id));
     const add = past.items.filter((x) => !have.has(x.id)).reverse(); // 古い順に
-    if (box.length + add.length > INBOX_MAX) { pastSay('RECONに渡す前のスキがたまっています。先にRECONを開いてから、もう一度押してください', 'is-error'); return; }
+    if (box.length + add.length > INBOX_MAX) { pastSay('RECONに渡す前の記録がたまっています。先にRECONを開いてから、もう一度押してください', 'is-error'); return; }
     if (!saveInbox(box.concat(add))) { pastSay('この端末の保存の空きが足りず、入れられませんでした（何も変わっていません）', 'is-error'); return; }
     const n = past.items.length;
     past = null;
     $('likePastAdd').hidden = true;
     $('likePastResult').textContent = '';
-    pastSay(`${n}件を渡しました。RECONを開くとファンタブに入ります（すでに入っているスキは二重になりません）`, 'is-ok');
+    pastSay(`${n}件を渡しました。RECONを開くとファンタブに入ります（すでに入っている分は二重になりません）`, 'is-ok');
     offerInbox();
   }
   function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
@@ -765,6 +793,7 @@
     let m;
     PLACE_RE.lastIndex = 0;
     while ((m = PLACE_RE.exec(rule.text))) if (!known.has(m[1].trim())) return `知らせる文の {${m[1]}} が、件名（または本文の冒頭）にありません`;
+    if (rule.record === 'rate' && !(checkPattern(rule.body).names || []).includes('名前')) return '高評価として記録するには、「本文の冒頭」に {名前} を入れてください';
     if (rule.record === 'like') {
       const b = checkPattern(rule.body).names || [];
       if (!b.includes('名前') || !b.includes('記事')) return 'スキとして記録するには、「本文の冒頭」に {名前} と {記事} を入れてください';
@@ -800,7 +829,7 @@
       const tagsUpdate = () => {
         tags.textContent = '';
         if (rule.group) tags.append(el('span', 'mail-tag', 'まとめる'));
-        if (rule.record === 'like') tags.append(el('span', 'mail-tag', 'スキを記録'));
+        if (rule.record) tags.append(el('span', 'mail-tag', `${RECORD_LABEL[rule.record]}を記録`));
         if (rule.flash) tags.append(el('span', 'mail-tag is-flash', '点滅'));
         if (rule.mascot) tags.append(el('span', 'mail-tag is-mascot', 'キャラクター'));
         if (ruleError(rule)) tags.append(el('span', 'mail-tag is-err', '要確認'));
@@ -863,16 +892,18 @@
         ed.append(opts);
         // 詳しい設定（ふだんは閉じておく）
         const more = el('details', 'mail-more');
-        more.append(el('summary', '', '詳しい設定（送り主・先頭の名前・本文の冒頭・スキの記録）'));
+        more.append(el('summary', '', '詳しい設定（送り主・先頭の名前・本文の冒頭・RECONへの記録）'));
         const grid = el('div', 'mail-rule-grid');
         grid.append(
           field('送り主に含む文字', rule.from, (v) => { rule.from = v.trim(); refresh(); scheduleRulesSave(); }, { key: 'from', max: 100, placeholder: '例：note.com', hint: '空欄ならだれからのメールでも当てます' }),
           field('通知の先頭に付ける名前', rule.name, (v) => { rule.name = v; refresh(); scheduleRulesSave(); }, { key: 'name', max: 20, placeholder: '例：note', hint: '「note：〜」のように出ます' }),
           field('本文の冒頭（任意）', rule.body, (v) => { rule.body = v; refresh(); scheduleRulesSave(); }, { wide: true, key: 'body', placeholder: '例：' + LIKE_BODY, hint: 'スキの記録に使います。件名と同じ書き方です。空白は改行にも当たります。最後に {記事} を置くと、その行の終わりまでを受けます' }),
         );
-        const rec = el('label', 'mail-check'); const ri = el('input'); ri.type = 'checkbox'; ri.checked = rule.record === 'like';
-        ri.addEventListener('change', () => { rule.record = ri.checked ? 'like' : ''; refresh(); scheduleRulesSave(); });
-        rec.append(ri, document.createTextNode(' スキとしてRECONに記録する（本文の冒頭に {名前} と {記事} が要ります）'));
+        const rec = el('label', 'mail-check'); const ri = el('select', 'mail-input'); ri.dataset.k = 'record'; ri.style.width = 'auto';
+        [['', '記録しない'], ['like', 'スキとして（本文の冒頭に {名前} と {記事}）'], ['rate', '高評価として（本文の冒頭に {名前}。記事名は次の行から）']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; ri.append(o); });
+        ri.value = rule.record;
+        ri.addEventListener('change', () => { rule.record = ri.value; refresh(); scheduleRulesSave(); });
+        rec.append(document.createTextNode('RECONに記録する '), ri);
         more.append(grid, rec);
         if (rule.from || rule.body || rule.record) more.open = false;
         ed.append(more);
@@ -922,8 +953,8 @@
     if (!blocked && hit && hit.rule.mascot) lines.push('キャラクターで知らせます');
     if (noFrom && hit && hit.rule.from) lines.push(`※ 差出人を入れていないので、「送り主に含む文字（${hit.rule.from}）」は見ずに試しています`);
     if (entry && entry.maskTitle && entry.maskTitle !== entry.title) lines.push(`伏せたとき：${entry.maskTitle}`);
-    const like = likeOf(hit, mail);
-    if (hit && hit.rule.record === 'like') lines.push(like ? `記録：${like.name} が「${like.title}」にスキ` : '記録：本文の冒頭が合わないため、記録しません（「差出人・本文も入れる」に本文の冒頭を貼ると確かめられます）');
+    const rec = recordOf(hit, mail);
+    if (hit && hit.rule.record) lines.push(rec ? `記録：${rec.name} が「${rec.title}」に${RECORD_LABEL[rec.kind]}` : '記録：本文の冒頭が合わないため、記録しません（「差出人・本文も入れる」に本文の冒頭を貼ると確かめられます）');
     out.textContent = lines.join('\n');
     out.classList.add(hit ? 'is-hit' : 'is-miss');
     if (hit) { const card = document.querySelector(`#mailRuleList .mail-rule[data-id="${CSS.escape(hit.rule.id)}"]`); if (card) card.classList.add('is-hit'); }

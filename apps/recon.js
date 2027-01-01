@@ -15,7 +15,7 @@
 
   /* ===================== 定数 ===================== */
   const DB_NAME = 'sideops_recon';
-  const DB_VERSION = 2; // 2：スキの記録（likes）を追加（2026-11-29）
+  const DB_VERSION = 3; // 3：高評価の記録（rates）・noteの記事一覧の記録（reactions）を追加（2027-01-02）。2：スキの記録（likes）を追加（2026-11-29）
   const S_TX = 'transactions';
   const S_IMPORTS = 'imports';
   const S_READERS = 'readers';   // 顧客（段階3b）
@@ -23,6 +23,8 @@
   const S_ALIASES = 'aliases';   // 表記・取引→作品・顧客の対応表
   const S_PROFILES = 'profiles';
   const S_SETTINGS = 'settings';
+  const S_RATES = 'rates';       // 高評価の記録（メールの通知から。形は likes と同じ。2027-01-02）
+  const S_REACT = 'reactions';   // noteの記事一覧を貼り付けた記録（recon-reactions.js。2027-01-02）
   const S_LIKES = 'likes';       // スキの記録（メールの通知から。2026-11-29）
 
   const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -100,6 +102,7 @@
   let workAliases = new Map();  // 作品名の表記 → 作品：aliases の id → { id, type: 'work', brand, key, workId, createdAt }
   let suggestIgnore = [];       // 「別の作品」とした候補の組（グループIDを並べた文字列）
   let backupInfo = { lastExportAt: 0 };
+  let rates = [];        // 高評価の記録（likes と同じ形）
   let likes = [];        // スキの記録：[{ id, at, date, ym, name, nameKey, title, titleKey, createdAt }]
   let membership = { snapshots: [] }; // メンバーシップの一覧の取込：snapshots [{ date, importedAt, fileName, members: [{ no, noteId, name, plan, public }] }]（古い順）
   let memberPreview = null;           // メンバー一覧の取込の確認中
@@ -286,7 +289,7 @@
           if (!d.objectStoreNames.contains(name)) d.createObjectStore(name, { keyPath: 'id' });
         });
         if (!d.objectStoreNames.contains(S_SETTINGS)) d.createObjectStore(S_SETTINGS, { keyPath: 'key' });
-        if (!d.objectStoreNames.contains(S_LIKES)) d.createObjectStore(S_LIKES, { keyPath: 'id' });
+        [S_LIKES, S_RATES, S_REACT].forEach((name) => { if (!d.objectStoreNames.contains(name)) d.createObjectStore(name, { keyPath: 'id' }); });
       };
       req.onsuccess = () => {
         const d = req.result;
@@ -338,10 +341,12 @@
 
   async function loadReleases() { try { releases = (await window.SORelease.read()).works.filter((w) => w.status === 'done').sort((a, b) => -window.SORelease.byDate(a, b)); } catch (e) { console.error('公開の記録を読めませんでした', e); releases = []; } }
   async function loadAll() {
-    const [txs, imps, settingsRows, profs, wks, als, rds, lks] = await Promise.all([
-      getAll(S_TX), getAll(S_IMPORTS), getAll(S_SETTINGS), getAll(S_PROFILES), getAll(S_WORKS), getAll(S_ALIASES), getAll(S_READERS), getAll(S_LIKES),
+    const [txs, imps, settingsRows, profs, wks, als, rds, lks, rts, rcs] = await Promise.all([
+      getAll(S_TX), getAll(S_IMPORTS), getAll(S_SETTINGS), getAll(S_PROFILES), getAll(S_WORKS), getAll(S_ALIASES), getAll(S_READERS), getAll(S_LIKES), getAll(S_RATES), getAll(S_REACT),
     ]);
-    likes = lks.filter((x) => x && typeof x.id === 'string' && typeof x.name === 'string').sort((a, b) => (a.at < b.at ? 1 : -1));
+    const recs = (v) => v.filter((x) => x && typeof x.id === 'string' && typeof x.name === 'string' && typeof x.title === 'string').sort((a, b) => (a.at < b.at ? 1 : -1));
+    likes = recs(lks);
+    rates = recs(rts);
     worksById = new Map(wks.filter((w) => w && typeof w.id === 'string' && typeof w.name === 'string').map((w) => [w.id, w]));
     workAliases = new Map(als.filter((a) => a && a.type === 'work' && typeof a.id === 'string').map((a) => [a.id, a]));
     readersById = new Map(rds.filter((r) => r && typeof r.id === 'string' && typeof r.name === 'string').map((r) => [r.id, r]));
@@ -353,6 +358,7 @@
     imports = imps.sort((a, b) => b.importedAt - a.importedAt);
     const sMap = new Map(settingsRows.map((r) => [r.key, r.value]));
     brands = sanitizeBrands(sMap.get('brands'));
+    reactions.load(rcs, sMap.get('reactSeries'));
     const savedUi = sMap.get('ui');
     ui = { mask: !!(savedUi && savedUi.mask) };
     const ign = sMap.get('workSuggestIgnore');
@@ -392,7 +398,7 @@
     const warn = (t) => out.push(el('p', 'field-hint fans-warn', t));
     if (!likeStatus.enabled) warn('⚠ この端末では、メールの通知の「新着を確かめる」が入っていません。スキは記録されません（☁ → メールの通知）。');
     else if (likeStatus.loginLost) warn('⚠ Outlookのログインが切れていて、スキの受け取りが止まっています（☁ → メールの通知 →「ログインし直す」）。');
-    if (likeStatus.missed) warn(`⚠ 記事名を読み取れなかったスキのメール：${likeStatus.missed}通（直近${likeStatus.missDays}日・この端末）。noteのメールの文面が変わったのかもしれません。☁ → メールの通知 → 定型文変換の「試してみる」に件名と本文を貼ると確かめられます。`);
+    if (likeStatus.missed) warn(`⚠ 記事名を読み取れなかったスキ・高評価のメール：${likeStatus.missed}通（直近${likeStatus.missDays}日・この端末）。noteのメールの文面が変わったのかもしれません。☁ → メールの通知 → 定型文変換の「試してみる」に件名と本文を貼ると確かめられます。`);
     return out;
   }
   function validLike(x) {
@@ -404,12 +410,15 @@
     const date = localYmd(new Date(t));
     return { id: x.id, at: new Date(t).toISOString(), date, ym: date.slice(0, 7), name, nameKey: normKey(name), title, titleKey: normKey(title), createdAt: Date.now() };
   }
-  async function receiveLikes(items) {
+  // kind：'likes'＝スキ／'rates'＝高評価（形は同じで、しまう場所だけが違う）
+  async function receiveLikes(items, kind) {
     if (!db || !Array.isArray(items)) return;
-    const have = new Set(likes.map((x) => x.id));
+    const isRate = kind === 'rates';
+    const cur = isRate ? rates : likes;
+    const have = new Set(cur.map((x) => x.id));
     // メールをフォルダへ移して戻すと id が変わるので、時刻・人・記事が同じものも「もう持っている」とみなす
     const sameKey = (x) => `${x.at}\n${x.nameKey}\n${x.titleKey}`;
-    const haveSame = new Set(likes.map(sameKey));
+    const haveSame = new Set(cur.map(sameKey));
     const ack = [];
     const fresh = [];
     items.slice(0, 1000).forEach((raw) => {
@@ -422,27 +431,31 @@
     });
     if (fresh.length) {
       try {
-        const tx = requireDb().transaction(S_LIKES, 'readwrite');
+        const store = isRate ? S_RATES : S_LIKES;
+        const tx = requireDb().transaction(store, 'readwrite');
         const done = txDone(tx);
-        fresh.forEach((v) => tx.objectStore(S_LIKES).put(v));
+        fresh.forEach((v) => tx.objectStore(store).put(v));
         await done;
         fresh.forEach((v) => ack.push(v.id));
-        likes = likes.concat(fresh).sort((a, b) => (a.at < b.at ? 1 : -1));
+        const next = (isRate ? rates : likes).concat(fresh).sort((a, b) => (a.at < b.at ? 1 : -1));
+        if (isRate) rates = next; else likes = next;
         renderFans();
+        if (isRate) reactions.render();
       } catch (e) {
-        console.error('スキの記録を保存できませんでした', e);
+        console.error('スキ・高評価の記録を保存できませんでした', e);
         return; // 返事をしない＝本体の箱に残る（次に開いたときにもう一度）
       }
     }
     if (ack.length && window.parent !== window) {
       const targetOrigin = location.origin && location.origin !== 'null' ? location.origin : '*';
-      window.parent.postMessage({ type: 'sideops:inbox-ack', version: 1, kind: 'likes', ids: ack }, targetOrigin);
+      window.parent.postMessage({ type: 'sideops:inbox-ack', version: 1, kind: isRate ? 'rates' : 'likes', ids: ack }, targetOrigin);
     }
   }
   window.addEventListener('message', (e) => {
     if (window.parent === window || e.source !== window.parent) return;
     const m = e.data;
-    if (m && m.type === 'sideops:inbox' && m.version === 1 && m.kind === 'likes') { setLikeStatus(m.status); receiveLikes(m.items); }
+    if (m && m.type === 'sideops:inbox' && m.version === 1 && m.kind === 'likes') { setLikeStatus(m.status); receiveLikes(m.items, 'likes'); }
+    if (m && m.type === 'sideops:inbox' && m.version === 1 && m.kind === 'rates') receiveLikes(m.items, 'rates');
   });
   function requestLikes() {
     if (window.parent === window) return;
@@ -550,6 +563,18 @@
     switchTab('fans');
   }
 
+  // ---- 反応のタブ（recon-reactions.js） ----
+  const reactions = window.ReconReactions.create({
+    $, el, yen, normKey,
+    today: () => localYmd(new Date()),
+    brands: () => brands, rates: () => rates,
+    shownName: (n) => shownBuyer(n, 'unmatched'),
+    toast: showToast, confirm: (m, ok) => confirmDialog(m, ok), open: (id) => openModal(id), close: (id) => closeModal(id),
+    put: (rec) => putOne(S_REACT, rec),
+    del: (id) => { const tx = requireDb().transaction(S_REACT, 'readwrite'); tx.objectStore(S_REACT).delete(id); return txDone(tx); },
+    putSeries: (v) => putOne(S_SETTINGS, { key: 'reactSeries', value: v }),
+    changed: () => renderBackupAlert(),
+  });
   // ---- ファンの画面 ----
   let fansWho = 'all'; // よくスキをくれる人：'all'＝全員／'buyer'＝購入あり／'none'＝購入なし（開き直すと全員に戻る）
   function renderFans() {
@@ -608,8 +633,8 @@
     const sec2 = el('section', 'fans-sec');
     sec2.append(el('h3', 'fans-h', 'スキ'), ...likeStatusEls());
     if (!likes.length) {
-      sec2.append(el('p', 'field-hint', 'SIDE-OPS本体の「メールの通知」でnoteのスキのメールを受け取ると、だれがどの記事にスキしたかがここに貯まります（☁ → メールの通知 → 定型文変換で「スキとしてRECONに記録」が付いたルール）。前に届いた分は、☁ → メールの通知 →「過去のスキをRECONに入れる」で入れられます。'));
-      box.append(sec2);
+      sec2.append(el('p', 'field-hint', 'SIDE-OPS本体の「メールの通知」でnoteのスキのメールを受け取ると、だれがどの記事にスキしたかがここに貯まります（☁ → メールの通知 → 定型文変換で「スキとしてRECONに記録」が付いたルール）。前に届いた分は、☁ → メールの通知 →「過去のスキ・高評価をRECONに入れる」で入れられます。'));
+      box.append(sec2, ratesSection(buyers));
       return;
     }
     const cur = localYmd(new Date()).slice(0, 7);
@@ -660,7 +685,26 @@
     arts.append(al);
     grid.append(people, arts);
     sec2.append(grid, el('p', 'field-hint', '「購入あり」は、販売履歴か顧客に同じ名前の購入者がいる人です（同じ表示名の別人は見分けられません）。「購入なし」は購入が確認できていない人で、別の名前で買った人や、まだ特定していないゲストも入ります。'));
-    box.append(sec2);
+    box.append(sec2, ratesSection(buyers));
+  }
+  // 高評価：有料記事を読んだ人が付けるもの。数が少ないので、順位ではなく新しい順に出す
+  function ratesSection(buyers) {
+    const sec = el('section', 'fans-sec');
+    sec.id = 'ratesSec';
+    sec.append(el('h3', 'fans-h', `高評価（${rates.length}件）`));
+    if (!rates.length) { sec.append(el('p', 'field-hint', 'noteの「記事が高評価されました！」のメールから、だれがどの記事に付けたかを記録します。前に届いた分は、☁ → メールの通知 →「過去のスキ・高評価をRECONに入れる」で入れられます。')); return sec; }
+    const grid = el('div', 'fans-grid');
+    const col = (title, rows) => { const d = el('div', 'fans-col'), ol = el('ol', 'fans-rank'); rows.forEach((r) => { const li = el('li'); li.append(...r); ol.append(li); }); d.append(el('div', 'fans-sub', title), ol); return d; };
+    const count = (keyOf) => { const m = new Map(); rates.forEach((x) => { const k = keyOf(x), g = m.get(k) || { x, n: 0 }; g.n++; m.set(k, g); }); return Array.from(m.values()).sort((a, b) => b.n - a.n).slice(0, 20); };
+    const tag = (x) => (buyers.has(x.nameKey) ? [el('span', 'fans-tag', '購入あり')] : []);
+    const title = (x) => { const s = el('span', 'fans-name', x.title); s.title = x.title; return s; };
+    grid.append(
+      col('高評価をくれた人（上位20）', count((x) => x.nameKey).map((g) => [el('span', 'fans-name', shownBuyer(g.x.name, 'unmatched')), el('span', 'num', `${g.n}回`), ...tag(g.x)])),
+      col('高評価の多い記事（上位20）', count((x) => x.titleKey).map((g) => [title(g.x), el('span', 'num', `${g.n}件`)])));
+    const late = el('details', 'rx-hist');
+    late.append(el('summary', '', '新しい順に見る（50件まで）'), col('', rates.slice(0, 50).map((x) => [el('span', 'num', x.date), title(x), el('span', '', shownBuyer(x.name, 'unmatched'))])));
+    sec.append(grid, late);
+    return sec;
   }
 
   /* ===================== コスト・手数料（INTELの純利益用） ===================== */
@@ -2613,11 +2657,12 @@
   // そのため、手作業のデータがあるときだけ「最後の書き出しから7日」で☰に印を付ける
   const BACKUP_STORES = [S_TX, S_IMPORTS, S_READERS, S_WORKS, S_ALIASES, S_PROFILES, S_SETTINGS];
   // 2026-11-29〜：スキの記録も書き出す。これより前のバックアップには無いので、復元のときは「あれば置き換え、無ければ今のまま」
-  const BACKUP_OPTIONAL = [S_LIKES];
+  const BACKUP_OPTIONAL = [S_LIKES, S_RATES, S_REACT];
   function manualDataSince() {
     let t = 0;
     const see = (x) => { const c = Number(x.createdAt) || 0; if (c && (!t || c < t)) t = c; };
     [workAliases, buyerAliases, buyerTxAliases, releaseAliases, readersById].forEach((m) => m.forEach(see));
+    reactions.since().forEach((c) => see({ createdAt: c })); // 貼り付けた一覧も、後から同じ日のものは作り直せない
     costs.items.forEach(see); // コストも手入力（CSVから作り直せない。2026-11-26）
     return t;
   }
@@ -2743,6 +2788,7 @@
     renderCustFilters();
     renderCustomers();
     renderFans();
+    reactions.render();
     renderBackupAlert();
     if (preview) renderPreview();
     scheduleIntelFeed();
@@ -2890,6 +2936,7 @@
     if (name === 'works') renderWorks();
     if (name === 'customers') renderCustomers();
     if (name === 'fans') renderFans();
+    if (name === 'react') reactions.render();
   }
 
   /* ===================== イベント ===================== */

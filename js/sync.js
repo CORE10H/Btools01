@@ -43,7 +43,7 @@
   // SIDE-OPSの版（yyyymmddnn の数値）。どれかのアプリでデータの形（レコードの
   // 項目・DBの版）を変えたら必ず上げる。自分より新しい版の端末が書いたファイルを
   // 見つけたら同期を止める（古い版が新しい項目を知らずに上書きして消すのを防ぐ）
-  const SYNC_APP_BUILD = 2026123102; // 2026-12-31：DONE MORE のプロジェクトに src（元の原稿）。2026123101＝2026-12-31：通知のキャラクターに cat（カテゴリ）、メールのルールの mascot に 'cat:名前'。2026123002＝ 2026-12-30：公開の記録（sideops_plan）に projectId・src・url・doneAt・aka、DONE MORE の pub に rel、MANUSCRIPT の作品に units、RECON の aliases に release。2026123001＝2026-12-30：通知のキャラクターに動画・1枚絵（kind:frame・video・pic など）。2026122904＝2026-12-29：DONE MORE のタスクに公開先 pub、公開計画に taskId・wait など。2026122903＝2026-12-29：BACKROOM の公開計画（sideops_plan）を追加。2026122902＝2026-12-29：通知のキャラクター（sideops_mascot）・メールのルールに mascot・happy。2026122901＝BACKROOM を追加
+  const SYNC_APP_BUILD = 2027010201; // 2027-01-02：RECON のDBを3に（高評価・noteの記事一覧）、メールのルールの record に 'rate'。2026123102＝2026-12-31：DONE MORE のプロジェクトに src（元の原稿）。2026123101＝2026-12-31：通知のキャラクターに cat（カテゴリ）、メールのルールの mascot に 'cat:名前'。2026123002＝ 2026-12-30：公開の記録（sideops_plan）に projectId・src・url・doneAt・aka、DONE MORE の pub に rel、MANUSCRIPT の作品に units、RECON の aliases に release。2026123001＝2026-12-30：通知のキャラクターに動画・1枚絵（kind:frame・video・pic など）。2026122904＝2026-12-29：DONE MORE のタスクに公開先 pub、公開計画に taskId・wait など。2026122903＝2026-12-29：BACKROOM の公開計画（sideops_plan）を追加。2026122902＝2026-12-29：通知のキャラクター（sideops_mascot）・メールのルールに mascot・happy。2026122901＝BACKROOM を追加
   const FORMAT_VERSION = 1;
   const SYNC_DB_NAME = 'sideops_sync';
   const SYNC_DB_VERSION = 3; // 2：同期の記録（journal）を追加、3：同期のログ（runlog。かかった時間）を追加
@@ -87,7 +87,7 @@
     { name: 'sideops_discotica', label: 'Discotica', version: 1 },
     { name: 'sideops_manuscript', label: 'MANUSCRIPT', version: 3 },
     { name: 'sideops_mindframe', label: 'MINDFRAME', version: 1, excludeStores: ['views'] }, // 表示位置・ズームは端末ごと
-    { name: 'sideops_recon', label: 'RECON', version: 2, sensitive: true }, // 2：スキの記録（likes。2026-11-29）
+    { name: 'sideops_recon', label: 'RECON', version: 3, sensitive: true }, // 3：高評価の記録（rates）・noteの記事一覧の記録（reactions。2027-01-02）。2：スキの記録（likes。2026-11-29）
     // 読んだ位置は sideops_librarium_pos に分けた（2026-10-08）。本と同じDBだと、位置が変わるたびに全部の本文を送り直すため。
     // 本のDBに残る progress ストアは2026-10-07の版の名残（移し替えた後は空。同期しない）
     { name: 'sideops_librarium', label: 'LIBRARIUM', version: 1, excludeStores: ['progress'] },
