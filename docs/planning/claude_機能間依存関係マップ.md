@@ -115,8 +115,11 @@ BACKROOMは、RECONのDB（`sideops_recon`の`transactions`・`imports`・`reade
 ### PASTEUP → 書体の配信（Google Fonts）（2026-11-20〜）
 PASTEUPは、文字をキャンバスに描くため、書体（M PLUS Rounded 1c・Dela Gothic One・Yomogi・Yuji Syuku・Noto Serif JP）を Google Fonts から読み込む。読み込めないとき（オフライン）は端末の書体で描く（書き出しの前に最大5秒待つ）。書体のキー（`sans` `serif` `maru` `pop` `hand` `brush`、取り込んだ書体の `u:<id>`・`g:<Google の名前>`）は保存したスタイル（同期する）に入るので、キーの意味は変えない。取り込んだ Google の書体も、名前で fonts.googleapis.com から読み込む
 
-### PASTEUP → 共通部品 sideops-canvas.js・sideops-files.js（2027-01-02〜）
-描く・読む・文字を組む計算と、ZIP・PDF は共通部品にある。COMICWORKS（漫画制作。これから作る）も同じ部品を使うので、直したら使っているアプリの両方で見え方を確かめる。レイヤーの項目・書体や枠のキーの意味は変えない（保存した作品と、同期しているテンプレートがずれる）。
+### COMICWORKS → MANUSCRIPT（読むだけ）（2027-01-02〜）
+［MANUSCRIPT から写す］だけが `sideops_manuscript` の `works`（title・plot）・`chapters`（title・final・order）・`lore`（kind=person の name・body・imgPrompt）を読む。書かない・版を言わずに開き、なければ作らずにやめる。つながりは残さないので、MANUSCRIPT を変えても COMICWORKS の作品は変わらない。これらの項目の名前を変えたら `apps/comicworks.js` の `openMs` も直す。
+
+### PASTEUP・COMICWORKS → 共通部品 sideops-canvas.js・sideops-files.js・sideops-cutout.js（2027-01-02〜）
+描く・読む・文字を組む計算と、ZIP・PDF は共通部品にある。COMICWORKS（漫画制作）も同じ部品を使うので、直したら使っているアプリの両方で見え方を確かめる。レイヤーの項目・書体や枠のキーの意味は変えない（保存した作品と、同期しているテンプレートがずれる）。
 
 ### PASTEUP → STAMPWORKS の透過の処理（写し）（2026-11-20〜）
 （2027-01-02〜 計算は `apps/sideops-cutout.js` にあり、PASTEUP の中にはない）PASTEUP の「背景を透過する」は、STAMPWORKS の `detectKey`・`keyAlpha`・`floodRestrict`・`despill`・`erodeAlpha`・`dilateMask`・`ycc` を中身を変えずに写したもの。STAMPWORKS 側を直したら、PASTEUP の写しも直すか確かめる（逆も）。ほかのアプリとはデータをやりとりしない（`apps/claude_アプリ_PASTEUP_仕様書.md`）

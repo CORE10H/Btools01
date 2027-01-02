@@ -43,7 +43,7 @@
   // SIDE-OPSの版（yyyymmddnn の数値）。どれかのアプリでデータの形（レコードの
   // 項目・DBの版）を変えたら必ず上げる。自分より新しい版の端末が書いたファイルを
   // 見つけたら同期を止める（古い版が新しい項目を知らずに上書きして消すのを防ぐ）
-  const SYNC_APP_BUILD = 2027010204; // 2027-01-02：公開の記録の level に 3（無料公開分）。2027010203＝2027-01-02：RECON の reactions を from（いつからの数字か）に。2027010202＝2027-01-02：DONE MORE のタスクに rep（くり返し）・go、RECON の reactions に per（取得期間）。2027010201＝2027-01-02：RECON のDBを3に（高評価・noteの記事一覧）、メールのルールの record に 'rate'。2026123102＝2026-12-31：DONE MORE のプロジェクトに src（元の原稿）。2026123101＝2026-12-31：通知のキャラクターに cat（カテゴリ）、メールのルールの mascot に 'cat:名前'。2026123002＝ 2026-12-30：公開の記録（sideops_plan）に projectId・src・url・doneAt・aka、DONE MORE の pub に rel、MANUSCRIPT の作品に units、RECON の aliases に release。2026123001＝2026-12-30：通知のキャラクターに動画・1枚絵（kind:frame・video・pic など）。2026122904＝2026-12-29：DONE MORE のタスクに公開先 pub、公開計画に taskId・wait など。2026122903＝2026-12-29：BACKROOM の公開計画（sideops_plan）を追加。2026122902＝2026-12-29：通知のキャラクター（sideops_mascot）・メールのルールに mascot・happy。2026122901＝BACKROOM を追加
+  const SYNC_APP_BUILD = 2027010205; // 2027-01-02：COMICWORKS を追加。2027010204＝2027-01-02：公開の記録の level に 3（無料公開分）。2027010203＝2027-01-02：RECON の reactions を from（いつからの数字か）に。2027010202＝2027-01-02：DONE MORE のタスクに rep（くり返し）・go、RECON の reactions に per（取得期間）。2027010201＝2027-01-02：RECON のDBを3に（高評価・noteの記事一覧）、メールのルールの record に 'rate'。2026123102＝2026-12-31：DONE MORE のプロジェクトに src（元の原稿）。2026123101＝2026-12-31：通知のキャラクターに cat（カテゴリ）、メールのルールの mascot に 'cat:名前'。2026123002＝ 2026-12-30：公開の記録（sideops_plan）に projectId・src・url・doneAt・aka、DONE MORE の pub に rel、MANUSCRIPT の作品に units、RECON の aliases に release。2026123001＝2026-12-30：通知のキャラクターに動画・1枚絵（kind:frame・video・pic など）。2026122904＝2026-12-29：DONE MORE のタスクに公開先 pub、公開計画に taskId・wait など。2026122903＝2026-12-29：BACKROOM の公開計画（sideops_plan）を追加。2026122902＝2026-12-29：通知のキャラクター（sideops_mascot）・メールのルールに mascot・happy。2026122901＝BACKROOM を追加
   const FORMAT_VERSION = 1;
   const SYNC_DB_NAME = 'sideops_sync';
   const SYNC_DB_VERSION = 3; // 2：同期の記録（journal）を追加、3：同期のログ（runlog。かかった時間）を追加
@@ -100,6 +100,8 @@
     // PASTEUP（2026-11-20）：保存したスタイル（文字の見た目）だけを同期する。作品と画像（sideops_pasteup_work）は
     // 数MBの画像を毎回送ると同期が重くなるので、わざとここに入れない（端末ごと）
     { name: 'sideops_pasteup', label: 'PASTEUP', version: 1 },
+    // COMICWORKS（2027-01-02）：脚本・キャラ・コンテ・組んだページ。絵（sideops_comicworks_img）は数MBになるので、わざとここに入れない（端末ごと。バックアップのZIPで運ぶ）
+    { name: 'sideops_comicworks', label: 'COMICWORKS', version: 1 },
     // BACKROOM（2026-12-29）：会員の名前・渡したパス・管理キーを含む
     { name: 'sideops_backroom', label: 'BACKROOM', version: 1, sensitive: true },
     // 公開計画（BACKROOM のタブ。2026-12-29）：公開の予定と型。会員のDB（画像を含む）と分けて、小さな変更で全部を送り直さない

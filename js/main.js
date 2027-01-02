@@ -1134,6 +1134,8 @@
     { name: 'TAGFORGE', src: 'apps/tagforge.html', coverImg: 'apps/img/tagforge.jpg' },
     // PASTEUP：用意した画像に、画像（透過PNGも）と文字（吹き出し・台紙）を重ねて書き出す（2026-11-20）
     { name: 'PASTEUP', src: 'apps/pasteup.html', coverImg: 'apps/img/pasteup.jpg' },
+    // COMICWORKS：物語→コンテ→素材→ページの4段階で漫画を作る（2027-01-02）
+    { name: 'COMICWORKS', src: 'apps/comicworks.html', coverImg: 'apps/img/comicworks.jpg' },
     // REELWORKS：動画・画像・テキスト・BGMを並べて1本の動画に書き出す動画エディタ（2026-11-29）
     { name: 'REELWORKS', src: 'apps/reelworks.html', coverImg: 'apps/img/reelworks.jpg' },
     // BACKROOM：会員の継続の確認・招待と、会員だけが読む記事の管理（2026-12-29）
