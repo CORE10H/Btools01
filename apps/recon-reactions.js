@@ -525,7 +525,17 @@
     $('rxSave').addEventListener('click', save);
     $('rxCancel').addEventListener('click', () => ctx.close('reactPasteOverlay'));
     $('rxSeriesSave').addEventListener('click', saveSeries);
-    return { load, render, hasData, since, openPaste };
+    // TOP 用：いちばん新しい2回の間に増えたPVと、いちばん伸びた記事。全期間の記録が1回だけなら、その合計
+    const lastDate = () => snaps.reduce((m, s) => (s.date > m ? s.date : m), '');
+    function summary(brand) {
+      const mine = snaps.filter((s) => (!brand || s.brand === brand) && s.from === 'all');
+      if (!mine.length) return null;
+      const d = ranges(mine).filter((r) => r.id.startsWith('diff|'))[0], list = articles(brand); // 並びは新しい順で、隣どうしが先
+      if (!d) return { grown: false, label: '公開からの合計', pv: list.reduce((x, a) => x + a.p, 0) };
+      const got = inRange(list, d.id).list, best = got.slice().sort((a, b) => b.p - a.p)[0], [, from, to] = d.id.split('|');
+      return { grown: true, label: `${md(from)}→${md(to)}に増えた分`, pv: got.reduce((x, a) => x + a.p, 0), best: best && best.p ? { t: shortTitle(best.t), p: best.p } : null };
+    }
+    return { load, render, hasData, since, openPaste, lastDate, summary };
   }
   g.ReconReactions = { create, parse, guessSeries };
 })(globalThis);

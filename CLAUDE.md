@@ -18,6 +18,7 @@ GitHub Pages で公開：https://core10h.github.io/Btools01/
 - 戻る操作（モーダル・Stageを1つずつ閉じる）：`js/back-nav.js`。ホーム画面に追加したときの設定：`manifest.webmanifest`・`icons/`
 - 一時メモ（画面に浮かぶ書き付け。保存・同期しない。「ノートへ」で FIELDNOTES＝メモアプリに保存できる。文字数・ファイルの読み込みと書き出し・検索と置換）：`js/temp-memo.js`・.novel の読み方 `apps/sideops-novel.js`（LIBRARIUM と共通）（`docs/core/claude_一時メモ_仕様書.md`）
 - 画面に浮かぶ戻るボタンと時計（スマホの画面でアプリを開いている間）：`js/float-ui.js`（`docs/core/claude_メインステージ_仕様書.md`）
+- RECON「TOP」タブと取引履歴のグラフ：`apps/recon-top.js`（RECONの仕様書）。確認は `top_e2e.dart`
 - RECON「反応」タブ（noteの記事一覧を貼って見比べる）：`apps/recon-reactions.js`（RECONの仕様書）。確認は `react_e2e.dart`・`rep_e2e.dart`（DONE MORE のくり返すタスクとのつなぎ）
 - メールの通知（Outlook.com）と定型文変換：`js/mail-notify.js`。通知パネルに出てくるキャラクター：`js/mascot.js`・1枚絵の動き`js/mascot-fx.js`（確認は`mascot_e2e.dart`）（どちらも `docs/core/claude_ダッシュボードパネル群_仕様書.md`）。確認は `D:\dev\40_LAB\sideops_sync_verify\mail_e2e.dart`
 - タスクパネル（DONE MORE の玄関。見るだけ・押すとその項目が開く）：`js/task-panel.js`（同じ仕様書の「タスク/ToDo」）。確認は `taskpanel_e2e.dart`

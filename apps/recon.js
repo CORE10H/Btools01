@@ -359,6 +359,7 @@
     const sMap = new Map(settingsRows.map((r) => [r.key, r.value]));
     brands = sanitizeBrands(sMap.get('brands'));
     reactions.load(rcs, sMap.get('reactSeries'));
+    top.load(sMap.get('topSeen'));
     const savedUi = sMap.get('ui');
     ui = { mask: !!(savedUi && savedUi.mask) };
     const ign = sMap.get('workSuggestIgnore');
@@ -445,6 +446,7 @@
         if (isRate) rates = next; else likes = next;
         renderFans();
         if (isRate) reactions.render();
+        top.render();
       } catch (e) {
         console.error('スキ・高評価の記録を保存できませんでした', e);
         return; // 返事をしない＝本体の箱に残る（次に開いたときにもう一度）
@@ -579,6 +581,25 @@
     putSeries: (v) => putOne(S_SETTINGS, { key: 'reactSeries', value: v }),
     changed: () => renderBackupAlert(),
     openOwner: (app, item) => openOwner(app, item),
+  });
+  // ---- TOP のタブと、取引履歴のグラフ（recon-top.js） ----
+  function openGuests() { switchTab('customers'); const b = $('pendingBlock'); if (b.tagName === 'DETAILS') b.open = true; else { const d = b.closest('details'); if (d) d.open = true; } b.scrollIntoView({ block: 'start' }); }
+  const counted = (list) => list.filter((t) => t.kind !== 'ignore');
+  const top = window.ReconTop.create({
+    $, el, yen, shiftYm, fmtYm, ymd: localYmd,
+    today: () => localYmd(new Date()),
+    txs: () => txAll, brands: () => brands, imports: () => imports, likes: () => likes, rates: () => ratesOnce(),
+    reactions: () => reactions, backup: () => backupStatus(),
+    pending: () => buildCustomerGroups(txAll).pending.length,
+    works: (list) => Array.from(buildWorkGroups(list).values()),
+    customers: (list) => Array.from(buildCustomerGroups(counted(list)).groups.values()),
+    shownName: (n) => shownName(n),
+    go: (to) => { if (to === 'guests') openGuests(); else if (to === 'backup') exportBackup(); else switchTab(to); },
+    openTx: (ym, brand) => openTxMonth(ym, brand),
+    openWorkTx: (g, fp) => openTxForWork(g, fp),
+    openWorks: (ym, brand) => { $('wBrand').value = brand; $('wPeriod').value = 'm:' + ym; switchTab('works'); },
+    monthTable: (box) => renderMonthTable(box), renderTx: () => renderTx(),
+    putSeen: (v) => putOne(S_SETTINGS, { key: 'topSeen', value: v }), toast: showToast,
   });
   // ---- ファンの画面 ----
   let fansWho = 'all'; // よくスキをくれる人：'all'＝全員／'buyer'＝購入あり／'none'＝購入なし（開き直すと全員に戻る）
@@ -1661,14 +1682,10 @@
       return;
     }
     const rows = filteredTx();
-    let sale = 0, refund = 0, net = 0;
-    rows.forEach((t) => {
-      if (t.kind === 'sale') sale += t.amount;
-      else if (t.kind === 'refund') refund += Math.abs(t.amount);
-      net += t.amount || 0;
-    });
-    const item = (label, value, cls) => { const s = el('span', cls || '', label); s.append(el('b', 'num', value)); return s; };
-    sum.append(item('件数', `${rows.length}件`), item('売上', yen(sale)), item('返金', refund ? '−' + yen(refund) : yen(0), 'is-neg'), item('差引', yen(net), 'is-net'));
+    // 絞り込みに合わせた合計とグラフ（recon-top.js）
+    const kindName = { sale: '売上だけ', refund: '返金だけ', ignore: '集計しない' }[$('fKind').value], b = brandById($('fBrand').value);
+    const caption = [b ? b.name : '全ブランド', $('fMonth').value ? fmtYm($('fMonth').value) : '全期間', kindName, $('fQuery').value.trim() ? `「${$('fQuery').value.trim()}」` : ''].filter(Boolean).join('・');
+    sum.append(top.txHero(rows, $('fMonth').value, caption, (ym) => { $('fMonth').value = ym; txShown = PAGE_SIZE; renderTx(); $('view-tx').scrollTop = 0; $('fMonth').focus({ preventScroll: true }); }));
     if (!rows.length) {
       list.append(el('div', 'hist-empty', '条件に合う取引はありません。'));
       $('txMore').style.display = 'none';
@@ -1684,19 +1701,8 @@
   }
 
   /* ===================== 描画：月別 ===================== */
-  function renderMonthly() {
-    const box = $('monthlyInner');
-    box.textContent = '';
-    if (!txAll.length) {
-      const es = el('div', 'empty-state');
-      es.append(el('div', 'big', 'まだ集計するデータがありません'), el('div', 'small', '「データ取込」タブから、noteの販売履歴CSVを読み込んでください。'));
-      const go = el('button', 'btn primary', '取込を開く');
-      go.type = 'button';
-      go.addEventListener('click', () => switchTab('import'));
-      es.append(go);
-      box.append(es);
-      return;
-    }
+  // 月 × ブランドの表（もとの「月別売上」タブ。2027-01-02 に TOP の中へ）
+  function renderMonthTable(box) {
     const byYm = new Map(); // ym → Map(brandId → {net, sales})
     const brandIds = new Set();
     txAll.forEach((t) => {
@@ -1731,13 +1737,7 @@
       link.type = 'button';
       link.title = 'この月の取引一覧を開く';
       link.addEventListener('click', () => {
-        $('fMonth').value = ym;
-        $('fBrand').value = '';
-        $('fKind').value = '';
-        $('fQuery').value = '';
-        txWorkFilter = null;
-        txShown = PAGE_SIZE;
-        switchTab('tx');
+        openTxMonth(ym, '');
       });
       th.append(link);
       tr.append(th);
@@ -1782,6 +1782,17 @@
   /* ===================== 作品別売上（作品のまとめ・ランキング） ===================== */
   // 作品の単位：ブランド＋作品名（NFKC正規化）の完全一致。表記違いは人が「まとめる」で同じ作品にする（自動ではまとめない）。
   // まとめは aliases（表記→作品）と works（作品の表示名）に持ち、取引のデータは書き換えない（解除すれば元どおり）
+  function openTxMonth(ym, brand) {
+    $('fMonth').value = ym;
+    $('fBrand').value = brand;
+    $('fKind').value = '';
+    $('fQuery').value = '';
+    txWorkFilter = null;
+    txShown = PAGE_SIZE;
+    switchTab('tx');
+    $('view-tx').scrollTop = 0;
+  }
+
   function workAliasId(brand, key) { return JSON.stringify(['work', brand, key]); }
   function workGroupOf(t) {
     const a = workAliases.get(workAliasId(t.brand, t.contentKey));
@@ -2793,7 +2804,7 @@
     renderHistory();
     renderTxFilters();
     renderTx();
-    renderMonthly();
+    top.render();
     renderWorkFilters();
     renderWorks();
     renderCustFilters();
@@ -2943,6 +2954,8 @@
   function switchTab(name) {
     tabs.forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false'));
     views.forEach((v) => v.classList.toggle('is-active', v.id === 'view-' + name));
+    top.hideTip();
+    if (name === 'top') top.render();
     if (name === 'tx') renderTx();
     if (name === 'works') renderWorks();
     if (name === 'customers') renderCustomers();
@@ -3134,6 +3147,7 @@
       console.error('RECONのデータ読み込みに失敗しました', err);
     }
     renderAll();
+    if (!txAll.length) switchTab('import'); // はじめて使うときは、取込から
     requestPersist(false);
     requestLikes();
     window.SORelease.onChange(async () => { await loadReleases(); if ($('view-works').classList.contains('is-active')) renderWorks(); }); // DONE MORE などで公開の記録が変わった
@@ -3146,7 +3160,7 @@
     if ($('confirmOverlay').classList.contains('is-open') || MODAL_IDS.some((id) => $(id).classList.contains('is-open')) || preview) { showToast('開いている画面を閉じてから、もう一度押してください', true); return; }
     if (m.item.kind === 'react') { switchTab('react'); reactions.openPaste(); } // DONE MORE の週1回のタスクから
     if (m.item.kind === 'works') switchTab('works');
-    if (m.item.kind === 'guests') { switchTab('customers'); const b = $('pendingBlock'); if (b.tagName === 'DETAILS') b.open = true; else { const d = b.closest('details'); if (d) d.open = true; } b.scrollIntoView({ block: 'start' }); }
+    if (m.item.kind === 'guests') openGuests();
   });
 
   init();

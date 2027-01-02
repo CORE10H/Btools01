@@ -266,6 +266,31 @@
   .tx-row.k-pending .tx-kind { color: var(--amber); }
   .tx-more { display: block; margin: 12px auto 0; }
 
+  /* ---- TOP・取引履歴の合計とグラフ（recon-top.js） ---- */
+  .hero { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; width: 100%; padding: 4px 0 12px; }
+  .hero-net { font-size: 38px; font-weight: 700; line-height: 1.2; color: var(--text); } .hero-net.is-neg, .hero-diff.is-neg, .hero-trio b.is-neg { color: var(--magenta); }
+  .hero-diff { color: var(--cyan); font-size: 13px; }
+  .hero-trio { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; } .hero .hero-trio b { display: block; margin: 0; font-family: var(--font-body); font-size: 16px; font-weight: 600; color: var(--text); } .hero .hero-trio b.is-neg { color: var(--magenta); }
+  .hero-more { margin-top: 10px; }
+  .hero-go { background: none; border: 0; padding: 0; color: var(--cyan); cursor: pointer; font-size: 12px; white-space: nowrap; } .hero-go:hover { text-decoration: underline; } .hero-go.is-sub { color: var(--text-dim); }
+  .ch-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 4px; } .ch-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+  .ch-leg { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-dim); } .ch-leg i { width: 9px; height: 9px; border-radius: 2px; flex: none; }
+  .ch-svg { display: block; width: 100%; height: auto; } .ch-svg text { fill: var(--text-dim); font-size: 11px; }
+  .ch-grid { stroke: var(--line-soft); } .ch-zero { stroke: var(--line); } .ch-refund { fill: var(--magenta); }
+  .ch-hit { fill: transparent; } .ch-hit:hover, .ch-hit:focus-visible { fill: rgba(var(--text-rgb), .07); } .ch-hit.is-pick { cursor: pointer; }
+  .top-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .top-todo { border: 1px solid var(--amber-dim); border-radius: 10px; margin-bottom: 18px; }
+  .top-do { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px 14px; } .top-do + .top-do { border-top: 1px solid var(--line-soft); }
+  .top-do-text { flex: 1 1 220px; } .top-do-text::before { content: '！'; color: var(--amber); margin-right: 6px; }
+  .top-cols { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 20px 32px; border-top: 1px solid var(--line-soft); padding-top: 16px; } .top-sec { min-width: 0; }
+  .top-h { display: flex; align-items: baseline; gap: 10px; font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+  .top-li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 7px 0; border-bottom: 1px solid var(--line-soft); }
+  .top-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; background: none; border: 0; padding: 0; } button.top-name { cursor: pointer; } button.top-name:hover { color: var(--cyan); }
+  .top-bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--line-soft); } .top-bar i { display: block; height: 100%; border-radius: 2px; background: var(--cyan); }
+  .top-best { padding: 4px 0 7px; border-bottom: 1px solid var(--line-soft); }
+  .top-table { margin-top: 22px; } .top-table summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
+  @media (max-width: 760px) { .hero, .top-cols { grid-template-columns: minmax(0, 1fr); gap: 14px; } .ch-svg text { font-size: 19px; } }
+
   /* ---- 月別 ---- */
   .table-wrap { overflow-x: auto; border: 1px solid var(--line-soft); }
   table.mtable { border-collapse: collapse; width: 100%; font-size: 12px; }
@@ -602,13 +627,13 @@
     <div class="bar-left">
       <span class="app-title">RECON</span>
       <nav class="tabs" role="tablist" aria-label="画面の切り替え">
-        <button class="tab" role="tab" type="button" data-tab="import" aria-selected="true"><span class="t-long">データ取込</span><span class="t-short">取込</span></button>
+        <button class="tab" role="tab" type="button" data-tab="top" aria-selected="true"><span class="t-long">TOP</span><span class="t-short">TOP</span></button>
         <button class="tab" role="tab" type="button" data-tab="tx" aria-selected="false"><span class="t-long">取引履歴</span><span class="t-short">履歴</span></button>
-        <button class="tab" role="tab" type="button" data-tab="monthly" aria-selected="false"><span class="t-long">月別売上</span><span class="t-short">月別</span></button>
         <button class="tab" role="tab" type="button" data-tab="works" aria-selected="false"><span class="t-long">作品別売上</span><span class="t-short">作品</span></button>
         <button class="tab" role="tab" type="button" data-tab="customers" aria-selected="false"><span class="t-long">顧客管理</span><span class="t-short">顧客</span></button>
         <button class="tab" role="tab" type="button" data-tab="fans" aria-selected="false"><span class="t-long">ファン</span><span class="t-short">ファン</span></button>
         <button class="tab" role="tab" type="button" data-tab="react" aria-selected="false"><span class="t-long">反応</span><span class="t-short">反応</span></button>
+        <button class="tab" role="tab" type="button" data-tab="import" aria-selected="false"><span class="t-long">データ取込</span><span class="t-short">取込</span></button>
       </nav>
     </div>
     <div class="bar-right">
@@ -629,7 +654,7 @@
 
   <main class="app-body">
     <!-- ================= 取込 ================= -->
-    <section class="view is-active" id="view-import" role="tabpanel">
+    <section class="view" id="view-import" role="tabpanel">
       <div class="view-inner">
         <button class="drop-zone" type="button" id="dropZone">
           <span class="dz-main">noteの販売履歴CSVを選ぶ</span>
@@ -758,9 +783,9 @@
       <button class="btn tx-more" type="button" id="txMore">さらに表示</button>
     </section>
 
-    <!-- ================= 月別 ================= -->
-    <section class="view" id="view-monthly" role="tabpanel">
-      <div class="view-inner" id="monthlyInner"></div>
+    <!-- ================= TOP（もとの「月別売上」。recon-top.js。2027-01-02） ================= -->
+    <section class="view is-active" id="view-top" role="tabpanel">
+      <div class="view-inner" id="topInner"></div>
     </section>
 
     <!-- ================= 作品別売上 ================= -->
@@ -1064,6 +1089,7 @@
 <script src="sideops-release.js"></script>
 <script src="sideops-buyers.js"></script>
 <script src="recon-reactions.js"></script>
+<script src="recon-top.js"></script>
 <script src="recon.js"></script>
 </body>
 </html>
