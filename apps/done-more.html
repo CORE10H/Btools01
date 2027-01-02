@@ -996,9 +996,12 @@
   function tasksOfProject(pid) { return tasks.filter((t) => t.projectId === pid).sort(byOrder); }
   function catIdOf(p) { return getCategory(p.categoryId) ? p.categoryId : UNCAT; } // 消えたカテゴリを指していたら未分類
   function projectsInCategory(cid) { return projects.filter((p) => catIdOf(p) === cid).sort(byOrder); } // 手で並べた順（なければ作った順）
-  // MANUSCRIPT の枠は、その1本を公開したとき（タスクが残っていても。タスクが済んだだけでは、まだ）。ほかは、タスクがぜんぶ済んだとき
+  // MANUSCRIPT の枠は、その1本を公開したとき（タスクが残っていても。タスクが済んだだけでは、まだ）。ほかは、残りのタスクも公開の予定もなくなったとき
+  // （タスクが0件でも、公開済みの記録があれば完了。どちらもない作りたてのカードは未完了。自動でできた完全版の枠は、予定に数えない。2027-01-02）
+  const relWaiting = (pid) => relsOf(pid).some((r) => r.status === 'plan' || r.status === 'wait');
+  const relOut = (pid) => relsOf(pid).some((r) => r.status === 'done');
   const isCard = (p) => msWorks.has(srcWork(p));
-  const isComplete = (p) => { if (outCards.has(p.id)) return true; if (isCard(p)) return false; const l = tasksOfProject(p.id); return l.length > 0 && l.every((t) => t.done); };
+  const isComplete = (p) => { if (outCards.has(p.id)) return true; if (isCard(p)) return false; const l = tasksOfProject(p.id); return l.every((t) => t.done) && (l.length > 0 || relOut(p.id)) && !relWaiting(p.id); };
   let wbFilter = lsGet(WB_FILTER_KEY) || '';
   let cardSort = lsGet(SORT_KEY) === 'deadline' ? 'deadline' : 'manual';
   let doneOpen = lsGet(DONE_OPEN_KEY) === '1';
@@ -1159,7 +1162,7 @@
     const today = todayStr();
     const dues = (isComplete(p) ? [] : undone).filter((t) => dateOf(t) >= today).sort((a, b) => dateOf(a).localeCompare(dateOf(b))).slice(0, 20).map((t) => ({ id: t.id, title: String(t.title || '').slice(0, 80), date: dateOf(t) }));
     if (pd && pd >= today && !isComplete(p)) dues.push({ id: '', title: '', date: pd });
-    return { id: p.id, name: String(p.name || '').slice(0, 80), due: byTask ? dateOf(first) : pd, taskId: next ? next.id : '', task: isCard(p) && !isComplete(p) && !pd && !first ? '締切を決めてください' : next ? String(next.title || '').slice(0, 80) : isCard(p) && !isComplete(p) && list.length ? 'タスクは済み。公開はまだ' : '',
+    return { id: p.id, name: String(p.name || '').slice(0, 80), due: byTask ? dateOf(first) : pd, taskId: next ? next.id : '', task: isCard(p) && !isComplete(p) && !pd && !first ? '締切を決めてください' : next ? String(next.title || '').slice(0, 80) : !isComplete(p) && list.length ? 'タスクは済み。公開はまだ' : '',
       done: list.length - undone.length, total: list.length, complete: isComplete(p), color: brandColor(p), order: i, img: imageKey(imageOf(p.id)), dues };
   }
   function sendPanelFeed() { if (inHost && db) toHost({ type: 'sideops:panel-feed', panel: 'tasks', feed: 'tasks', data: { projects: orderedProjects().slice(0, 500).map(panelItem) } }); }
@@ -1381,7 +1384,7 @@
         <span class="pc-bar"><i style="width:${pct}%"></i></span>
         <span class="pc-next">${next
           ? `<span class="pc-check" role="button" tabindex="0" data-quick-done="${escapeHtml(next.id)}" title="「${escapeHtml(next.title)}」を完了にする" aria-label="「${escapeHtml(next.title)}」を完了にする">✓</span><span class="nt"><b>次</b>${escapeHtml(next.title)}</span>`
-          : `<span class="nt"><b>次</b>${outCards.has(p.id) ? '公開しました' : !list.length ? 'タスクはまだありません' : isCard(p) ? 'タスクは済み。公開はまだ' : 'ぜんぶ終わりました'}</span>`}</span>
+          : `<span class="nt"><b>次</b>${outCards.has(p.id) || (complete && !list.length) ? '公開しました' : !list.length ? 'タスクはまだありません' : complete ? 'ぜんぶ終わりました' : 'タスクは済み。公開はまだ'}</span>`}</span>
         ${relChips(p.id)}
         <span class="pc-sched ${sc.cls}"><span>${escapeHtml(sc.text)}</span>${sc.rel ? `<span class="rel">${escapeHtml(sc.rel)}</span>` : ''}</span>
       </span>
@@ -1792,15 +1795,17 @@
     }).catch((e) => { console.error(e); showToast('公開の記録を開けませんでした', true); });
   }
   async function relDone(kind, w) {
+    const before = getProject(projOfRel(w)), wasDone = !!before && isComplete(before); // 公開したことで完了済みへ移ったら、お知らせで言う
     await loadReleases(); const made = await loadWorks();
     const t = taskOfRel(w);
     if (kind === 'published' && t && !t.done) { const x = await setTaskDone(t.id, true); if (x) await planApply(x); }
     if (kind === 'removed' && t && t.pub) { delete t.pub; t.updatedAt = Date.now(); try { await putOne(S.task, t); } catch (e) { console.error(e); } }
     renderAll();
     if (isOpen(relOverlay)) renderRelList();
-    const next = releases.find((x) => x.status !== 'done');
+    const next = releases.find((x) => x.status !== 'done'), after = getProject(projOfRel(w));
+    const moved = after && isComplete(after) && !(wasDone && before.id === after.id) ? `　「${after.name}」は完了済みへ移しました` : '';
     showToast((made.length && kind !== 'published' ? madeText(made) + '　' : '') + { added: '公開の予定に入れました', saved: '保存しました', removed: '公開の記録を消しました', reverted: `公開前に戻しました。${SR.isNote(w) ? 'note の記事' : '公開したページ'}は公開されたままです`,
-      published: `${md(w.date)}の公開にしました。おめでとうございます！${made.length ? `　次の「${made[0].name}」の枠を作りました。締切を決めてください` : next ? `　次は「${SR.fullTitle(next)}」（${next.date ? md(next.date) : Number(next.ym.slice(5)) + '月'}）` : ''}` }[kind]);
+      published: `${md(w.date)}の公開にしました。おめでとうございます！${moved}${made.length ? `　次の「${made[0].name}」の枠を作りました。締切を決めてください` : next ? `　次は「${SR.fullTitle(next)}」（${next.date ? md(next.date) : Number(next.ym.slice(5)) + '月'}）` : ''}` }[kind]);
   }
   // MANUSCRIPT などで「公開した」になった記録のタスクを、完了にそろえる。タスクの方を後から直していれば、触らない（完了を外したのに、また完了にしない）
   async function settleTasks() {
