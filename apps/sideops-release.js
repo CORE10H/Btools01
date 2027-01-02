@@ -10,7 +10,7 @@
    - 本体（INTEL・タスクパネル）へ送るのは、月ごとの合計と、まだ公開していない作品の名前・公開日・値段だけ */
 (function (g) {
   'use strict';
-  const PLANS = ['ライト', 'スタンダード', 'プレミアム'], LEVELS = ['全プラン', 'スタンダード以上', 'プレミアムだけ', '会員は対象外'], OPEN = 3, NOTE = 'note';
+  const PLANS = ['ライト', 'スタンダード', 'プレミアム'], LEVELS = ['全プラン', 'スタンダード以上', 'プレミアムだけ', '無料公開分（見返りに数えない）'], OPEN = 3, NOTE = 'note';
   const T = (id, name, note, price, sale, saleDays, value, level, color, follow) => ({ id, name, note, price, sale, saleDays, value, level, color, follow: !!follow });
   const TYPES = [
     T('t1', '単話', '初週半額', 300, 150, 7, 150, 2, '#ff8fa3'),
@@ -40,7 +40,7 @@
   const placeOf = (w) => w.to || NOTE;
   const isNote = (w) => placeOf(w) === NOTE;
   const isFree = (w) => w.typeId === 'free';
-  // 会員の見返りになる記録か（2027-01-02）。無料公開（前に足した分は level が 0 のまま）と「会員は対象外」は、公開計画の棚にも見返りにも入れない
+  // 会員の見返りになる記録か（2027-01-02）。無料公開分は、会員でなくても読めるので見返りにならない。型が無料公開のもの（前に足した分は level が 0 のまま）と level 3 が当たり、公開計画の棚にも見返りにも入れない
   const forMember = (w) => isNote(w) && !isFree(w) && w.level < OPEN;
   const fullTitle = (w) => w.title + (w.sub ? '　' + w.sub : '');
   const whenOf = (w) => w.date || monthEnd(w.ym);
@@ -250,9 +250,9 @@
   // note の設定で確かめること（ほかの場所は、共通の2つ）
   function checksOf(w) {
     if (!isNote(w)) return [['値段を確かめた', w.price ? `${yen(w.price)}円` : '無料'], ['タグと紹介文を入れた', '']];
-    if (isFree(w) || (!forMember(w) && !w.price)) return [['無料で最後まで読めるようにした', '有料ラインを入れていない'], ['タグを入れた', '']];
+    if (!forMember(w)) return [['無料で最後まで読めるようにした', '有料ラインを入れていない'], ['タグを入れた', '']];
     const yes = PLANS.slice(w.level).map((x) => `「${x}」`).join(''), no = PLANS.slice(0, w.level).map((x) => `「${x}」`).join('');
-    return [w.price ? [`値段を ${yen(w.price)}円 にした`, w.sale ? `${w.saleDays}日間だけ ${yen(w.sale)}円。終わる日も入れる` : '値引きなし'] : ['単品では売らない設定にした', '会員専用の記事'], !forMember(w) ? ['読めるプランは、どれも入れていない', '会員は対象外の記事', 1] : [`読めるプランに${yes}を入れた`, w.price ? 'ここを忘れると、いちばん大事な人に単品を買わせてしまいます' : '', 1], forMember(w) && no && [`${no}は入れていない`, ''], forMember(w) && ['「エグゼクティブ」は入れていない', 'プレミアムをやめた後も読めてしまうのを防ぎます'], w.price && ['有料ラインの位置を見た', '']].filter(Boolean);
+    return [w.price ? [`値段を ${yen(w.price)}円 にした`, w.sale ? `${w.saleDays}日間だけ ${yen(w.sale)}円。終わる日も入れる` : '値引きなし'] : ['単品では売らない設定にした', '会員専用の記事'], [`読めるプランに${yes}を入れた`, w.price ? 'ここを忘れると、いちばん大事な人に単品を買わせてしまいます' : '', 1], no && [`${no}は入れていない`, ''], ['「エグゼクティブ」は入れていない', 'プレミアムをやめた後も読めてしまうのを防ぎます'], w.price && ['有料ラインの位置を見た', '']].filter(Boolean);
   }
   const intOf = (el, label, max = 1000000) => { const n = Number(el.value || 0); if (!Number.isInteger(n) || n < 0 || n > max) throw bad(`${label}を確かめてください`); return n; };
   const num = (v) => input(v, { type: 'number', min: 0, step: 10, inputMode: 'numeric' });
@@ -299,7 +299,7 @@
       body.append(h('div', { class: 'sor-two' }, field(done ? '公開した日' : '予定日（決まっていれば）', E.date), field(done ? '公開した月' : '公開する月', E.ym)));
     } else body.append(h('div', { class: 'sor-f' }, h('span', {}, '予定日'), h('div', { class: 'sor-val' }, w.date ? w.date.replace(/-/g, '/') : '日は未定', taskTag())));
     E.price = num(w.price); E.sale = num(w.sale); E.days = num(w.saleDays); E.value = num(w.value); E.level = sel(LEVELS.map((x, i) => [String(i), x]), String(isNote(w) && isFree(w) ? OPEN : w.level));
-    const levelF = field('読めるプラン（会員向けでない記事は「会員は対象外」）', E.level); body.append(levelF); // 畳むと見落とすので、外に出す（2027-01-02）
+    const levelF = field('読めるプラン（だれでも読める記事は「無料公開分」）', E.level); body.append(levelF); // 畳むと見落とすので、外に出す（2027-01-02）
     const noteOnly = h('div', { class: 'sor-two' }, field('見返りの額', E.value)), sumLine = h('summary', {}), money = h('details', { class: 'sor-d' }, sumLine, h('div', { class: 'sor-two' }, field('値段（0＝単品では売らない）', E.price), field('セールの値段（0＝なし）', E.sale), field('セールの日数', E.days)), noteOnly);
     body.append(money);
     E.url = input(w.url, { type: 'url', maxLength: 2000, placeholder: 'https://', inputMode: 'url' });
@@ -310,7 +310,7 @@
       if (E.title) { n.title = E.title.value.trim(); n.sub = E.sub.value.trim(); } if (!n.title) throw bad('作品名を入れてください');
       if (E.proj && !task) n.projectId = E.proj.value;
       if (note) { const t = cfg.types.find((x) => x.id === E.type.value); if (t && t.id !== w.typeId) Object.assign(n, { typeId: t.id, kind: t.name, color: t.color }); } else Object.assign(n, { ...PLAIN });
-      Object.assign(n, { price: intOf(E.price, '値段'), sale: intOf(E.sale, 'セールの値段'), saleDays: intOf(E.days, 'セールの日数', 365), value: note ? intOf(E.value, '見返りの額') : 0, level: note ? Number(E.level.value) : 0 }); if (note && isFree(n)) n.level = OPEN; if (note && !forMember(n)) n.value = 0;
+      Object.assign(n, { price: intOf(E.price, '値段'), sale: intOf(E.sale, 'セールの値段'), saleDays: intOf(E.days, 'セールの日数', 365), value: note ? intOf(E.value, '見返りの額') : 0, level: note ? Number(E.level.value) : 0 }); if (note && isFree(n)) n.level = OPEN; if (note && !forMember(n)) Object.assign(n, { price: 0, sale: 0, saleDays: 0, value: 0 }); // 無料公開分に値段と見返りはない
       if (n.sale && (n.sale >= n.price || !n.saleDays)) throw bad('セールの値段は値段より安く、日数は1日以上にしてください');
       if (E.date) { if (E.date.value && !isDate(E.date.value)) throw bad('日付を確かめてください'); if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(E.ym.value)) throw bad('公開する月を確かめてください'); if (E.date.value && E.date.value.slice(0, 7) !== E.ym.value) throw bad('日付と月が合っていません'); n.date = E.date.value; n.ym = E.ym.value; }
       n.url = E.url.value.trim(); if (n.url && !/^https?:\/\/\S+$/.test(n.url)) throw bad('URL は https:// から入れてください');
@@ -321,8 +321,8 @@
     function sync(fill) {
       const note = place() === NOTE, t = cfg.types.find((x) => x.id === E.type.value); E.toNew.hidden = E.to.value !== '*'; typeF.hidden = !note; levelF.hidden = !note;
       if (fill && note && t) { E.price.value = t.price; E.sale.value = t.sale; E.days.value = t.saleDays; E.value.value = t.value; E.level.value = String(t.level); }
-      E.level.disabled = E.type.value === 'free'; if (note && E.level.disabled) E.level.value = String(OPEN); noteOnly.hidden = !note || Number(E.level.value) >= OPEN;
-      let line = '値段と見返り'; try { const n = collect(); line = `${priceText(n)}${!note ? '' : forMember(n) ? `・${LEVELS[n.level]}・見返り ${yen(n.value)}円分` : '・会員は対象外（公開計画には載りません）'}`; } catch { /* 入れている途中 */ } sumLine.textContent = line; paintChecks();
+      E.level.disabled = E.type.value === 'free'; if (note && E.level.disabled) E.level.value = String(OPEN); money.hidden = note && Number(E.level.value) >= OPEN;
+      let line = '値段と見返り'; try { const n = collect(); line = `${priceText(n)}${!note ? '' : forMember(n) ? `・${LEVELS[n.level]}・見返り ${yen(n.value)}円分` : '分（見返りに数えません）'}`; } catch { /* 入れている途中 */ } sumLine.textContent = line; paintChecks();
     }
 
     /* 公開先に貼るもの（2026-12-30）：タグや紹介文を取りに、この窓を閉じなくてよいように、設定の確認のすぐ上に置く */
@@ -364,7 +364,7 @@
       body.append(isNew ? h('details', { class: 'sor-d', open: !!opts.publish }, h('summary', {}, 'もう公開した'), now) : h('div', {}, h('div', { class: 'sor-sec' }, '公開したら'), now));
       now.append(h('div', { style: 'text-align:right' }, pub));
     }
-    E.to.addEventListener('change', () => { sync(true); if (E.to.value === '*') E.toNew.focus(); }); E.type.addEventListener('change', () => sync(true)); E.level.addEventListener('change', () => { const t = cfg.types.find((x) => x.id === E.type.value); if (Number(E.level.value) < OPEN && !Number(E.value.value) && t) E.value.value = t.value; sync(); }); /* 会員向けに戻したら、見返りの額も型の値に戻す */ E.toNew.addEventListener('input', () => sync()); money.addEventListener('input', () => sync()); sync();
+    E.to.addEventListener('change', () => { sync(true); if (E.to.value === '*') E.toNew.focus(); }); E.type.addEventListener('change', () => sync(true)); E.level.addEventListener('change', () => { const t = cfg.types.find((x) => x.id === E.type.value); if (Number(E.level.value) < OPEN && w.level >= OPEN && !Number(E.price.value) && !Number(E.value.value) && t) { E.price.value = t.price; E.sale.value = t.sale; E.days.value = t.saleDays; E.value.value = t.value; } sync(); }); /* 無料公開分をやめたら、値段と見返りを型の値に戻す */ E.toNew.addEventListener('input', () => sync()); money.addEventListener('input', () => sync()); sync();
 
     const foot = [
       !isNew && app === 'donemore' && Object.assign(button2('消す', done ? '公開の記録が消えます。もう一度押すと消えます' : slot ? 'もう一度押すと、完全版の枠ごと消えます' : 'もう一度押すと消えます', async () => { await remove(w.id); await finish('removed', w); }), { className: 'btn danger sor-left' }),

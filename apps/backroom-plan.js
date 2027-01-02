@@ -2,7 +2,7 @@
    - 公開の記録の持ち主は DONE MORE（apps/sideops-release.js）、売上と作品の結びつけの持ち主は RECON。ここでは直せない。直すときは札（DONE MORE ›・RECON ›）から持ち主の画面へ行く
    - ここが持ち主なのは「note の売り方の決まり」（型・会費・目標）だけ
    - 見返り（倍）＝ その月に、そのプランで読めるものの見返りの額の合計 ÷ 会費
-   - note の記録だけを出すで、会員が読めるものだけを出す（ほかの場所の記録・無料公開・「会員は対象外」は DONE MORE の「公開の記録」で見る） */
+   - note の記録だけを出すで、会員が読めるものだけを出す（ほかの場所の記録・見返りにならない無料公開分は DONE MORE の「公開の記録」で見る） */
 (function (g) {
   'use strict';
   const S = g.SORelease, { PLANS, LEVELS, FIXED, shiftYm, monthEnd, sums, linksOf, fullTitle, whenOf, byDate, priceText, squash } = S;
@@ -27,7 +27,7 @@
       const L = new Set(linksOf(w, R.workNames, R.relMap)); if (!L.size) return null;
       const tx = R.txs.filter((x) => L.has(x.content)), who = new Map();
       tx.forEach((x) => { const e = who.get(x.gid) || { name: x.name, n: 0, premium: '' }; e.n++; if (x.premium && !e.premium) e.premium = `${x.date} に購入／${x.premium}`; who.set(x.gid, e); });
-      return { n: tx.length, yen: tx.reduce((s, x) => s + x.amount, 0), who: Array.from(who.values()), premium: S.forMember(w) ? Array.from(who.values()).filter((x) => x.premium).length : 0 }; // 会員は対象外の記事は、プレミアムの人が買って当たり前
+      return { n: tx.length, yen: tx.reduce((s, x) => s + x.amount, 0), who: Array.from(who.values()), premium: Array.from(who.values()).filter((x) => x.premium).length };
     }
     const nameText = (e) => e.name + (e.n > 1 ? `×${e.n}` : '');
     function salesLine(w) {
@@ -80,7 +80,7 @@
       const cur = today().slice(0, 7), next = shiftYm(cur, 1), ms = Array.from(new Set([...works.map((w) => w.ym), shiftYm(cur, -1), shiftYm(cur, 2)])).sort(); // 作品がなくても、前月と翌々月は開けるようにしておく
       return [h('section', { class: 'card plCard' }, h('div', { class: 'plTop' }, h('h2', {}, '公開計画'), h('div', { class: 'acts' }, btn('型・会費を変える', typesForm), toRelease())),
         h('p', { class: 'hint' }, '見るだけの画面です。作品を足す・直す・「公開した」は DONE MORE の「公開の記録」でします。'),
-        notes.length > works.length ? h('p', { class: 'hint' }, `会員向けでない note の記事 ${notes.length - works.length}件は、ここには載せていません（DONE MORE の「公開の記録」で見られます）。`) : null,
+        notes.length > works.length ? h('p', { class: 'hint' }, `無料公開分 ${notes.length - works.length}件は、だれでも読めてプランの見返りにならないので、ここには載せていません（DONE MORE の「公開の記録」で見られます）。`) : null,
         shortage(cur), shortage(next),
         h('div', { class: 'plLegend' }, ...cfg.types.map((t) => h('span', {}, h('i', { style: `background:${t.color}` }), t.name))),
         ...(narrow.matches ? [fold('past', '前月以前', ms.filter((m) => m < cur)), shelf([cur, next]), fold('future', '翌々月以降', ms.filter((m) => m > next))] : strip(Array.from(new Set([...ms, cur, next])).sort())))];
@@ -88,7 +88,7 @@
     /* ---- 1つの作品：見るだけ。直すときは札から ---- */
     function workForm(id) {
       const w = notes.find((x) => x.id === id); if (!w) { toast('その作品は見つかりませんでした'); return; }
-      const done = w.status === 'done', out = [h('p', { class: 'hint' }, `${w.date ? `${w.date}` : mn(w.ym) + '（日は未定）'}・${w.kind}・${priceText(w)}・${S.forMember(w) ? `${LEVELS[w.level]}・見返り ${yen(w.value)}円分` : '会員は対象外'}`)];
+      const done = w.status === 'done', out = [h('p', { class: 'hint' }, `${w.date ? `${w.date}` : mn(w.ym) + '（日は未定）'}・${w.kind}・${priceText(w)}・${S.forMember(w) ? `${LEVELS[w.level]}・見返り ${yen(w.value)}円分` : '無料公開分（見返りに数えません）'}`)];
       const row = (text, t) => h('div', { class: 'plOwn' }, h('span', {}, text), t);
       if (done) {
         const R = ctx.recon(), s = salesOf(w);
@@ -116,7 +116,8 @@
       cfg.types.forEach(add); const body = h('div', {}, h('div', { class: 'field' }, h('span', {}, '会費と目標（目標：会費の何倍ぶんを用意するか）'), h('div', { class: 'plFees' }, ...[2, 1, 0].map((p) => h('div', {}, h('b', { style: `color:${PCOL[p]}` }, PLANS[p]), field('会費（円）', fees[p]), field('目標（倍）', goals[p]))))), list);
       body.addEventListener('input', () => { touched = true; });
       modal('note の売り方の決まり（型・会費・目標）', [h('p', { class: 'hint' }, '変えた値は、これから足す公開の記録だけに使います。もう足した記録の値段や見返りは変わりません（会費と目標は、すべての月に効きます）。'), body, btn('＋ 型を足す', () => { const f = add({ id: uid('t'), name: '', note: '', price: 300, sale: 0, saleDays: 0, value: null, level: 2, color: COLORS[rows.length % COLORS.length] }); touched = true; f.n.focus(); })], btn('保存', async () => {
-        const types = rows.map((f) => { const name = f.n.value.trim(); if (!name) throw new Error('名前のない型があります'); const o = { ...f.t, name, note: f.note.value.trim(), price: intOf(f.p, `${name}の値段`), sale: intOf(f.s, `${name}のセールの値段`), saleDays: intOf(f.d, `${name}のセールの日数`, 365), level: Number(f.l.value), follow: !FIXED.includes(f.t.id) && f.fo.box.checked }; if (o.sale && (o.sale >= o.price || !o.saleDays)) throw new Error(`${name}：セールの値段は値段より安く、日数は1日以上にしてください`); o.value = f.v.value === '' ? o.sale || o.price : intOf(f.v, `${name}の見返りの額`); return o; });
+        const types = rows.map((f) => { const name = f.n.value.trim(); if (!name) throw new Error('名前のない型があります'); const o = { ...f.t, name, note: f.note.value.trim(), price: intOf(f.p, `${name}の値段`), sale: intOf(f.s, `${name}のセールの値段`), saleDays: intOf(f.d, `${name}のセールの日数`, 365), level: Number(f.l.value), follow: !FIXED.includes(f.t.id) && f.fo.box.checked }; if (o.sale && (o.sale >= o.price || !o.saleDays)) throw new Error(`${name}：セールの値段は値段より安く、日数は1日以上にしてください`); if (o.level === 3) Object.assign(o, { price: 0, sale: 0, saleDays: 0 }); // 無料公開分に値段はない
+          o.value = o.level === 3 ? 0 : f.v.value === '' ? o.sale || o.price : intOf(f.v, `${name}の見返りの額`); return o; });
         const fe = fees.map((x, i) => { const n = intOf(x, PLANS[i] + 'の会費'); if (!n) throw new Error('会費を入れてください'); return n; }), go = goals.map((x) => { const n = Number(x.value); if (!(n >= 0.1 && n <= 100)) throw new Error('目標は0.1〜100で入れてください'); return n; });
         await S.saveCfg({ types, fees: fe, goals: go }); setGuard(null); closeM(); await ctx.refresh(); toast('保存しました');
       }, 'primary')); setGuard(() => touched);
