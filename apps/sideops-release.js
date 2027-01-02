@@ -10,7 +10,7 @@
    - 本体（INTEL・タスクパネル）へ送るのは、月ごとの合計と、まだ公開していない作品の名前・公開日・値段だけ */
 (function (g) {
   'use strict';
-  const PLANS = ['ライト', 'スタンダード', 'プレミアム'], LEVELS = ['全プラン', 'スタンダード以上', 'プレミアムだけ'], NOTE = 'note';
+  const PLANS = ['ライト', 'スタンダード', 'プレミアム'], LEVELS = ['全プラン', 'スタンダード以上', 'プレミアムだけ', '会員は対象外'], OPEN = 3, NOTE = 'note';
   const T = (id, name, note, price, sale, saleDays, value, level, color, follow) => ({ id, name, note, price, sale, saleDays, value, level, color, follow: !!follow });
   const TYPES = [
     T('t1', '単話', '初週半額', 300, 150, 7, 150, 2, '#ff8fa3'),
@@ -25,7 +25,7 @@
     T('t10', '漫画', '1ページもの', 0, 0, 0, 100, 0, '#e58fe0'),
     T('t11', '素材閲覧', '画像や楽曲', 0, 0, 0, 100, 0, '#93a1ad'),
     T('full', '完全版', '単話＋完全版の続き', 0, 0, 0, 300, 1, '#8fd0a0'),
-    T('free', '無料公開', 'だれでも読める', 0, 0, 0, 0, 0, '#c9d3da'),
+    T('free', '無料公開', 'だれでも読める', 0, 0, 0, 0, OPEN, '#c9d3da'),
   ];
   const FIXED = ['full', 'free']; // 消せない型（自動で使う）
   const DEF = { types: TYPES, fees: [150, 540, 1150], goals: [1, 1, 2] };
@@ -40,15 +40,17 @@
   const placeOf = (w) => w.to || NOTE;
   const isNote = (w) => placeOf(w) === NOTE;
   const isFree = (w) => w.typeId === 'free';
+  // 会員の見返りになる記録か（2027-01-02）。無料公開（前に足した分は level が 0 のまま）と「会員は対象外」は、公開計画の棚にも見返りにも入れない
+  const forMember = (w) => isNote(w) && !isFree(w) && w.level < OPEN;
   const fullTitle = (w) => w.title + (w.sub ? '　' + w.sub : '');
   const whenOf = (w) => w.date || monthEnd(w.ym);
   const byDate = (a, b) => (whenOf(a) < whenOf(b) ? -1 : whenOf(a) > whenOf(b) ? 1 : (a.createdAt || 0) - (b.createdAt || 0));
-  const priceText = (w) => (w.price ? `${yen(w.price)}円${w.sale ? `（${w.saleDays}日間 ${yen(w.sale)}円）` : ''}` : isFree(w) || !isNote(w) ? '無料' : '会員専用');
+  const priceText = (w) => (w.price ? `${yen(w.price)}円${w.sale ? `（${w.saleDays}日間 ${yen(w.sale)}円）` : ''}` : forMember(w) ? '会員専用' : '無料');
   // 札に出す短い文：「✓ 12/10」「予定 1/15」「1月ごろ」「公開の確認待ち」
   const stateText = (w, today) => (w.status === 'done' ? '✓ ' + (w.date ? md(w.date) : mn(w.ym)) : w.status === 'wait' ? '公開の確認待ち' : whenOf(w) < (today || localToday()) ? `予定日を過ぎています（${w.date ? md(w.date) : mn(w.ym)}）` : w.date ? '予定 ' + md(w.date) : mn(w.ym) + 'ごろ');
   // その月・そのプランの見返り（note だけ）。done：公開済みだけ、all：予定と枠も入れて
   function sums(works, cfg, ym) {
-    return [0, 1, 2].map((p) => { const a = works.filter((w) => isNote(w) && w.ym === ym && w.level <= p), s = (l) => l.reduce((x, w) => x + w.value, 0); return { fee: cfg.fees[p], goal: cfg.goals[p], done: s(a.filter((w) => w.status === 'done')), all: s(a) }; });
+    return [0, 1, 2].map((p) => { const a = works.filter((w) => forMember(w) && w.ym === ym && w.level <= p), s = (l) => l.reduce((x, w) => x + w.value, 0); return { fee: cfg.fees[p], goal: cfg.goals[p], done: s(a.filter((w) => w.status === 'done')), all: s(a) }; });
   }
   // DONE MORE のタスクが完了になり、公開の確認を待っている記録（status: 'wait'）は、確認が済むまで「公開済み」に数えない
   function feedOf(works, cfg, today) {
@@ -77,6 +79,7 @@
     const [works, st] = await Promise.all([req(db.transaction('works').objectStore('works').getAll()), req(db.transaction('settings').objectStore('settings').get('main'))]);
     const cfg = { ...DEF, ...(st ? st.value : {}) };
     FIXED.forEach((id) => { if (!cfg.types.some((t) => t.id === id)) cfg.types = cfg.types.concat(TYPES.find((t) => t.id === id)); });
+    cfg.types = cfg.types.map((t) => (t.id === 'free' ? { ...t, value: 0, level: OPEN } : t)); // 前に保存した決まりでは、無料公開が「全プラン」になっている
     return { works, cfg };
   }
   // まだ1件も記録のない端末では、空の DB を作らない
@@ -247,9 +250,9 @@
   // note の設定で確かめること（ほかの場所は、共通の2つ）
   function checksOf(w) {
     if (!isNote(w)) return [['値段を確かめた', w.price ? `${yen(w.price)}円` : '無料'], ['タグと紹介文を入れた', '']];
-    if (isFree(w)) return [['無料で最後まで読めるようにした', '有料ラインを入れていない'], ['タグを入れた', '']];
+    if (isFree(w) || (!forMember(w) && !w.price)) return [['無料で最後まで読めるようにした', '有料ラインを入れていない'], ['タグを入れた', '']];
     const yes = PLANS.slice(w.level).map((x) => `「${x}」`).join(''), no = PLANS.slice(0, w.level).map((x) => `「${x}」`).join('');
-    return [w.price ? [`値段を ${yen(w.price)}円 にした`, w.sale ? `${w.saleDays}日間だけ ${yen(w.sale)}円。終わる日も入れる` : '値引きなし'] : ['単品では売らない設定にした', '会員専用の記事'], [`読めるプランに${yes}を入れた`, w.price ? 'ここを忘れると、いちばん大事な人に単品を買わせてしまいます' : '', 1], no && [`${no}は入れていない`, ''], ['「エグゼクティブ」は入れていない', 'プレミアムをやめた後も読めてしまうのを防ぎます'], w.price && ['有料ラインの位置を見た', '']].filter(Boolean);
+    return [w.price ? [`値段を ${yen(w.price)}円 にした`, w.sale ? `${w.saleDays}日間だけ ${yen(w.sale)}円。終わる日も入れる` : '値引きなし'] : ['単品では売らない設定にした', '会員専用の記事'], !forMember(w) ? ['読めるプランは、どれも入れていない', '会員は対象外の記事', 1] : [`読めるプランに${yes}を入れた`, w.price ? 'ここを忘れると、いちばん大事な人に単品を買わせてしまいます' : '', 1], forMember(w) && no && [`${no}は入れていない`, ''], forMember(w) && ['「エグゼクティブ」は入れていない', 'プレミアムをやめた後も読めてしまうのを防ぎます'], w.price && ['有料ラインの位置を見た', '']].filter(Boolean);
   }
   const intOf = (el, label, max = 1000000) => { const n = Number(el.value || 0); if (!Number.isInteger(n) || n < 0 || n > max) throw bad(`${label}を確かめてください`); return n; };
   const num = (v) => input(v, { type: 'number', min: 0, step: 10, inputMode: 'numeric' });
@@ -295,8 +298,9 @@
       E.date = input(w.date, { type: 'date' }); E.ym = input(w.ym, { type: 'month' }); E.date.addEventListener('change', () => { if (isDate(E.date.value)) E.ym.value = E.date.value.slice(0, 7); });
       body.append(h('div', { class: 'sor-two' }, field(done ? '公開した日' : '予定日（決まっていれば）', E.date), field(done ? '公開した月' : '公開する月', E.ym)));
     } else body.append(h('div', { class: 'sor-f' }, h('span', {}, '予定日'), h('div', { class: 'sor-val' }, w.date ? w.date.replace(/-/g, '/') : '日は未定', taskTag())));
-    E.price = num(w.price); E.sale = num(w.sale); E.days = num(w.saleDays); E.value = num(w.value); E.level = sel(LEVELS.map((x, i) => [String(i), x]), String(w.level));
-    const noteOnly = h('div', { class: 'sor-two' }, field('見返りの額', E.value), field('読めるプラン', E.level)), sumLine = h('summary', {}), money = h('details', { class: 'sor-d' }, sumLine, h('div', { class: 'sor-two' }, field('値段（0＝単品では売らない）', E.price), field('セールの値段（0＝なし）', E.sale), field('セールの日数', E.days)), noteOnly);
+    E.price = num(w.price); E.sale = num(w.sale); E.days = num(w.saleDays); E.value = num(w.value); E.level = sel(LEVELS.map((x, i) => [String(i), x]), String(isNote(w) && isFree(w) ? OPEN : w.level));
+    const levelF = field('読めるプラン（会員向けでない記事は「会員は対象外」）', E.level); body.append(levelF); // 畳むと見落とすので、外に出す（2027-01-02）
+    const noteOnly = h('div', { class: 'sor-two' }, field('見返りの額', E.value)), sumLine = h('summary', {}), money = h('details', { class: 'sor-d' }, sumLine, h('div', { class: 'sor-two' }, field('値段（0＝単品では売らない）', E.price), field('セールの値段（0＝なし）', E.sale), field('セールの日数', E.days)), noteOnly);
     body.append(money);
     E.url = input(w.url, { type: 'url', maxLength: 2000, placeholder: 'https://', inputMode: 'url' });
     // 画面の値を1つの記録にする（確かめてから）
@@ -306,7 +310,7 @@
       if (E.title) { n.title = E.title.value.trim(); n.sub = E.sub.value.trim(); } if (!n.title) throw bad('作品名を入れてください');
       if (E.proj && !task) n.projectId = E.proj.value;
       if (note) { const t = cfg.types.find((x) => x.id === E.type.value); if (t && t.id !== w.typeId) Object.assign(n, { typeId: t.id, kind: t.name, color: t.color }); } else Object.assign(n, { ...PLAIN });
-      Object.assign(n, { price: intOf(E.price, '値段'), sale: intOf(E.sale, 'セールの値段'), saleDays: intOf(E.days, 'セールの日数', 365), value: note ? intOf(E.value, '見返りの額') : 0, level: note ? Number(E.level.value) : 0 });
+      Object.assign(n, { price: intOf(E.price, '値段'), sale: intOf(E.sale, 'セールの値段'), saleDays: intOf(E.days, 'セールの日数', 365), value: note ? intOf(E.value, '見返りの額') : 0, level: note ? Number(E.level.value) : 0 }); if (note && isFree(n)) n.level = OPEN; if (note && !forMember(n)) n.value = 0;
       if (n.sale && (n.sale >= n.price || !n.saleDays)) throw bad('セールの値段は値段より安く、日数は1日以上にしてください');
       if (E.date) { if (E.date.value && !isDate(E.date.value)) throw bad('日付を確かめてください'); if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(E.ym.value)) throw bad('公開する月を確かめてください'); if (E.date.value && E.date.value.slice(0, 7) !== E.ym.value) throw bad('日付と月が合っていません'); n.date = E.date.value; n.ym = E.ym.value; }
       n.url = E.url.value.trim(); if (n.url && !/^https?:\/\/\S+$/.test(n.url)) throw bad('URL は https:// から入れてください');
@@ -315,9 +319,10 @@
     }
     // 型・場所を変えたら、値段などの初めの値も変える（自分で直した後は、押し直したときだけ）
     function sync(fill) {
-      const note = place() === NOTE, t = cfg.types.find((x) => x.id === E.type.value); E.toNew.hidden = E.to.value !== '*'; typeF.hidden = !note; noteOnly.hidden = !note;
+      const note = place() === NOTE, t = cfg.types.find((x) => x.id === E.type.value); E.toNew.hidden = E.to.value !== '*'; typeF.hidden = !note; levelF.hidden = !note;
       if (fill && note && t) { E.price.value = t.price; E.sale.value = t.sale; E.days.value = t.saleDays; E.value.value = t.value; E.level.value = String(t.level); }
-      let line = '値段と見返り'; try { const n = collect(); line = `${priceText(n)}${note ? `・${LEVELS[n.level]}・見返り ${yen(n.value)}円分` : ''}`; } catch { /* 入れている途中 */ } sumLine.textContent = line; paintChecks();
+      E.level.disabled = E.type.value === 'free'; if (note && E.level.disabled) E.level.value = String(OPEN); noteOnly.hidden = !note || Number(E.level.value) >= OPEN;
+      let line = '値段と見返り'; try { const n = collect(); line = `${priceText(n)}${!note ? '' : forMember(n) ? `・${LEVELS[n.level]}・見返り ${yen(n.value)}円分` : '・会員は対象外（公開計画には載りません）'}`; } catch { /* 入れている途中 */ } sumLine.textContent = line; paintChecks();
     }
 
     /* 公開先に貼るもの（2026-12-30）：タグや紹介文を取りに、この窓を閉じなくてよいように、設定の確認のすぐ上に置く */
@@ -359,7 +364,7 @@
       body.append(isNew ? h('details', { class: 'sor-d', open: !!opts.publish }, h('summary', {}, 'もう公開した'), now) : h('div', {}, h('div', { class: 'sor-sec' }, '公開したら'), now));
       now.append(h('div', { style: 'text-align:right' }, pub));
     }
-    E.to.addEventListener('change', () => { sync(true); if (E.to.value === '*') E.toNew.focus(); }); E.type.addEventListener('change', () => sync(true)); E.toNew.addEventListener('input', () => sync()); money.addEventListener('input', () => sync()); sync();
+    E.to.addEventListener('change', () => { sync(true); if (E.to.value === '*') E.toNew.focus(); }); E.type.addEventListener('change', () => sync(true)); E.level.addEventListener('change', () => { const t = cfg.types.find((x) => x.id === E.type.value); if (Number(E.level.value) < OPEN && !Number(E.value.value) && t) E.value.value = t.value; sync(); }); /* 会員向けに戻したら、見返りの額も型の値に戻す */ E.toNew.addEventListener('input', () => sync()); money.addEventListener('input', () => sync()); sync();
 
     const foot = [
       !isNew && app === 'donemore' && Object.assign(button2('消す', done ? '公開の記録が消えます。もう一度押すと消えます' : slot ? 'もう一度押すと、完全版の枠ごと消えます' : 'もう一度押すと消えます', async () => { await remove(w.id); await finish('removed', w); }), { className: 'btn danger sor-left' }),
@@ -387,5 +392,5 @@
     show('RECON の売上から足す', '公開済みの記録として入れます', [h('p', { class: 'sor-hint' }, '売れたことのある作品だけが出ます。公開した日は最初に売れた日、値段は売れた中でいちばん高い額を、仮に入れます。違うときは、入れた後に直せます。'), old, box, n], [go], () => picks.size > 0); fill(); count();
   }
 
-  g.SORelease = { PLANS, LEVELS, TYPES, FIXED, DEF, NOTE, read, write, saveCfg, remove, bind, unbind, pushTitles, peek, exists, onChange, send, panelOnly, link, sums, feedOf, linksOf, shiftYm, monthEnd, squash, placeOf, isNote, isFree, fullTitle, whenOf, byDate, priceText, stateText, isDate, tag, openForm, openBulk, closeTop: () => closeForm(), isOpen };
+  g.SORelease = { PLANS, LEVELS, TYPES, FIXED, DEF, NOTE, read, write, saveCfg, remove, bind, unbind, pushTitles, peek, exists, onChange, send, panelOnly, link, sums, feedOf, linksOf, shiftYm, monthEnd, squash, placeOf, isNote, isFree, forMember, fullTitle, whenOf, byDate, priceText, stateText, isDate, tag, openForm, openBulk, closeTop: () => closeForm(), isOpen };
 })(globalThis);

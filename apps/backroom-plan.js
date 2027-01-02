@@ -2,7 +2,7 @@
    - 公開の記録の持ち主は DONE MORE（apps/sideops-release.js）、売上と作品の結びつけの持ち主は RECON。ここでは直せない。直すときは札（DONE MORE ›・RECON ›）から持ち主の画面へ行く
    - ここが持ち主なのは「note の売り方の決まり」（型・会費・目標）だけ
    - 見返り（倍）＝ その月に、そのプランで読めるものの見返りの額の合計 ÷ 会費
-   - note の記録だけを出す（ほかの場所の記録は DONE MORE の「公開の記録」で見る） */
+   - note の記録だけを出すで、会員が読めるものだけを出す（ほかの場所の記録・無料公開・「会員は対象外」は DONE MORE の「公開の記録」で見る） */
 (function (g) {
   'use strict';
   const S = g.SORelease, { PLANS, LEVELS, FIXED, shiftYm, monthEnd, sums, linksOf, fullTitle, whenOf, byDate, priceText, squash } = S;
@@ -13,9 +13,10 @@
   /* ---------- 画面。ctx：backroom.js の部品 ---------- */
   function create(ctx) {
     const { h, btn, btn2, field, input, check, modal, closeM, setGuard, toast, uid, today, C, masked, goto } = ctx;
-    let works = [], cfg = S.DEF; const opened = { past: false, future: false };
+    let notes = [], works = [], cfg = S.DEF; // notes：note の記録ぜんぶ、works：そのうち会員が読めるもの（棚と見返り）
+    const opened = { past: false, future: false };
     const mn = (ym) => Number(ym.slice(5)) + '月', md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
-    async function load() { const r = await S.read(); works = r.works.filter(S.isNote); cfg = r.cfg; if (r.works.length) S.send(r.works, cfg, today()); }
+    async function load() { const r = await S.read(); notes = r.works.filter(S.isNote); works = notes.filter(S.forMember); cfg = r.cfg; if (r.works.length) S.send(r.works, cfg, today()); }
     const saleEnd = (w) => (w.status === 'done' && w.date && w.sale && w.saleDays ? C.addDays(w.date, w.saleDays - 1) : null);
     const toRelease = (id) => S.tag('DONE MORE', () => goto('donemore', { kind: 'release', id: id || '' }));
     const toRecon = () => S.tag('RECON', () => goto('recon', { kind: 'works' }));
@@ -26,7 +27,7 @@
       const L = new Set(linksOf(w, R.workNames, R.relMap)); if (!L.size) return null;
       const tx = R.txs.filter((x) => L.has(x.content)), who = new Map();
       tx.forEach((x) => { const e = who.get(x.gid) || { name: x.name, n: 0, premium: '' }; e.n++; if (x.premium && !e.premium) e.premium = `${x.date} に購入／${x.premium}`; who.set(x.gid, e); });
-      return { n: tx.length, yen: tx.reduce((s, x) => s + x.amount, 0), who: Array.from(who.values()), premium: Array.from(who.values()).filter((x) => x.premium).length };
+      return { n: tx.length, yen: tx.reduce((s, x) => s + x.amount, 0), who: Array.from(who.values()), premium: S.forMember(w) ? Array.from(who.values()).filter((x) => x.premium).length : 0 }; // 会員は対象外の記事は、プレミアムの人が買って当たり前
     }
     const nameText = (e) => e.name + (e.n > 1 ? `×${e.n}` : '');
     function salesLine(w) {
@@ -79,19 +80,20 @@
       const cur = today().slice(0, 7), next = shiftYm(cur, 1), ms = Array.from(new Set([...works.map((w) => w.ym), shiftYm(cur, -1), shiftYm(cur, 2)])).sort(); // 作品がなくても、前月と翌々月は開けるようにしておく
       return [h('section', { class: 'card plCard' }, h('div', { class: 'plTop' }, h('h2', {}, '公開計画'), h('div', { class: 'acts' }, btn('型・会費を変える', typesForm), toRelease())),
         h('p', { class: 'hint' }, '見るだけの画面です。作品を足す・直す・「公開した」は DONE MORE の「公開の記録」でします。'),
+        notes.length > works.length ? h('p', { class: 'hint' }, `会員向けでない note の記事 ${notes.length - works.length}件は、ここには載せていません（DONE MORE の「公開の記録」で見られます）。`) : null,
         shortage(cur), shortage(next),
         h('div', { class: 'plLegend' }, ...cfg.types.map((t) => h('span', {}, h('i', { style: `background:${t.color}` }), t.name))),
         ...(narrow.matches ? [fold('past', '前月以前', ms.filter((m) => m < cur)), shelf([cur, next]), fold('future', '翌々月以降', ms.filter((m) => m > next))] : strip(Array.from(new Set([...ms, cur, next])).sort())))];
     }
     /* ---- 1つの作品：見るだけ。直すときは札から ---- */
     function workForm(id) {
-      const w = works.find((x) => x.id === id); if (!w) { toast('その作品は見つかりませんでした'); return; }
-      const done = w.status === 'done', out = [h('p', { class: 'hint' }, `${w.date ? `${w.date}` : mn(w.ym) + '（日は未定）'}・${w.kind}・${priceText(w)}・${LEVELS[w.level]}・見返り ${yen(w.value)}円分`)];
+      const w = notes.find((x) => x.id === id); if (!w) { toast('その作品は見つかりませんでした'); return; }
+      const done = w.status === 'done', out = [h('p', { class: 'hint' }, `${w.date ? `${w.date}` : mn(w.ym) + '（日は未定）'}・${w.kind}・${priceText(w)}・${S.forMember(w) ? `${LEVELS[w.level]}・見返り ${yen(w.value)}円分` : '会員は対象外'}`)];
       const row = (text, t) => h('div', { class: 'plOwn' }, h('span', {}, text), t);
       if (done) {
         const R = ctx.recon(), s = salesOf(w);
         if (s && s.n) out.push(h('p', { class: 'plBig' }, `${s.n}本・${masked() ? '•••' : yen(s.yen)}円`), h('p', {}, masked() ? '買った人の名前は伏せています。' : '買った人：' + s.who.map(nameText).join('、')));
-        else out.push(h('p', {}, !w.price ? '会員専用なので、単品の売上はありません。' : s ? 'まだ売れていません。' : 'RECON の作品名と結びついていません。'));
+        else out.push(h('p', {}, !w.price ? `${S.forMember(w) ? '会員専用' : '無料'}なので、単品の売上はありません。` : s ? 'まだ売れていません。' : 'RECON の作品名と結びついていません。'));
         if (s && s.premium) out.push(h('div', { class: 'note bad' }, `プレミアムの人が${s.premium}人、単品を買っています。note の記事の設定で「プレミアム」が読めるプランに入っているか確かめてください。`, !masked() && h('ul', { class: 'plWhy' }, ...s.who.filter((x) => x.premium).map((x) => h('li', {}, `${x.name}：${x.premium}`)))));
         if (R && w.price) out.push(row(`売上の作品名：${linksOf(w, R.workNames, R.relMap).join('、') || 'まだありません'}`, toRecon()));
         if (w.url && /^https?:\/\//.test(w.url)) out.push(h('p', {}, h('a', { href: w.url, target: '_blank', rel: 'noopener noreferrer' }, '公開したページを開く')));
