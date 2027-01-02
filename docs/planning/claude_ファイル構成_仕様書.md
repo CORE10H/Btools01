@@ -58,7 +58,9 @@ sideops/
     ├── sideops-frame.js         # 画像の「見え方」（枠合わせ）の共通部品（2026-10-07〜）。
     │                            # MANUSCRIPT・SCAFFOLD・Discotica・LIBRARIUM・本体（ランチャーのカバー）が読み込む
     ├── sideops-novel.js         # .novel・テキストの読み方の共通部品（2026-12-30〜）。LIBRARIUM・本体（一時メモ）が読み込む
-    ├── sideops-cutout.js        # 背景を色で消す計算（2026-12-27〜。PASTEUPの写し）。Discoticaの立ち絵が使う
+    ├── sideops-cutout.js        # 背景を色で消す計算（2026-12-27〜）。PASTEUP・Discoticaの立ち絵が使う
+    ├── sideops-canvas.js        # 画像に重ねて描く計算（文字・吹き出し・効果・コマ。2027-01-02〜）。PASTEUPが使い、COMICWORKSでも使う
+    ├── sideops-files.js         # ZIPの読み書き・画像を並べたPDF（2027-01-02〜）。同上
     ├── prompt-gallery.html      # 画像生成プロンプト見本一覧（本実装済み）
     ├── prompt-gallery-red.html  # PROMPTGALLERYの微調整版（本実装済み。機能は本家と同一、
     │                            # 強調色のみアプリ固有の赤に固定・データも独立）
@@ -78,7 +80,7 @@ sideops/
     ├── stampworks.html      # LINEスタンプの企画・プロンプト・透過と切り分け・書き出し（2026-10-10〜）
     │                        #   企画は sideops_stampworks（同期する）、作業中の画像は sideops_stampworks_work（同期しない）
     ├── tagforge.html        # 画像生成プロンプトのワードを選んで組み立て・コピー・定型文（2026-11-20〜）。sideops_tagforge（同期する）
-    ├── pasteup.html         # 画像に画像（透過PNGも）と文字（吹き出し・台紙）を重ねて書き出す（2026-11-20〜）
+    ├── pasteup.html         # 画像編集。画像に画像（透過PNGも）と文字（吹き出し・台紙）を重ねて書き出す（2026-11-20〜。漫画の機能は2027-01-02に外した）
     │                        #   保存したスタイルは sideops_pasteup（同期する）、作品と画像は sideops_pasteup_work（同期しない）
     ├── backroom.html        # 会員の継続の確認・招待と、会員だけが読む記事の管理（2026-12-29〜）。画面の骨組みとCSS、CSP
     ├── backroom.js          #   本体。sideops_backroom（同期する）

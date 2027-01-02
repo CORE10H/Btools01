@@ -115,11 +115,14 @@ BACKROOMは、RECONのDB（`sideops_recon`の`transactions`・`imports`・`reade
 ### PASTEUP → 書体の配信（Google Fonts）（2026-11-20〜）
 PASTEUPは、文字をキャンバスに描くため、書体（M PLUS Rounded 1c・Dela Gothic One・Yomogi・Yuji Syuku・Noto Serif JP）を Google Fonts から読み込む。読み込めないとき（オフライン）は端末の書体で描く（書き出しの前に最大5秒待つ）。書体のキー（`sans` `serif` `maru` `pop` `hand` `brush`、取り込んだ書体の `u:<id>`・`g:<Google の名前>`）は保存したスタイル（同期する）に入るので、キーの意味は変えない。取り込んだ Google の書体も、名前で fonts.googleapis.com から読み込む
 
+### PASTEUP → 共通部品 sideops-canvas.js・sideops-files.js（2027-01-02〜）
+描く・読む・文字を組む計算と、ZIP・PDF は共通部品にある。COMICWORKS（漫画制作。これから作る）も同じ部品を使うので、直したら使っているアプリの両方で見え方を確かめる。レイヤーの項目・書体や枠のキーの意味は変えない（保存した作品と、同期しているテンプレートがずれる）。
+
 ### PASTEUP → STAMPWORKS の透過の処理（写し）（2026-11-20〜）
-PASTEUP の「背景を透過する」は、STAMPWORKS の `detectKey`・`keyAlpha`・`floodRestrict`・`despill`・`erodeAlpha`・`dilateMask`・`ycc` を中身を変えずに写したもの。STAMPWORKS 側を直したら、PASTEUP の写しも直すか確かめる（逆も）。ほかのアプリとはデータをやりとりしない（`apps/claude_アプリ_PASTEUP_仕様書.md`）
+（2027-01-02〜 計算は `apps/sideops-cutout.js` にあり、PASTEUP の中にはない）PASTEUP の「背景を透過する」は、STAMPWORKS の `detectKey`・`keyAlpha`・`floodRestrict`・`despill`・`erodeAlpha`・`dilateMask`・`ycc` を中身を変えずに写したもの。STAMPWORKS 側を直したら、PASTEUP の写しも直すか確かめる（逆も）。ほかのアプリとはデータをやりとりしない（`apps/claude_アプリ_PASTEUP_仕様書.md`）
 
 ### Discotica → PASTEUP の透過の処理（写し）・Suno の埋め込み（2026-12-27〜）
-`apps/sideops-cutout.js` は、PASTEUP（元は STAMPWORKS）の透過の計算を中身を変えずに写したもの。どれかを直したら、ほかも直すか確かめる。
+`apps/sideops-cutout.js` は、STAMPWORKS の透過の計算を中身を変えずに写したもの。PASTEUP と Discotica が使う（直すと両方に効く）。STAMPWORKS は自分の中に同じ計算を持つので、どちらかを直したら、もう片方も直すか確かめる。
 曲の再生は `https://suno.com/embed/<曲のID>` を iframe で出す。埋め込みの可否・見た目・自動再生は Suno 側の変更で変わりうる。鳴らなくなったら、まずこのアドレスを直接開いて確かめる（`apps/claude_アプリ_Discotica_仕様書.md`）
 
 ### 同期 ⇄ ランチャー・Discotica（2つずつになったものをまとめる）
