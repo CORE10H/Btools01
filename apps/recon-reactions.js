@@ -1,14 +1,13 @@
 /* RECON「反応」タブ（2027-01-02）：noteのダッシュボードの記事一覧を貼り付けて、表示・ページビュー・スキ・売上・高評価を見比べる
    - 貼るたびに「その日の記録」として残す（reactions ストア：{ id: 'ブランド|日付', brand, date, createdAt, items: [{ t, d, i, p, l, c, y }] }）
-     per＝noteの画面で選んでいた取得期間（PERS。2027-01-02〜。無いもの＝不明）
-     t＝題名・d＝公開日・i＝インプレッション・p＝ページビュー・l＝スキ・c＝コメント・y＝売上。数字は、取得期間が「全期間」ならその日までの合計。28日などで取った数字は、公開からその日数以内の記事だけ合計と同じ（isTotal）
-   - 画面に出すのは、記事ごとの「いちばん新しい記録」。同じ日にもう一度貼ると、同じ記事は上書き・ほかの記事はそのまま（数ページに分けて貼れる）
+     date＝いつまでの数字か・from＝いつからの数字か（'all'＝公開から全部、日付、''＝不明）。2027-01-02〜。1日だけ使った per（直近N日）は、読むときに from に直す
+     t＝題名・d＝公開日・i＝インプレッション・p＝ページビュー・l＝スキ・c＝コメント・y＝売上。数字は、from が 'all' ならその日までの合計。期間で取った数字は、その期間の中で公開した記事だけ合計と同じ（isTotal）
+   - 画面に出すのは、記事ごとの「いちばん新しい記録」。同じ期間でもう一度貼ると、同じ記事は上書き・ほかの記事はそのまま（数ページに分けて貼れる）
    - 高評価は一覧に出てこないので、メールの通知から受け取った rates（recon.js）を題名で突き合わせる
    DBの読み書きは recon.js から渡してもらう（ctx）。このファイルは recon.js より先に読み込む */
 (function (g) {
   'use strict';
   const MAX_TEXT = 2 * 1024 * 1024, MAX_ITEMS = 5000, MAX_SNAPS = 400, TITLE_MAX = 300, SERIES_MAX = 60;
-  const PERS = { all: '全期間', 365: '直近365日', 28: '直近28日', 7: '直近7日', other: '今月・先月・そのほか' };
   const METRICS = { p: 'PV', i: '表示', l: 'スキ' };
   const RE_YMD = /^\d{4}-\d{2}-\d{2}$/;
   const isYmd = (s) => RE_YMD.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
@@ -17,11 +16,17 @@
   const fmt = (n) => n.toLocaleString('ja-JP');
   const p1 = (n) => n.toFixed(1) + '%';
   // その数字が「公開してからの合計」と言えるか。伸び・減退・前の記録との比較は、合計どうしだけで行う
-  const isTotal = (per, date, pub) => per === 'all' || (/^\d+$/.test(per) && dayDiff(date, pub) < Number(per));
+  const isTotal = (from, pub) => from === 'all' || (!!from && from <= pub);
+  const addDays = (s, n) => new Date(Date.parse(s + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const md = (s) => `${Number(s.slice(5, 7))}/${Number(s.slice(8))}`;
+  const ymd = (s) => `${s.slice(0, 4)}/${md(s)}`;
+  const span = (from, to) => (from === 'all' ? `公開〜${md(to)}の合計` : from ? `${ymd(from)}〜${from.slice(0, 4) === to.slice(0, 4) ? md(to) : ymd(to)}の分` : '期間が不明');
+  // 合計の記録を、1日に1つだけ（同じ日に期間の分もあれば、全期間で取ったほう）
+  const totals = (points) => { const m = new Map(); points.filter((x) => x.total).forEach((x) => { if (!m.has(x.date) || x.from === 'all') m.set(x.date, x); }); return Array.from(m.values()); };
   const perDay = (n) => (n >= 10 ? Math.round(n).toLocaleString('ja-JP') : n.toFixed(1));
   // 合計の記録の並びから、1日あたりの増え方を出す。最初の区間（公開〜1回目の記録）は、公開から7日以内に貼ったときだけ使う（長いと、最初の勢いが薄まって見えるため）
   function rates(points, pub, f) {
-    const a = points.filter((x) => x.total), out = [];
+    const a = totals(points), out = [];
     a.forEach((x, n) => {
       const age = dayDiff(x.date, pub), prev = a[n - 1];
       if (prev) out.push({ date: x.date, v: Math.max(0, x[f] - prev[f]) / Math.max(1, dayDiff(x.date, prev.date)) });
@@ -35,7 +40,7 @@
   }
   // 公開からn日目の数字（記録と記録の間は、まっすぐ増えたものとして見積もる。外側は見積もらない）
   function curve(points, pub, f) {
-    const c = points.filter((x) => x.total && dayDiff(x.date, pub) >= 0).map((x) => ({ n: dayDiff(x.date, pub), v: x[f] }));
+    const c = totals(points).filter((x) => dayDiff(x.date, pub) >= 0).map((x) => ({ n: dayDiff(x.date, pub), v: x[f] }));
     if (c.length && c[0].n > 0 && c[0].n <= 7) c.unshift({ n: 0, v: 0, start: true });
     return c;
   }
@@ -74,12 +79,12 @@
     if (!s || typeof s.id !== 'string' || !isYmd(s.date) || !Array.isArray(s.items)) return null;
     const n = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
     const items = s.items.slice(0, MAX_ITEMS).filter((x) => x && typeof x.t === 'string' && x.t && isYmd(x.d)).map((x) => ({ t: x.t.slice(0, TITLE_MAX), d: x.d, i: n(x.i), p: n(x.p), l: n(x.l), c: n(x.c), y: n(x.y) }));
-    return { id: s.id, brand: typeof s.brand === 'string' ? s.brand : '', date: s.date, per: Object.prototype.hasOwnProperty.call(PERS, s.per) ? String(s.per) : '', createdAt: Number(s.createdAt) || 0, items };
+    return { id: s.id, brand: typeof s.brand === 'string' ? s.brand : '', date: s.date, from: s.from === 'all' || (isYmd(s.from) && s.from <= s.date) ? s.from : s.from == null && s.per === 'all' ? 'all' : s.from == null && /^(7|28|365)$/.test(s.per) ? addDays(s.date, 1 - Number(s.per)) : '', createdAt: Number(s.createdAt) || 0, items };
   };
 
   function create(ctx) {
     const { $, el, yen, normKey } = ctx;
-    let snaps = [], series = {}, view = 'art', who = 'all', sort = { k: 'd', dir: -1 }, histOpen = false, openSeries = null, brandSel = '', parsed = null, detailKey = null, metric = 'p', mates = [];
+    let snaps = [], series = {}, view = 'art', who = 'all', sort = { k: 'd', dir: -1 }, gsort = { ser: { k: 'r', dir: -1 }, mon: { k: 'k', dir: -1 } }, range = '', histOpen = false, openSeries = null, brandSel = '', parsed = null, detailKey = null, metric = 'p', mates = [];
     const keyOf = (x) => x.d + '\n' + normKey(x.t);
     const seriesOf = (t) => series[normKey(t)] || guessSeries(t);
     const today = () => ctx.today();
@@ -97,10 +102,10 @@
       const m = new Map();
       snaps.filter((s) => !brand || s.brand === brand).forEach((s) => s.items.forEach((x) => {
         const k = s.brand + '\n' + keyOf(x);
-        const a = m.get(k) || { key: k, points: [] }, total = isTotal(s.per, s.date, x.d);
+        const a = m.get(k) || { key: k, points: [] }, total = isTotal(s.from, x.d);
         // 出す数字は、いちばん新しい「合計」。合計が1つもないときだけ、期間の分の数字を出す
-        if (total || !a.total) Object.assign(a, x, { at: s.date, brand: s.brand, per: s.per, total });
-        a.points.push({ date: s.date, i: x.i, p: x.p, l: x.l, y: x.y, per: s.per, total });
+        if (total || !a.total) Object.assign(a, x, { at: s.date, brand: s.brand, from: s.from, total });
+        a.points.push({ date: s.date, i: x.i, p: x.p, l: x.l, y: x.y, from: s.from, total });
         m.set(k, a);
       }));
       const rateBy = new Map();
@@ -109,11 +114,45 @@
       list.forEach((a) => { a.ser = seriesOf(a.t); a.r = pct(a.p, a.i); a.lr = pct(a.l, a.p); a.h = rateBy.get(normKey(a.t)) || 0; a.age = dayDiff(a.at, a.d); });
       return list;
     }
+    /* 見る期間：'' ＝公開からの合計／'diff|前|後' ＝全期間で貼った2回の差（増えた分）／'rec|いつから|いつまで' ＝期間を指定して貼った記録そのまま */
+    function ranges(list) {
+      const out = new Map(), byBrand = new Map();
+      list.forEach((s) => {
+        if (s.from === 'all') { if (!byBrand.has(s.brand)) byBrand.set(s.brand, []); byBrand.get(s.brand).push(s.date); }
+        else if (s.from) out.set(`rec|${s.from}|${s.date}`, { to: s.date, label: `${span(s.from, s.date)}（貼った記録）` });
+      });
+      byBrand.forEach((d) => {
+        for (let n = 1; n < d.length; n++) out.set(`diff|${d[n - 1]}|${d[n]}`, { to: d[n], label: `${ymd(d[n - 1])} → ${md(d[n])} に増えた分` });
+        if (d.length > 2) out.set(`diff|${d[0]}|${d[d.length - 1]}`, { to: d[d.length - 1], label: `${ymd(d[0])} → ${md(d[d.length - 1])} に増えた分（最初の記録から）` });
+      });
+      return Array.from(out, ([id, v]) => ({ id, ...v })).sort((a, b) => (a.to < b.to ? 1 : a.to > b.to ? -1 : a.id < b.id ? 1 : -1));
+    }
+    function inRange(list, sel) {
+      const [kind, from, to] = sel.split('|'), got = [];
+      const hs = new Map();
+      ctx.rates().forEach((r) => { if (r.date <= to && (kind === 'rec' ? r.date >= from : r.date > from)) hs.set(r.titleKey, (hs.get(r.titleKey) || 0) + 1); });
+      let skip = 0;
+      list.forEach((a) => {
+        const at = (date, f) => a.points.find((x) => x.date === date && x.from === f);
+        let v;
+        if (kind === 'rec') { v = at(to, from); if (!v) return; } else {
+          const b = at(to, 'all'), p = at(from, 'all');
+          if (!b) return;
+          if (!p && a.d < from) { skip++; return; } // 前の記録に無い古い記事は、いつ増えたか分からないので出さない
+          const g = (f) => Math.max(0, b[f] - (p ? p[f] : 0));
+          v = { i: g('i'), p: g('p'), l: g('l'), y: g('y') };
+        }
+        const o = { ...a, i: v.i, p: v.p, l: v.l, y: v.y, h: hs.get(normKey(a.t)) || 0, at: to, age: dayDiff(to, a.d), ranged: true };
+        o.r = pct(o.p, o.i); o.lr = pct(o.l, o.p);
+        got.push(o);
+      });
+      return { list: got, skip };
+    }
     function flags(a, mid) {
       const f = [];
-      if (!a.total && a.per) f.push(['warn', `${PERS[a.per]}の分だけ`, '公開してからの合計ではありません。全期間で取って貼ると、合計になります']);
+      if (!a.ranged && !a.total && a.from) f.push(['warn', `${span(a.from, a.at)}だけ`, '公開してからの合計ではありません。全期間で取って貼ると、合計になります']);
       if (a.age < 7) f.push(['new', `公開${Math.max(a.age, 0)}日目`, 'まだ数字が伸びる途中です']);
-      if (mid && a.r < mid / 1.5) f.push(['low', '開かれにくい', `閲覧率が、まん中の値（${p1(mid)}）の3分の2より低い記事です`]);
+      if (mid && a.i && a.r < mid / 1.5) f.push(['low', '開かれにくい', `閲覧率が、まん中の値（${p1(mid)}）の3分の2より低い記事です`]);
       if (mid && a.r > mid * 1.5) f.push(['good', '開かれやすい', `閲覧率が、まん中の値（${p1(mid)}）の1.5倍より高い記事です`]);
       if (a.l > a.p) f.push(['warn', '開かずにスキ', 'スキがページビューより多い記事です']);
       return f;
@@ -124,18 +163,56 @@
     const CELL = { d: (a) => a.d.slice(2).replace(/-/g, '/'), i: (a) => fmt(a.i), p: (a) => fmt(a.p), r: (a) => p1(a.r), l: (a) => fmt(a.l), lr: (a) => p1(a.lr), h: (a) => (a.h ? String(a.h) : ''), y: (a) => (a.y ? yen(a.y) : '') };
     function numCell(label, text, b) { const d = el('td', 'rx-r num'); d.dataset.l = label; if (b) d.append(b); d.append(document.createTextNode(text)); return d; }
 
-    function artTable(list, mid, max) {
-      const t = el('table', 'rx-tbl'), h = el('tr');
-      const setSort = (k) => { sort = { k, dir: sort.k === k ? -sort.dir : k === 't' ? 1 : -1 }; };
-      COLS.forEach(([k, l]) => {
-        const th = el('th', k === 't' ? '' : 'rx-r'), b = el('button', 'rx-sort', l + (sort.k === k ? (sort.dir < 0 ? ' ▼' : ' ▲') : ''));
-        b.type = 'button'; b.addEventListener('click', () => { setSort(k); render(); });
-        if (sort.k === k) th.setAttribute('aria-sort', sort.dir < 0 ? 'descending' : 'ascending');
+    const TIPS = {
+      t: '記事の題名です。題名を押すと、伸び方・勢い・高評価をくれた人が開きます。', d: '記事を公開した日です。',
+      i: '記事が note の一覧やおすすめなどに表示された回数（インプレッション）です。開かれたかどうかは問いません。', p: '記事のページが開かれた回数（ページビュー）です。',
+      r: 'ページビュー ÷ 表示。見かけた人のうち、どれだけ開いたか。題名と見出し画像の引きの強さの目安です。', l: '付いたスキの数です。', lr: 'スキ ÷ ページビュー。一覧から開かずにスキを付けられるので、100%を超えることがあります。',
+      h: '「記事が高評価されました！」のメールから数えた数です。同じ人が同じ記事に付け直した分は1つに数えます。', y: 'note の一覧に出ている売上です。CSV から取り込んだ売上とは別です。',
+      n: 'まとめた記事の本数です。', ia: '1本あたりの表示（インプレッション）の平均です。', pa: '1本あたりのページビューの平均です。', la: '1本あたりのスキの平均です。',
+      ser: '題名の「」から自動で分けたシリーズです。名前を押すと、話ごとの減り方が開きます。', mon: '記事を公開した月です。売れた月ではありません。', gr: 'まとめた記事ぜんぶの、ページビュー ÷ 表示です。', gy: 'まとめた記事の、note の一覧に出ている売上の合計です。',
+    };
+    const GCOLS = [['k', ''], ['n', '本数', 'n'], ['ia', '表示 / 本', 'ia'], ['pa', 'PV / 本', 'pa'], ['r', '閲覧率', 'gr'], ['la', 'スキ / 本', 'la'], ['lr', 'スキ率', 'lr'], ['h', '高評価', 'h'], ['y', '売上', 'gy']];
+    // 項目の説明：カーソルを合わせる・キーボードで選ぶと出る
+    function hideTip() { const t = document.getElementById('rxTip'); if (t) t.remove(); }
+    function showTip(b, text) {
+      hideTip();
+      const t = el('div', 'rx-tip', text), r = b.getBoundingClientRect();
+      t.id = 'rxTip'; t.setAttribute('role', 'tooltip');
+      document.body.append(t);
+      t.style.left = Math.max(8, Math.min(r.left, innerWidth - t.offsetWidth - 8)) + 'px';
+      t.style.top = (r.bottom + 6 + t.offsetHeight > innerHeight ? r.top - t.offsetHeight - 6 : r.bottom + 6) + 'px';
+    }
+    function headRow(cols, st, set) {
+      const h = el('tr');
+      cols.forEach(([k, l, tip]) => {
+        const th = el('th', k === cols[0][0] ? '' : 'rx-r'), b = el('button', 'rx-sort', l + (st.k === k ? (st.dir < 0 ? ' ▼' : ' ▲') : ''));
+        b.type = 'button'; b.dataset.sort = k; b.setAttribute('aria-describedby', 'rxTip');
+        b.addEventListener('click', () => { set({ k, dir: st.k === k ? -st.dir : k === 't' ? 1 : -1 }); render(); const n = $('reactInner').querySelector(`[data-sort="${k}"]`); if (n) n.focus({ preventScroll: true }); hideTip(); });
+        b.addEventListener('mouseenter', () => showTip(b, TIPS[tip || k])); b.addEventListener('mouseleave', hideTip);
+        b.addEventListener('focus', () => { if (b.matches(':focus-visible')) showTip(b, TIPS[tip || k]); }); b.addEventListener('blur', hideTip);
+        if (st.k === k) th.setAttribute('aria-sort', st.dir < 0 ? 'descending' : 'ascending');
         th.append(b); h.append(th);
       });
       const head = el('thead'); head.append(h);
+      return head;
+    }
+    // スマホの幅では表の見出しが出ないので、並べ替えは選ぶ形で。項目の説明もここに
+    function phoneSort(cols, st, set) {
+      const box = el('div', 'rx-msort'), sw = el('div', 'rx-row'), s = el('select', 'field-input rx-auto'); s.setAttribute('aria-label', '並べ替え');
+      cols.forEach(([k, l]) => { const o = el('option', '', l + 'で並べる'); o.value = k; s.append(o); });
+      s.value = st.k; s.addEventListener('change', () => { set({ k: s.value, dir: s.value === 't' ? 1 : -1 }); render(); });
+      const dir = el('button', 'btn', st.dir < 0 ? '大きい順 ▼' : '小さい順 ▲'); dir.type = 'button'; dir.addEventListener('click', () => { set({ k: st.k, dir: -st.dir }); render(); });
+      const d = el('details', 'rx-hist rx-words'); d.append(el('summary', '', '項目の説明'));
+      cols.forEach(([k, l, tip]) => { const p = el('p', 'field-hint'); p.append(el('b', '', l + '：'), document.createTextNode(TIPS[tip || k])); d.append(p); });
+      sw.append(s, dir); box.append(sw, d);
+      return box;
+    }
+    const sorted = (list, st, tie) => list.slice().sort((a, b) => ((a[st.k] < b[st.k] ? -1 : a[st.k] > b[st.k] ? 1 : 0) * st.dir) || tie(a, b));
+
+    function artTable(list, mid, max) {
+      const t = el('table', 'rx-tbl'), head = headRow(COLS, sort, (v) => { sort = v; });
       const body = el('tbody');
-      list.slice().sort((a, b) => ((a[sort.k] < b[sort.k] ? -1 : a[sort.k] > b[sort.k] ? 1 : 0) * sort.dir) || (a.d < b.d ? 1 : -1)).forEach((a) => {
+      sorted(list, sort, (a, b) => (a.d < b.d ? 1 : -1)).forEach((a) => {
         const tr = el('tr'), td = el('td', 'rx-ttl'), b = el('button', 'rx-link', shortTitle(a.t));
         b.type = 'button'; b.title = a.t; b.addEventListener('click', () => openDetail(a.key));
         const fl = el('div', 'rx-flags');
@@ -150,12 +227,11 @@
     function groups(list, keyFn) {
       const m = new Map();
       list.forEach((a) => { const k = keyFn(a); if (!m.has(k)) m.set(k, []); m.get(k).push(a); });
-      return Array.from(m, ([k, a]) => { const s = (f) => a.reduce((x, r) => x + r[f], 0), i = s('i'), p = s('p'), l = s('l'); return { k, a, n: a.length, i, p, l, y: s('y'), h: s('h'), r: pct(p, i), lr: pct(l, p) }; });
+      return Array.from(m, ([k, a]) => { const s = (f) => a.reduce((x, r) => x + r[f], 0), i = s('i'), p = s('p'), l = s('l'); return { k, a, n: a.length, i, p, l, y: s('y'), h: s('h'), ia: i / a.length, pa: p / a.length, la: l / a.length, r: pct(p, i), lr: pct(l, p) }; });
     }
-    function groupTable(gs, label, drill) {
-      const t = el('table', 'rx-tbl'), h = el('tr'), max = Math.max(...gs.map((x) => x.r));
-      [label, '本数', '表示 / 本', 'PV / 本', '閲覧率', 'スキ / 本', 'スキ率', '高評価', '売上'].forEach((l, n) => h.append(el('th', n ? 'rx-r' : '', l)));
-      const head = el('thead'); head.append(h);
+    function groupTable(all, label, which) {
+      const drill = which === 'ser', cols = [['k', label, which], ...GCOLS.slice(1)], set = (v) => { gsort[which] = v; }, gs = sorted(all, gsort[which], (a, b) => (a.k < b.k ? 1 : -1));
+      const wrap = el('div'), t = el('table', 'rx-tbl'), max = Math.max(...gs.map((x) => x.r)), head = headRow(cols, gsort[which], set);
       const body = el('tbody');
       gs.forEach((x) => {
         const tr = el('tr'), td = el('td', 'rx-ttl'), on = drill && openSeries === x.k;
@@ -165,7 +241,8 @@
         if (on) { const r = el('tr', 'rx-drop'), c = el('td'); c.colSpan = 9; c.append(fall(x.a)); r.append(c); body.append(r); }
       });
       t.append(head, body);
-      return t;
+      wrap.append(phoneSort(cols, gsort[which], set), t);
+      return wrap;
     }
     // 公開順のページビュー：1本目を100%として、どこで減るか（同じ日に公開したものは、一覧の下＝先に公開したもの から）
     function fall(list) {
@@ -182,7 +259,13 @@
       return w;
     }
 
+    // 描き直しても、見ていた位置を保つ（下まで見ながら見出しで並べ替えられるように）
     function render() {
+      const v = $('view-react'), keep = v ? v.scrollTop : 0;
+      hideTip(); paint();
+      if (v) v.scrollTop = keep;
+    }
+    function paint() {
       const box = $('reactInner');
       if (!box) return;
       box.textContent = '';
@@ -205,9 +288,19 @@
         box.append(el('p', 'field-hint', 'note のダッシュボードの記事一覧をコピーして貼ると、表示・ページビュー・スキ・売上を記事ごと・シリーズごと・月ごとに見比べられます。週に1回ほど貼ると、公開してからの伸び方も分かります。'));
         return;
       }
-      const unk = mine.filter((s) => !s.per).length;
-      if (unk) box.append(el('p', 'rx-warn rx-note', `取得期間が分からない記録が ${unk}回あります。いちばん下の「貼り付けた記録」で選ぶと、伸び方の計算に使えます。`));
-      const list = articles(brandSel), sum = (f) => list.reduce((x, a) => x + a[f], 0), mid = median(list.map((a) => a.r)), max = Math.max(...list.map((a) => a.r));
+      const unk = mine.filter((s) => !s.from).length;
+      if (unk) box.append(el('p', 'rx-warn rx-note', `いつからの数字か分からない記録が ${unk}回あります。いちばん下の「貼り付けた記録」で選ぶと、伸び方や「見る期間」に使えます。`));
+      const rs = ranges(mine), whole = articles(brandSel);
+      if (range && !rs.some((r) => r.id === range)) range = '';
+      const pick = el('div', 'rx-row'), lab = el('label', '', '見る期間'), ps = el('select', 'field-input rx-auto'); ps.id = 'rxRange'; lab.htmlFor = 'rxRange';
+      [{ id: '', label: '公開からの合計' }, ...rs].forEach((r) => { const o = el('option', '', r.label); o.value = r.id; ps.append(o); });
+      ps.value = range; ps.addEventListener('change', () => { range = ps.value; render(); $('rxRange').focus({ preventScroll: true }); });
+      pick.append(lab, ps);
+      if (!rs.length) pick.append(el('span', 'field-hint', 'もう1回貼ると、その間に増えた分だけを見られます'));
+      box.append(pick);
+      const cutd = range ? inRange(whole, range) : { list: whole, skip: 0 }, list = cutd.list;
+      if (cutd.skip) box.append(el('p', 'field-hint', `前の記録に入っていない古い記事 ${cutd.skip}本は、いつ増えたか分からないので出していません。`));
+      const sum = (f) => list.reduce((x, a) => x + a[f], 0), mid = median(list.filter((a) => a.i).map((a) => a.r)), max = Math.max(...list.map((a) => a.r));
       const tiles = el('div', 'rx-tiles');
       const tile = (l, v, n) => { const d = el('div', 'rx-tile'); d.append(el('div', 'field-hint', l), el('div', 'rx-big num', v), el('div', 'field-hint', n)); tiles.append(d); };
       tile('表示（インプレッション）', fmt(sum('i')), `${list.length}記事`);
@@ -222,21 +315,15 @@
       if (view === 'art') {
         const f = el('div', 'rx-row');
         [['all', 'すべて'], ['good', '開かれやすい'], ['low', '開かれにくい'], ['warn', '開かずにスキ'], ['rate', '高評価あり'], ['sold', '売れた']].forEach(([v, l]) => f.append(pill(l, who === v, () => { who = v; }, 'w-' + v)));
-        // スマホの幅では表の見出しが出ないので、並べ替えは選ぶ形で
-        const sw = el('div', 'rx-row rx-msort'), s = el('select', 'field-input rx-auto'); s.setAttribute('aria-label', '並べ替え');
-        COLS.forEach(([k, l]) => { const o = el('option', '', l + 'で並べる'); o.value = k; s.append(o); });
-        s.value = sort.k; s.addEventListener('change', () => { sort = { k: s.value, dir: s.value === 't' ? 1 : -1 }; render(); });
-        const dir = el('button', 'btn', sort.dir < 0 ? '大きい順 ▼' : '小さい順 ▲'); dir.type = 'button'; dir.addEventListener('click', () => { sort.dir = -sort.dir; render(); });
-        sw.append(s, dir);
         const shown = list.filter((a) => who === 'all' || (who === 'sold' ? a.y : who === 'rate' ? a.h : flags(a, mid).some((x) => x[0] === who)));
-        box.append(f, sw, shown.length ? artTable(shown, mid, max) : el('p', 'field-hint', '当てはまる記事はありません。'));
+        box.append(f, phoneSort(COLS, sort, (v) => { sort = v; }), shown.length ? artTable(shown, mid, max) : el('p', 'field-hint', '当てはまる記事はありません。'));
       } else if (view === 'ser') {
-        box.append(el('p', 'field-hint', 'シリーズ名を押すと、話ごとの減り方が開きます。シリーズは題名の「」から自動で分けています。違うときは、「記事ごと」で題名を押すと直せます。'), groupTable(groups(list, (a) => a.ser).sort((a, b) => b.r - a.r), 'シリーズ', true));
+        box.append(el('p', 'field-hint', 'シリーズ名を押すと、話ごとの減り方が開きます。シリーズは題名の「」から自動で分けています。違うときは、「記事ごと」で題名を押すと直せます。'), groupTable(groups(list, (a) => a.ser), 'シリーズ', 'ser'));
       } else {
-        box.append(el('p', 'field-hint', '公開した月で分けています。数字は合計なので、新しい月ほど、これから伸びる余地があります。'), groupTable(groups(list, (a) => a.d.slice(0, 7)).sort((a, b) => (a.k < b.k ? 1 : -1)), '公開した月', false));
+        box.append(el('p', 'field-hint', range ? '公開した月で分けています。数字は、選んだ期間の分だけです。' : '公開した月で分けています。数字は合計なので、新しい月ほど、これから伸びる余地があります。'), groupTable(groups(list, (a) => a.d.slice(0, 7)), '公開した月', 'mon'));
       }
       // 一覧にない記事に付いた高評価（古い記事など）を、黙って落とさない
-      const known = new Set(list.map((a) => normKey(a.t))), other = ctx.rates().filter((r) => !known.has(r.titleKey));
+      const known = new Set(whole.map((a) => normKey(a.t))), other = ctx.rates().filter((r) => !known.has(r.titleKey));
       if (!brandSel && other.length) box.append(el('p', 'field-hint', `貼った一覧にない記事への高評価が ${other.length}件あります（${Array.from(new Set(other.map((r) => shortTitle(r.title)))).slice(0, 3).join('、')}${new Set(other.map((r) => r.titleKey)).size > 3 ? ' など' : ''}）。ファンのタブで見られます。`));
       const hist = el('details', 'rx-hist');
       hist.open = histOpen; hist.addEventListener('toggle', () => { histOpen = hist.open; });
@@ -244,20 +331,25 @@
       mine.slice().reverse().forEach((s) => {
         const r = el('div', 'rx-row'), del = el('button', 'btn danger', '消す'); del.type = 'button';
         del.addEventListener('click', async () => {
-          if (!await ctx.confirm(`${s.date} の記録（${s.items.length}記事）を消しますか？\n元に戻せません。ほかの日の記録は残ります。`, '消す')) return;
+          if (!await ctx.confirm(`${span(s.from, s.date)}（${s.date}）の記録（${s.items.length}記事）を消しますか？\n元に戻せません。ほかの記録は残ります。`, '消す')) return;
           try { await ctx.del(s.id); } catch (e) { console.error(e); ctx.toast('消せませんでした', true); return; }
           snaps = snaps.filter((x) => x.id !== s.id); render(); ctx.changed(); ctx.toast(`${s.date} の記録を消しました`);
         });
         const b = brands.find((x) => x.id === s.brand);
-        const per = el('select', 'field-input rx-auto rx-per'); per.setAttribute('aria-label', `${s.date} の取得期間`);
-        [['', '期間が不明'], ...['all', '365', '28', '7', 'other'].map((k) => [k, PERS[k]])].forEach(([v, l]) => { const o = el('option', '', l); o.value = v; per.append(o); });
-        per.value = s.per;
-        per.addEventListener('change', async () => {
-          const next = { ...s, per: per.value };
-          try { await ctx.put(next); } catch (e) { console.error(e); ctx.toast('保存できませんでした', true); per.value = s.per; return; }
-          snaps = snaps.map((x) => (x.id === s.id ? next : x)); render(); ctx.changed(); ctx.toast(`${s.date} の取得期間を「${next.per ? PERS[next.per] : '不明'}」にしました`);
-        });
-        r.append(el('span', 'num', s.date), per, el('span', 'field-hint', `${s.items.length}記事${brands.length > 1 && b ? '・' + b.name : ''}`), del);
+        const per = el('select', 'field-input rx-auto rx-per'), fd = el('input', 'field-input rx-auto rx-from'); per.setAttribute('aria-label', `${s.date} の記録は、いつからの数字か`);
+        [['', '期間が不明'], ['all', '公開から全部'], ['day', '日付から']].forEach(([v, l]) => { const o = el('option', '', l); o.value = v; per.append(o); });
+        fd.type = 'date'; fd.max = s.date; fd.setAttribute('aria-label', 'いつから');
+        const reset = () => { per.value = isYmd(s.from) ? 'day' : s.from; fd.value = isYmd(s.from) ? s.from : ''; fd.style.display = per.value === 'day' ? '' : 'none'; };
+        const change = async (from) => {
+          if (snaps.some((x) => x.id !== s.id && x.brand === s.brand && x.date === s.date && x.from === from && from)) { ctx.toast('同じ期間の記録がもうあります。どちらかを消してください', true); reset(); return; }
+          const next = { ...s, from };
+          try { await ctx.put(next); } catch (e) { console.error(e); ctx.toast('保存できませんでした', true); reset(); return; }
+          snaps = snaps.map((x) => (x.id === s.id ? next : x)); render(); ctx.changed(); ctx.toast(`「${span(from, s.date)}」の記録にしました`);
+        };
+        reset();
+        per.addEventListener('change', () => { if (per.value === 'day') { fd.style.display = ''; fd.focus(); } else change(per.value); });
+        fd.addEventListener('change', () => { if (isYmd(fd.value) && fd.value <= s.date) change(fd.value); });
+        r.append(per, fd, el('span', 'num', `〜 ${s.date}`), el('span', 'field-hint', `${s.items.length}記事${brands.length > 1 && b ? '・' + b.name : ''}`), del);
         hist.append(r);
       });
       box.append(hist);
@@ -270,9 +362,21 @@
       s.textContent = ''; brands.forEach((b) => { const o = el('option', '', b.name); o.value = b.id; s.append(o); });
       if (brandSel) s.value = brandSel;
       $('rxBrandRow').hidden = brands.length < 2;
-      const last = snaps.filter((x) => x.per).pop(); // はじめは選んでもらう。2回目からは前回と同じ
-      $('rxPer').value = last ? last.per : '';
+      $('rxFrom').value = ''; $('rxFrom').max = today();
+      // はじめは選んでもらう。前回が全期間なら、今回も全期間
+      const last = snaps[snaps.length - 1];
+      setPer(last && last.from === 'all' ? 'all' : '');
       check(); ctx.open('reactPasteOverlay'); $('rxText').focus();
+    }
+    // 期間の選び方：選ぶと日付が入る。日付を直すと「日付を指定」になる
+    function setPer(v) {
+      const t = today(), to = $('rxDate'), from = $('rxFrom');
+      $('rxPer').value = v;
+      if (/^\d+$/.test(v)) { if (isYmd(to.value)) from.value = addDays(to.value, 1 - Number(v)); }
+      else if (v === 'month') { from.value = t.slice(0, 8) + '01'; to.value = t; }
+      else if (v === 'last') { to.value = addDays(t.slice(0, 8) + '01', -1); from.value = to.value.slice(0, 8) + '01'; }
+      else if (v !== 'custom') from.value = '';
+      from.disabled = v === 'all';
     }
     function check() {
       const out = $('rxResult'), text = $('rxText').value, date = $('rxDate').value;
@@ -282,46 +386,46 @@
       if (text.length > MAX_TEXT) { line('⚠ 文字が多すぎます（2MBまで）', true); return; }
       const r = parse(text);
       if (!r.rows.length) { line('⚠ 記事を読み取れません。note のダッシュボードの記事一覧を、見出しごとコピーして貼ってください', true); return; }
-      if (!isYmd(date) || date > today()) { line('⚠ 「いつの一覧か」に、今日までの日付を入れてください', true); return; }
-      const per = $('rxPer').value;
-      if (!PERS[per]) { line(`${r.rows.length}記事を読み取りました`); line('⚠ 「取得期間」を選んでください。note の一覧の上で選んでいる期間です', true); return; }
-      const brand = $('rxBrand').value || '', id = `${brand}|${date}`, same = snaps.find((s) => s.id === id);
+      const per = $('rxPer').value, from = per === 'all' ? 'all' : $('rxFrom').value;
+      if (!per) { line(`${r.rows.length}記事を読み取りました`); line('⚠ 「期間」を選んでください。note の一覧の上で選んでいる期間です', true); return; }
+      if (!isYmd(date) || date > today()) { line('⚠ 「いつまで」に、今日までの日付を入れてください', true); return; }
+      if (from !== 'all' && (!isYmd(from) || from > date)) { line('⚠ 「いつから」に、「いつまで」と同じか前の日付を入れてください', true); return; }
+      const brand = $('rxBrand').value || '', same = snaps.find((s) => s.brand === brand && s.date === date && s.from === from);
+      let id = same ? same.id : from === 'all' ? `${brand}|${date}` : `${brand}|${date}|${from}`;
+      if (!same && snaps.some((s) => s.id === id)) id = `${brand}|${date}|${from}|2`; // 期間を後から直した記録と、idがぶつかったとき
       const m = new Map(); r.rows.forEach((x) => m.set(keyOf(x), x));
       const before = new Map(), after = new Map();
-      snaps.filter((s) => s.brand === brand && s.id !== id).forEach((s) => s.items.filter((x) => isTotal(s.per, s.date, x.d)).forEach((x) => { if (s.date < date) before.set(keyOf(x), x); else if (!after.has(keyOf(x))) after.set(keyOf(x), x); }));
+      snaps.filter((s) => s.brand === brand && s.id !== id).forEach((s) => s.items.filter((x) => isTotal(s.from, x.d)).forEach((x) => { if (s.date < date) before.set(keyOf(x), x); else if (!after.has(keyOf(x))) after.set(keyOf(x), x); }));
       const all = new Set(snaps.filter((s) => s.brand === brand).flatMap((s) => s.items.map(keyOf)));
       const rows = Array.from(m.values()), nNew = rows.filter((x) => !all.has(keyOf(x))).length;
       // 合計の数字なので、ふつうは減らない。減っていたら、日付か貼ったものが違うかもしれない（スキは取り消しで少し減ることがあるので見ない）
-      const odd = rows.filter((x) => { if (!isTotal(per, date, x.d)) return false; const b = before.get(keyOf(x)), a = after.get(keyOf(x)); return (b && (x.i < b.i || x.p < b.p)) || (a && (x.i > a.i || x.p > a.p)); });
+      const odd = rows.filter((x) => { if (!isTotal(from, x.d)) return false; const b = before.get(keyOf(x)), a = after.get(keyOf(x)); return (b && (x.i < b.i || x.p < b.p)) || (a && (x.i > a.i || x.p > a.p)); });
       line(`${rows.length}記事を読み取りました（前からある記事 ${rows.length - nNew}・新しい記事 ${nNew}）`);
-      const swap = !!same && same.per !== per; // 期間の違う数字を、1つの記録に混ぜない
-      if (swap) line(`⚠ ${date} には、取得期間が「${same.per ? PERS[same.per] : '不明'}」の記録（${same.items.length}記事）があります。残すと、それを消して入れ替えます`, true);
-      else if (same) line(`${date} の記録がもうあります。同じ記事は上書きし、ほかの記事は残します`);
-      const part = rows.filter((x) => !isTotal(per, date, x.d)).length;
-      if (part) line(`⚠ ${part}記事は、公開してからの合計ではなく「${PERS[per]}」の分だけの数字です。伸び方の計算には使いません。全期間で取り直すのがおすすめです`, true);
+      if (same) line(`「${span(from, date)}」の記録がもうあります。同じ記事は上書きし、ほかの記事は残します`);
+      line(from === 'all' ? `${date} までの合計として残します` : `「${span(from, date)}」として残します。一覧の上の「見る期間」で選ぶと見られます`);
+      if (from !== 'all' && !snaps.some((s) => s.brand === brand && s.from === 'all')) line('⚠ 全期間の記録がまだありません。公開からの合計や伸び方を見るには、全期間の一覧も貼ってください', true);
+      if (!same && snaps.some((s) => s.brand === brand && s.date === date && !s.from)) line('⚠ 同じ日に、期間が不明の記録があります。同じものなら、あとで「貼り付けた記録」から消してください', true);
       if (r.bad.length) line(`⚠ 読み取れない記事が ${r.bad.length}件あります（入れません）：${r.bad.slice(0, 5).join('、')}`, true);
       const future = rows.filter((x) => x.d > date).length;
-      if (future) line(`⚠ 公開日が「いつの一覧か」より後の記事が ${future}件あります。日付を確かめてください`, true);
+      if (future) line(`⚠ 公開日が「いつまで」より後の記事が ${future}件あります。日付を確かめてください`, true);
       if (odd.length) line(`⚠ 前後の記録と数字の増え方が合わない記事が ${odd.length}件あります（${shortTitle(odd[0].t)} など）。日付やブランドが違っていないか確かめてください`, true);
       if (!same && snaps.length >= MAX_SNAPS) { line(`⚠ 記録は${MAX_SNAPS}回までです。「貼り付けた記録」から古いものを消してください`, true); return; }
-      parsed = { id, brand, date, per, rows, doubt: odd.length + future, part, swap, same };
+      parsed = { id, brand, date, from, rows, doubt: odd.length + future, same };
       $('rxSave').disabled = false;
     }
     async function save() {
       if (!parsed) return;
       const p = parsed;
-      if (p.swap && !await ctx.confirm(`${p.date} の前の記録（${p.same.items.length}記事）を消して、今回の ${p.rows.length}記事に入れ替えますか？\n元に戻せません。`, '入れ替える')) return;
-      if (p.part && !await ctx.confirm(`${p.part}記事が、公開してからの合計ではありません（${PERS[p.per]}）。このまま残しますか？\n「やめる」を押して、全期間で取り直すのがおすすめです。`, 'このまま残す')) return;
       if (p.doubt && !await ctx.confirm('数字や日付に、つじつまの合わない所があります。このまま残しますか？\n（あとから「貼り付けた記録」で消せます）', 'このまま残す')) return;
-      const m = new Map((p.same && !p.swap ? p.same.items : []).map((x) => [keyOf(x), x]));
+      const m = new Map((p.same ? p.same.items : []).map((x) => [keyOf(x), x]));
       const merged = p.rows.concat(Array.from(m.values()).filter((x) => !p.rows.some((y) => keyOf(y) === keyOf(x))));
-      const rec = { id: p.id, brand: p.brand, date: p.date, per: p.per, createdAt: p.same ? p.same.createdAt : Date.now(), items: merged };
+      const rec = { id: p.id, brand: p.brand, date: p.date, from: p.from, createdAt: p.same ? p.same.createdAt : Date.now(), items: merged };
       $('rxSave').disabled = true;
       try { await ctx.put(rec); } catch (e) { console.error('反応の記録を保存できませんでした', e); ctx.toast('保存できませんでした。データは変わっていません', true); $('rxSave').disabled = false; return; }
       snaps = snaps.filter((s) => s.id !== rec.id).concat(rec).sort((a, b) => (a.date < b.date ? -1 : 1));
       parsed = null;
       ctx.close('reactPasteOverlay'); render(); ctx.changed();
-      ctx.toast(`${rec.date} の記録を残しました（${p.rows.length}記事）`);
+      ctx.toast(`「${span(rec.from, rec.date)}」の記録を残しました（${p.rows.length}記事）`);
     }
 
     // ---- 記事1つ：これまでの動き・高評価・シリーズの直し ----
@@ -390,8 +494,8 @@
       const rate = new Map(rates(a.points, a.d, metric).map((r) => [r.date, r.v]));
       a.points.slice().reverse().forEach((x, n, arr) => {
         // 増えた分は、合計どうしでだけ出す（期間の違う数字の差を「伸び」に見せない）
-        const pv = x.total ? arr.slice(n + 1).find((y) => y.total) : null, tr = el('tr');
-        tr.append(el('td', 'num', `${x.date.slice(5).replace('-', '/')}・公開${Math.max(dayDiff(x.date, a.d), 0)}日目${x.total ? '' : `（${x.per ? PERS[x.per] : '期間が不明'}）`}`), el('td', 'rx-r num', rate.has(x.date) ? perDay(rate.get(x.date)) : ''), el('td', 'rx-r num', fmt(x.i) + diff(x.i, pv && pv.i)), el('td', 'rx-r num', fmt(x.p) + diff(x.p, pv && pv.p)), el('td', 'rx-r num', fmt(x.l) + diff(x.l, pv && pv.l)), el('td', 'rx-r num', x.y ? yen(x.y) : ''));
+        const pv = x.total ? arr.slice(n + 1).find((y) => y.total && y.date < x.date) : null, tr = el('tr');
+        tr.append(el('td', 'num', `${x.date.slice(5).replace('-', '/')}・公開${Math.max(dayDiff(x.date, a.d), 0)}日目${x.total ? '' : `（${span(x.from, x.date)}）`}`), el('td', 'rx-r num', x.total && rate.has(x.date) ? perDay(rate.get(x.date)) : ''), el('td', 'rx-r num', fmt(x.i) + diff(x.i, pv && pv.i)), el('td', 'rx-r num', fmt(x.p) + diff(x.p, pv && pv.p)), el('td', 'rx-r num', fmt(x.l) + diff(x.l, pv && pv.l)), el('td', 'rx-r num', x.y ? yen(x.y) : ''));
         tb.append(tr);
       });
       t.append(head, tb); body.append(t);
@@ -412,7 +516,12 @@
       series = next; ctx.close('reactDetailOverlay'); render(); ctx.toast('シリーズを保存しました');
     }
     $('rxText').addEventListener('input', check);
-    ['rxDate', 'rxBrand', 'rxPer'].forEach((id) => $(id).addEventListener('change', check));
+    $('rxBrand').addEventListener('change', check);
+    $('rxPer').addEventListener('change', () => { setPer($('rxPer').value); check(); });
+    $('rxFrom').addEventListener('change', () => { if ($('rxPer').value !== 'all') $('rxPer').value = 'custom'; check(); });
+    $('rxDate').addEventListener('change', () => { const v = $('rxPer').value; if (/^\d+$/.test(v)) setPer(v); else if (v === 'month' || v === 'last') $('rxPer').value = 'custom'; check(); });
+    $('view-react').addEventListener('scroll', hideTip, { passive: true });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
     $('rxSave').addEventListener('click', save);
     $('rxCancel').addEventListener('click', () => ctx.close('reactPasteOverlay'));
     $('rxSeriesSave').addEventListener('click', saveSeries);

@@ -435,6 +435,9 @@
   .rx-big { font-size: 20px; font-weight: 600; line-height: 1.35; }
   .rx-tbl { width: 100%; border-collapse: collapse; }
   .rx-tbl th { font-weight: 500; font-size: 11.5px; color: var(--text-dim); text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .rx-tbl:not(.rx-plain) th { position: sticky; top: 0; z-index: 3; background: var(--bg); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--line); }
+  .rx-tip { position: fixed; z-index: 60; max-width: 260px; padding: 8px 11px; background: var(--panel-hi); border: 1px solid var(--cyan-dim); border-radius: 8px; font-size: 12px; line-height: 1.6; color: var(--text); pointer-events: none; }
+  .rx-words b { color: var(--text); font-weight: 600; }
   .rx-tbl td { padding: 7px 8px; border-bottom: 1px solid var(--line-soft); vertical-align: top; white-space: nowrap; }
   .rx-tbl .rx-r, .rx-fr .rx-r { text-align: right; }
   .rx-tbl .rx-ttl { white-space: normal; width: 40%; }
@@ -465,13 +468,13 @@
   .rx-line:not(.is-l0) polyline { stroke-dasharray: 6 4; }
   .rx-leg { display: flex; align-items: center; gap: 8px; font-size: 12px; } .rx-leg i { width: 14px; height: 3px; background: var(--c); flex: none; }
   .rx-modal { max-width: 620px; } #reactDetailOverlay .rx-modal { max-width: 720px; }
-  .rx-plain td { font-size: 12px; white-space: normal; } .rx-plain td, .rx-plain th { padding-left: 5px; padding-right: 5px; }
+  .rx-plain td { font-size: 12px; white-space: normal; } .rx-plain td:first-child { overflow-wrap: anywhere; min-width: 84px; } .rx-plain td, .rx-plain th { padding-left: 5px; padding-right: 5px; }
   .rx-text { width: 100%; height: 180px; resize: vertical; font-family: inherit; }
   .rx-result { min-height: 40px; margin: 8px 0; font-size: 12px; line-height: 1.7; }
   .rx-ok { color: var(--cyan); } .rx-warn { color: var(--amber); }
   #reactDetailOverlay .rx-tbl { margin-bottom: 10px; }
   @media (max-width: 700px) {
-    .rx-msort { display: flex; } .rx-chart text { font-size: 17px; }
+    .rx-msort { display: block; } .rx-chart text { font-size: 17px; }
     .rx-tiles { grid-template-columns: 1fr 1fr; } .rx-tile { border-left: 0; border-top: 1px solid var(--line-soft); }
     .rx-tbl:not(.rx-plain), .rx-tbl:not(.rx-plain) tbody { display: block; } .rx-tbl:not(.rx-plain) thead { display: none; }
     .rx-tbl:not(.rx-plain) tr { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px 8px; border-bottom: 1px solid var(--line); padding: 8px 0; }
@@ -892,9 +895,9 @@
   <div class="modal rx-modal" role="dialog" aria-modal="true" aria-labelledby="rxPTitle">
     <div class="modal-head"><span class="modal-title" id="rxPTitle">note の一覧を貼り付ける</span><button class="modal-close" type="button" data-close="reactPasteOverlay" aria-label="閉じる">✕</button></div>
     <div class="field-hint modal-lead">note のダッシュボードの記事一覧（タイトル・インプレッション・ページビュー・スキ・コメント・売上）を、見出しごとコピーして貼ります。何ページかあるときは、1ページずつ貼っても同じ日の記録にまとまります。</div>
-    <div class="rx-row"><label for="rxDate">いつの一覧か</label><input class="field-input rx-auto" type="date" id="rxDate"></div>
-    <div class="rx-row"><label for="rxPer">取得期間</label><select class="field-input rx-auto" id="rxPer"><option value="">選んでください</option><option value="all">全期間</option><option value="365">直近365日</option><option value="28">直近28日</option><option value="7">直近7日</option><option value="other">今月・先月・そのほか</option></select></div>
-    <div class="field-hint modal-lead">note では、いつも<b>全期間</b>で取ってください。全期間がなければ「カスタム」で、最初の記事の公開日より前から今日までにして、ここでは「全期間」を選びます。</div>
+    <div class="rx-row"><label for="rxPer">期間</label><select class="field-input rx-auto" id="rxPer"><option value="">選んでください</option><option value="all">全期間（公開から全部）</option><option value="365">直近365日</option><option value="28">直近28日</option><option value="7">直近7日</option><option value="month">今月</option><option value="last">先月</option><option value="custom">日付を指定</option></select></div>
+    <div class="rx-row"><label for="rxFrom">いつから</label><input class="field-input rx-auto" type="date" id="rxFrom"><label for="rxDate">いつまで</label><input class="field-input rx-auto" type="date" id="rxDate"></div>
+    <div class="field-hint modal-lead"><b>おすすめは、毎回「全期間」</b>です。貼った日と日の間に増えた分は、こちらで計算します。note に全期間がなければ「カスタム」で、最初の記事の公開日より前から今日までを取り、ここでは「全期間」を選びます。先月だけの数字なども、日付を入れれば別の記録として残せます。</div>
     <div class="rx-row" id="rxBrandRow"><label for="rxBrand">ブランド</label><select class="field-input rx-auto" id="rxBrand"></select></div>
     <textarea class="field-input rx-text" id="rxText" aria-label="note の記事一覧" placeholder="ここに貼り付け"></textarea>
     <div class="rx-result" id="rxResult" role="status"></div>
