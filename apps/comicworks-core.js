@@ -105,9 +105,16 @@
       off: arr(k.off).slice(0, 80).map((t) => str(t, 300).toLowerCase()).filter(Boolean), // プロンプトから外したタグ・文
     };
   }
+  const int = (v, a, b) => Math.min(b, Math.max(a, Math.round(+v) || 0));
+  // 話の見せ方：場面ごとのページ数・ねらい・間。コンテは g（何回目）ごとに数ページずつ頼む
+  function normPlan(p) {
+    if (!p || !Array.isArray(p.scenes) || !p.scenes.length) return null;
+    return { aim: str(p.aim, 600), left: str(p.left, 600), cut: arr(p.cut).slice(0, 30).map((t) => str(t, 300).trim()).filter(Boolean), sig: str(p.sig, 40),
+      scenes: p.scenes.slice(0, 40).map((s) => { s = s || {}; return { name: str(s.name, 120).trim() || '場面', from: str(s.from, 200), weight: ['見せ場', 'ふつう', 'さっと'].includes(s.weight) ? s.weight : 'ふつう', pages: int(s.pages, 1, 20), aim: str(s.aim, 600), ma: str(s.ma, 800), end: str(s.end, 400), g: int(s.g, 1, 40) }; }) };
+  }
   function normPage(p) {
     p = p || {};
-    const o = { id: idOf(p.id, 'pg_'), panels: arr(p.panels).slice(0, MAX.panels).map(normPanel), built: null, fx: ['', 'g', 'tn'].includes(p.fx) ? p.fx : '' };
+    const o = { id: idOf(p.id, 'pg_'), panels: arr(p.panels).slice(0, MAX.panels).map(normPanel), built: null, fx: ['', 'g', 'tn'].includes(p.fx) ? p.fx : '', g: int(p.g, 0, 60) }; // g＝話の見せ方（plan）の何回目の分か。0＝どれでもない
     const b = p.built;
     if (b && Array.isArray(b.layers)) o.built = { layers: b.layers.slice(0, 120), map: b.map && typeof b.map === 'object' ? b.map : {}, hand: b.hand && typeof b.hand === 'object' ? b.hand : {}, gone: b.gone && typeof b.gone === 'object' ? b.gone : {}, sig: str(b.sig, 40) };
     return o;
@@ -117,12 +124,12 @@
     return {
       id: idOf(w.id, 'cw_'), name: str(w.name, 80).trim() || '無題', script: str(w.script, MAX.script), idea: str(w.idea, 4000),
       opt: {
-        size: str(o.size, 20) || 'webL', color: o.color === 'color' ? 'color' : 'mono', pages: Math.min(40, Math.max(1, Math.round(+o.pages || 4))), per: ['3〜4', '4〜5', '5〜6'].includes(o.per) ? o.per : '4〜5',
+        size: str(o.size, 20) || 'webL', color: o.color === 'color' ? 'color' : 'mono', pages: int(o.pages, 0, 40)/* 0＝おまかせ */, per: ['3〜4', '4〜5', '5〜6'].includes(o.per) ? o.per : '4〜5',
         model: MODELS[o.model] ? o.model : 'wai', brk: o.brk !== false, quality: typeof o.quality === 'string' ? str(o.quality, 600) : DEF_QUALITY, neg: typeof o.neg === 'string' ? str(o.neg, 1200) : DEF_NEG,
         style: str(o.style, 600), styleEn: str(o.styleEn, 600), vertical: o.vertical !== false,
       },
       out: Object.assign({ fmt: 'zip', img: 'jpeg', width: 0, nb: false, start: 1 }, w.out && typeof w.out === 'object' ? { fmt: ['zip', 'pdf', 'long'].includes(w.out.fmt) ? w.out.fmt : 'zip', img: w.out.img === 'png' ? 'png' : 'jpeg', width: [0, 1600, 1280, 1080, 800].includes(+w.out.width) ? +w.out.width : 0, nb: !!w.out.nb, start: Math.min(9999, Math.max(0, Math.round(+w.out.start || 0))) } : {}),
-      chars: arr(w.chars).slice(0, MAX.chars).map(normChar), pages: arr(w.pages).slice(0, MAX.pages).map(normPage),
+      plan: normPlan(w.plan), chars: arr(w.chars).slice(0, MAX.chars).map(normChar), pages: arr(w.pages).slice(0, MAX.pages).map(normPage),
       step: [0, 1, 2, 3].includes(w.step) ? w.step : 0, createdAt: +w.createdAt || Date.now(), updatedAt: +w.updatedAt || Date.now(),
     };
   }
@@ -195,7 +202,7 @@
   const clampScript = (w) => w.script.trim() || '（まだ書いていません）';
 
   function askScript(w, note) {
-    return `あなたは漫画の脚本家です。下の内容から、${w.opt.pages}ページの漫画の脚本を書いてください。
+    return `あなたは漫画の脚本家です。下の内容から、${w.opt.pages ? w.opt.pages + 'ページの' : ''}漫画の脚本を書いてください。${w.opt.pages ? '入りきらないときは、あらすじに縮めないでください。見せる場面を選び、選んだ場面をていねいに書いてください。' : '長さは、話に合わせて決めてください。'}
 
 【内容】
 ${(note || '').trim() || '（なし）'}
@@ -213,16 +220,39 @@ ${charBlock(w)}
 - 前置きやあとがきを付けず、脚本の本文だけを書く`;
   }
 
-  const CONTE_RULES = `【演出の決まり】
+  const CONTE_RULES = `【いちばん大事なこと】
+あらすじをコマに並べないでください。1コマは「出来事のまとめ」ではなく「ある一瞬」です。読者が、その場に居合わせて時間が流れるのを感じるコンテにしてください。
+
+【間の作り方】
+- 大事な動きは、1コマで済ませずに分ける（手を伸ばす → 止まる → ふれる、のように、前・さなか・後を見せる）
+- 大事なセリフの前か後に、セリフのないコマを置く（顔・手元・物・人のいない風景・聞いている人）
+- 何か起きたら、次のコマで受けた人の反応を見せる。反応は言葉にせず、目線・手・姿勢・相手との距離で見せる
+- 時間の速さに差をつける。見せ場はコマを使ってゆっくり、つなぎは1コマで飛ばす
+- セリフのないコマを、全体の3〜4割入れる
+
+【見せ方】
 - 場面の頭のどこかで、場所と人の位置が分かるコマを入れる
-- 同じ構図を2コマ続けない。「胸から上」ばかりにしない
-- 大事なセリフや出来事の前に、セリフのないコマを置いて間を作る
+- 1ページのコマ数はそろえない。会話や動きの続くページは多く、見せ場は1〜3コマ。いちばんの見せ場は、1ページに1コマだけでもよい
 - 大ゴマ（大）は1ページに1つまで。その場面でいちばん見せたい所に使う
-- 気持ちは「驚く」で済ませず、姿勢・手・目線・相手との距離で見せる
-- 話している人だけでなく、聞いている人の反応も見せる
+- 同じ構図を2コマ続けない。「胸から上」ばかりにしない
 - 「ここぞ」の構図は、話の山だけに使う
-- 1コマのセリフは2つまで。長いセリフは分ける。脚本のセリフは変えない・省かない
-- ページの最後のコマは、次をめくりたくなる終わり方にする`;
+- ページの最後のコマは、次をめくりたくなる所で切る。答えや驚きは、次のページの最初に置く
+
+【セリフ】
+- 筋をナレーションで説明しない。ナレーションは、時間や場所が飛ぶときだけ
+- 脚本のセリフの言い回しは変えない。ただし、絵で伝わるセリフは省いてよい。小説の地の文は、絵か沈黙に置きかえる
+- 1コマのセリフは2つまで。長いセリフは、コマを分ける
+
+【悪い例と良い例】脚本が「ミオが傘を返す。ハルは去年なくした傘だと気づく。」のとき
+悪い例（筋をなぞっただけ。1コマ）：
+1. 並びのふたり「ミオが傘を返し、ハルは驚く」 ハル「これ、去年なくした傘だ！」
+良い例（6コマ）：
+1. 手元「差し出された青い傘。持つ手が雨でぬれている」 ミオ「これ」
+2. 聞き手「傘を見て、動きが止まったハル。口が少し開く」 セリフなし
+3. 物のアップ「傘の柄。かすれて読みにくい、子どもの字の名前」 セリフなし
+4. 人のいない風景「軒先から落ちる雨だれ」 セリフなし
+5. 間をあけたふたり「傘に手を伸ばせないハルと、前を向いたままのミオ」 セリフなし
+6. 顔のアップ「目をふせて、少しだけ笑うハル」 ハル「……まだ、持ってたんだ」`;
   const PANEL_EN_RULE = `【画像生成用の英語】（あなたがタグと英文の両方を書く）
 - chars の "act_tags"：その人の表情・目線・ポーズ・持ち物を、実在する Danbooru タグの英語で（例 "looking up, closed mouth, hands in pockets"）
 - chars の "act_en"：同じ内容を、he / she / they で始まる英語の1文で
@@ -231,22 +261,37 @@ ${charBlock(w)}
 - 見た目・服・構図・画質の言葉は書かない（アプリが足します）。文字・吹き出しを絵に描かせる言葉も書かない`;
   const shotList = () => { const g = {}; SHOTS.forEach((s) => (g[s.g] = g[s.g] || []).push(`${s.ja}（${s.use}）`)); return Object.keys(g).map((k) => `〈${k}〉\n` + g[k].map((x) => '- ' + x).join('\n')).join('\n'); };
 
-  function askConte(w, note) {
-    const need = needEn(w);
-    return `あなたは漫画の演出家です。下の脚本を、${w.opt.pages}ページの漫画のコンテにしてください。右から左へ読む日本の漫画で、1ページは${w.opt.per}コマです。
+  const scriptSig = (w) => { let h = 5381; for (const c of w.script.trim()) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return h.toString(36); };
+  function estPages(w) { // 急がずに見せたときの、ページ数の目安 [少なめ, 多め]
+    const r = readScript(w.script), n = r.length, talk = r.filter((x) => x.type === 'line').length, len = w.script.trim().length;
+    const a = r.some((x) => x.type === 'scene') && talk >= n * 0.25 && len / Math.max(1, n) < 60 ? [n / 6, n / 4] : [len / 300, len / 180];
+    return [Math.max(1, Math.ceil(a[0])), Math.max(2, Math.ceil(a[1]))];
+  }
+  const noteBlock = (note) => ((note || '').trim() ? `\n【とくに頼みたいこと】\n${note.trim()}\n` : '');
+
+  /* コンテは2段で頼む。1：話の見せ方（どこに何ページ使うか）→ 2：数ページずつのコンテ。
+     一度に全部を頼むと、AIは答えの長さに合わせて均等に縮め、あらすじになる */
+  function askPlan(w, note) {
+    const need = needEn(w), e = estPages(w);
+    return `あなたは漫画の演出家です。下の脚本（小説のこともあります）を漫画にします。コマを割る前に、「どこをじっくり見せ、どこを飛ばすか」を決めてください。まだコマは割らないでください。
+
+【長さ】${w.opt.pages ? `全部で${w.opt.pages}ページ。` : `ページ数はあなたが決めてください（${Math.min(40, e[0])}〜${Math.min(40, e[1])}ページくらいが目安。多くても40ページ）。`}1ページは平均${w.opt.per}コマです。
 
 【脚本】
 ${clampScript(w)}
 
 【キャラ】
 ${charBlock(w)}
-${(note || '').trim() ? `\n【とくに頼みたいこと】\n${note.trim()}\n` : ''}
-【使ってよい構図】"shot" には、ここにある名前（（）の前の言葉）をそのまま1つ書いてください。ほかの言葉は使わないでください。
-${shotList()}
-
-${CONTE_RULES}
-
-${PANEL_EN_RULE}
+${noteBlock(note)}
+【決め方】
+- 筋を全部入れようとしない。全部を同じ速さで追うと、あらすじになってしまう
+- 読者の気持ちがいちばん動く所（見せ場）を1〜3か所選び、ページの半分近くを使う
+- 見せ場でない所は、短くする・1コマで飛ばす・思い切って切る。切った所は "cut" に書く
+- それでも入りきらないときは、縮めずに、切りのいい所で終える。残りは "left" に書く（次の回に回す）
+- 場面ごとに、読者に何を感じさせたいかを1つ決める。筋の説明ではなく、気持ちを書く
+- 場面ごとに、どこで時間を止めるか（間）を具体的に決める。例「返事をする前に、手元だけを見せて黙らせる」
+- 短い場面は、前後とまとめて1ページ以上にする。1つの場面が6ページを超えるときは、途中で2つに分ける
+- pages は整数。${w.opt.pages ? `足すと、ちょうど${w.opt.pages}になるようにする` : '足した数が、全体のページ数になる'}
 
 【characters】
 ${need.length ? `次のキャラは、画像生成用の英語がまだないので書いてください：${need.map((x) => `${x.c.name}（${x.v ? x.v.name : 'ふだん'}）`).join('、')}。` : 'いまのキャラの分は要りません。'}上の【キャラ】にいない人が脚本に出るときも、ここに書いてください。要らないときは空の [] にしてください。
@@ -254,24 +299,87 @@ ${CHAR_RULE}
 
 【答えの形】次の JSON だけを、\`\`\`json で囲んで出してください。説明は要りません。
 {
+  "aim": "この漫画で、読者にいちばん感じてほしいこと（1文）",
+  "scenes": [
+    { "name": "場面の名前", "from": "脚本の、この場面が始まる所の文（そのまま20字くらい）", "weight": "見せ場・ふつう・さっと のどれか", "pages": 3, "aim": "この場面で読者に感じさせたいこと", "ma": "どこで、何を見せて時間を止めるか", "end": "最後のコマで、何を見せて次をめくらせるか" }
+  ],
+  "cut": [ "切った所と、その理由" ],
+  "left": "入りきらずに次の回へ回した所（なければ空）",
+  "characters": [ ${CHAR_JSON} ]
+}`;
+  }
+  // 1回に頼む分を5ページまでにまとめる（場面の途中では分けない）
+  function groupPlan(plan) { let g = 0, n = 99; plan.scenes.forEach((s) => { if (n + s.pages > 5) { g++; n = 0; } n += s.pages; s.g = g; }); return plan; }
+  function planParts(w) { // [{ g, from, to, scenes, done }] ページは計画の上の番号
+    const out = []; let at = 1; if (!w.plan) return out;
+    w.plan.scenes.forEach((s) => { let o = out[out.length - 1]; if (!o || o.g !== s.g) { o = { g: s.g, from: at, to: at - 1, scenes: [], done: w.pages.some((p) => p.g === s.g) }; out.push(o); } o.scenes.push(s); o.to += s.pages; at += s.pages; });
+    return out;
+  }
+  function readPlan(w, text) {
+    const { j, fixed } = jsonOf(text), notes = []; if (fixed) notes.push('答えの小さな崩れを直して読みました');
+    if (!arr(j.scenes).length) throw new Error(arr(j.pages).length ? 'これはコンテの答えのようです。先に、話の見せ方の答えを貼ってください' : '場面（scenes）が入っていません。見せ方の依頼文への答えか確かめてください');
+    const plan = groupPlan(normPlan(Object.assign({}, j, { sig: scriptSig(w) }))), total = plan.scenes.reduce((a, s) => a + s.pages, 0);
+    if (total > MAX.pages) throw new Error(`合わせて${total}ページあります。${MAX.pages}ページまでなので、AIに短くしてもらってください`);
+    if (w.opt.pages && total !== w.opt.pages) notes.push(`合わせて${total}ページです（希望は${w.opt.pages}ページ）。次の画面で直せます`);
+    if (!plan.scenes.some((s) => s.weight === '見せ場')) notes.push('見せ場が選ばれていません。平らな漫画になるかもしれません');
+    if (plan.left) notes.push('次の回に回した所：' + plan.left);
+    const chars = JSON.parse(JSON.stringify(w.chars)); notes.push(...mergeChars(chars, j.characters));
+    return { plan, chars, notes, total };
+  }
+  function askConte(w, g, note) {
+    const parts = planParts(w), at = parts.findIndex((p) => p.g === g), me = parts[at], n = me.to - me.from + 1, before = at > 0 ? w.pages.filter((p) => p.g === parts[at - 1].g).slice(-1)[0] : null, last = parts[parts.length - 1].to;
+    return `あなたは漫画の演出家です。下の脚本を漫画にします。全部で${last}ページのうち、今回は${n > 1 ? `${me.from}〜${me.to}ページの${n}ページ分` : `${me.from}ページ目の1ページ`}だけ、コンテを切ってください。右から左へ読む日本の漫画で、1ページは平均${w.opt.per}コマです。
+
+【話の見せ方】読者にいちばん感じてほしいこと：${w.plan.aim || '（なし）'}
+${parts.map((p) => p.scenes.map((s) => `${p === me ? '★今回 ' : '（今回は書かない）'}${s.name}：${s.pages}ページ・${s.weight}`).join('\n')).join('\n')}
+
+【今回の場面】
+${me.scenes.map((s) => `■ ${s.name}（${s.pages}ページ・${s.weight}）\n- 始まる所：「${s.from}」\n- 感じさせたいこと：${s.aim}\n- 間：${s.ma}\n- 終わり方：${s.end}`).join('\n')}
+${w.plan.cut.length ? `\n【切ると決めた所】入れないでください\n${w.plan.cut.map((t) => '- ' + t).join('\n')}\n` : ''}${before ? `\n【すぐ前のページ】ここから続けてください。同じ構図で始めないでください\n${before.panels.slice(-3).map((k) => `- ${k.shot ? SHOT_BY.get(k.shot).ja : '未定'}「${k.scene}」${k.lines.map((l) => `${l.who}「${l.text}」`).join(' ')}`).join('\n')}\n` : ''}
+【脚本】（全体。今回の場面のほかは、話のつながりを知るためだけに読む）
+${clampScript(w)}
+
+【キャラ】
+${charBlock(w)}
+${noteBlock(note)}
+${CONTE_RULES}
+
+【使ってよい構図】"shot" には、ここにある名前（（）の前の言葉）をそのまま1つ書いてください。ほかの言葉は使わないでください。
+${shotList()}
+
+【答えの形】次の JSON だけを、\`\`\`json で囲んで出してください。説明は要りません。pages は、ちょうど${n}ページ分にしてください。長くなっても、縮めたり省いたりしないでください。
+{
   "pages": [
     { "panels": [
       {
         "size": "大・横長・中・小 のどれか（大と横長は1段まるごと、中は1段に2つ、小は1段に3つまで）",
         "shot": "構図の名前",
-        "chars": [ { "name": "映る人の名前", "look": "姿の名前（ふだん など）", "act_tags": "…", "act_en": "…" } ],
-        "scene": "絵の内容を日本語で1〜2文",
+        "chars": [ { "name": "映る人の名前", "look": "姿の名前（ふだん など）" } ],
+        "scene": "その一瞬に見えているもの。表情・目線・手・姿勢・距離まで、日本語で1〜2文。あらすじは書かない",
         "lines": [ { "who": "話す人", "type": "ふつう・叫び・心の声・ナレーション のどれか", "text": "セリフ" } ],
         "sfx": [ "効果音" ],
-        "fx": "なし・集中線・スピード線 のどれか",
-        "tags": "…",
-        "en": "…"
+        "fx": "なし・集中線・スピード線 のどれか"
       }
     ] }
-  ],
-  "characters": [ ${CHAR_JSON} ]
+  ]
 }
-chars は、いちばん見せたい人を先に書いてください。lines は読む順です。人のいない構図では chars を [] にしてください。`;
+chars は、いちばん見せたい人を先に書いてください。lines は読む順で、セリフのないコマは [] にしてください。人のいない構図では chars を [] にしてください。`;
+  }
+  // 「なぞっているだけ」になっていないかの目安。直しの依頼文に、そのまま使う
+  function thin(pages, want) {
+    const ks = pages.flatMap((p) => p.panels), out = [], n = ks.length, quiet = ks.filter((k) => !k.lines.length).length, tell = ks.filter((k) => k.lines.some((l) => l.type === 'narration')).length, same = ks.filter((k, i) => i && k.shot && k.shot === ks[i - 1].shot).length;
+    if (want && pages.length < want) out.push(`${want}ページのはずが${pages.length}ページしかありません。縮めずに、${want}ページ使ってください`);
+    if (n >= 5 && quiet / n < 0.25) out.push(`セリフのないコマが、${n}コマのうち${quiet}コマしかありません。大事なセリフや出来事の前後に、黙っているコマ（顔・手元・物・風景）を足してください`);
+    if (tell > Math.max(1, pages.length / 2)) out.push(`ナレーションのコマが${tell}コマあります。筋を説明せず、絵と行動で見せてください`);
+    if (same >= 2) out.push(`同じ構図が続く所が${same}か所あります。写し方を変えてください`);
+    if (pages.length >= 3 && new Set(pages.map((p) => p.panels.map((k) => k.size).join())).size === 1) out.push('どのページも同じコマ割りです。見せ場はコマを減らして大きく、つなぎは小さくしてください');
+    return out;
+  }
+  const askRetake = (list) => `いまの答えは、筋をなぞっているだけに見えます。次の所を直して、同じ JSON の形で、全ページを出し直してください。コマが増えてもかまいません。\n\n${list.map((t) => '- ' + t).join('\n')}\n\n1コマは「出来事のまとめ」ではなく「ある一瞬」です。説明は要りません。JSON だけを出してください。`;
+  // 脚本にあって、コンテにないセリフ（記号と空白を除いて比べる）
+  function lostLines(w, pages) {
+    const flat = (s) => norm(s).replace(/[、。！？!?…「」『』ー\-.,]/g, ''), got = flat(pages.flatMap((p) => p.panels.flatMap((k) => k.lines.map((l) => l.text))).join(''));
+    return readScript(w.script).filter((x) => x.type === 'line' && flat(x.text) && !got.includes(flat(x.text))).map((x) => x.text);
   }
 
   function askChars(w, note) {
@@ -291,8 +399,9 @@ ${CHAR_RULE}
   }
   // 絵の内容はあるのに英語がない（または、英語のあとで絵の内容を直した）コマ
   const lackEn = (k) => (!k.tags && !k.en && !k.chars.some((c) => c.act || c.en)) || (!!k.enFor && k.enFor !== k.scene);
+  const EN_ONCE = 24; // 一度に頼むコマの数。多いと、答えが途中で切れる
   function askPanels(w) {
-    const list = allPanels(w).filter((x) => lackEn(x.k)), nm = (id) => (w.chars.find((c) => c.id === id) || {}).name || '？';
+    const list = allPanels(w).filter((x) => lackEn(x.k)).slice(0, EN_ONCE), nm = (id) => (w.chars.find((c) => c.id === id) || {}).name || '？';
     return `漫画のコマの内容を、画像生成AIに渡す英語に直してください。
 
 【コマ】
@@ -351,12 +460,12 @@ ${PANEL_EN_RULE}
     };
   }
   // コンテの答え → { pages, chars, notes }。作品は書き換えない
-  function readConte(w, text) {
+  function readConte(w, text, g) {
     const { j, fixed } = jsonOf(text), notes = [], seen = new Set();
     const note = (t) => { if (!seen.has(t)) { seen.add(t); notes.push(t); } };
     if (fixed) note('答えの小さな崩れを直して読みました');
     const src = Array.isArray(j) ? [{ panels: j }] : arr(j.pages).length ? j.pages : arr(j.panels).length ? [{ panels: j.panels }] : [];
-    if (!src.length) throw new Error('ページ（pages）が入っていません。コンテの依頼文への答えか確かめてください');
+    if (!src.length) throw new Error(arr(j.scenes).length ? 'これは「話の見せ方」の答えです。コンテの依頼文への答えを貼ってください' : 'ページ（pages）が入っていません。コンテの依頼文への答えか確かめてください');
     const chars = JSON.parse(JSON.stringify(w.chars)); mergeChars(chars, j.characters).forEach(note);
     // characters に書き忘れた人も、コマに出ていれば名前だけで足す
     src.forEach((p) => arr(p && p.panels).forEach((k) => arr(k && k.chars).forEach((x) => { const n = str(typeof x === 'string' ? x : x && x.name, 40).trim(); if (n && chars.length < MAX.chars && !chars.some((c) => norm(c.name) === norm(n))) { chars.push(normChar({ name: n })); note(`キャラ「${n}」を足しました（見た目はまだ空です）`); } })));
@@ -380,10 +489,7 @@ ${PANEL_EN_RULE}
     if (src.length > MAX.pages) note(`${MAX.pages} ページを超えた分は読みませんでした`);
     const out = pages.filter((p) => p.panels.length).slice(0, MAX.pages);
     if (!out.length) throw new Error('コマが1つも入っていません');
-    // 脚本のセリフが抜けていないか（記号と空白を除いて比べる）
-    const flat = (s) => norm(s).replace(/[、。！？!?…「」『』ー\-.,]/g, ''), got = flat(out.flatMap((p) => p.panels.flatMap((k) => k.lines.map((l) => l.text))).join(''));
-    const lost = readScript(w.script).filter((x) => x.type === 'line' && flat(x.text) && !got.includes(flat(x.text)));
-    if (lost.length) note(`脚本にあってコンテにないセリフが ${lost.length} 個あります：${lost.slice(0, 3).map((x) => `「${x.text.slice(0, 18)}」`).join('')}${lost.length > 3 ? ' ほか' : ''}`);
+    if (g) out.forEach((p) => { p.g = g; });
     return { pages: out, chars, notes };
   }
   function readChars(w, text) {
@@ -534,6 +640,6 @@ ${PANEL_EN_RULE}
   const sample = () => { const s = normWork(JSON.parse(JSON.stringify(Object.assign({}, SAMPLE, { step: 0 })))); s.id = uid('cw_'); return s; };
 
   const api = { MAX, SHOTS, SHOT_BY, shotKey, SIZES, LINE_TYPES, FXS, MODELS, COUNTS, BGS, FIELDS, DEF_QUALITY, DEF_NEG, uid, split, hasJa, normWork, normPage, normPanel, normChar, normPic, charView, allPanels, fileBase, slots, panelReady, readScript, draftPages,
-    needEn, lackEn, askScript, askConte, askChars, askPanels, readConte, readChars, readPanels, prompt, layout, figures, brk, pageSig, parseName, sample };
+    needEn, lackEn, EN_ONCE, scriptSig, estPages, askPlan, readPlan, planParts, thin, askRetake, lostLines, askScript, askConte, askChars, askPanels, readConte, readChars, readPanels, prompt, layout, figures, brk, pageSig, parseName, sample };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ComicCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

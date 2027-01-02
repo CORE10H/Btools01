@@ -37,7 +37,7 @@
   $('nmInput').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) $('nmOk').click(); };
   document.querySelectorAll('.modal-overlay').forEach((m) => { let down = null; m.addEventListener('pointerdown', (e) => { down = e.target; }); m.addEventListener('click', (e) => { if ((e.target === m && (down === m || !e.isTrusted)) || e.target.closest('[data-close]')) close(m.id); down = null; }); });
   $('confirmOverlay').addEventListener('click', (e) => { if (e.target === $('confirmOverlay')) endAsk(false); });
-  function topLayer() { if ($('confirmOverlay').classList.contains('is-open')) return 'confirm'; const a = ['mName', 'mShot', 'mAi', 'mMs', 'mChar', 'mSet', 'mOut'].find((id) => $(id).classList.contains('is-open')); return a || ($('edit').classList.contains('is-active') ? 'edit' : ''); }
+  function topLayer() { if ($('confirmOverlay').classList.contains('is-open')) return 'confirm'; const a = ['mName', 'mShot', 'mAi', 'mPlan', 'mMs', 'mChar', 'mSet', 'mOut'].find((id) => $(id).classList.contains('is-open')); return a || ($('edit').classList.contains('is-active') ? 'edit' : ''); }
   function back() { const t = topLayer(); if (!t) return false; if (t === 'confirm') endAsk(false); else if (t === 'edit') goHome(); else close(t); return true; }
   window.SideOpsBackLayers = '.modal-overlay.is-open, .confirm-overlay.is-open, #edit.is-active';
   window.SideOpsBack = back;
@@ -182,18 +182,19 @@
     const { W, H } = P.pageSize(w), m = W * 0.06, g = W * 0.02;
     $('rail').innerHTML = w.pages.map((p, i) => `<button class="pg ${i === pi ? 'is-on' : ''}" data-pg="${i}" aria-label="${i + 1}ページ目"><svg viewBox="0 0 ${W} ${H}">${K.layout(p.panels, W, H, m, g).map((q, j) => `<polygon points="${q.map((x) => x.map(Math.round).join(',')).join(' ')}" fill="${K.panelReady(w, p.panels[j]) ? '#8fd6c8' : '#eef1f4'}" stroke="#4b5866" stroke-width="${W * 0.012}"/>`).join('')}</svg>${i + 1}</button>`).join('') + (w.step === 1 ? '<button class="btn small" data-pg="add">＋ページ</button>' : '');
   }
-  $('rail').onclick = (e) => { const b = e.target.closest('[data-pg]'); if (!b) return; if (b.dataset.pg === 'add') { if (w.pages.length >= K.MAX.pages) { toast(`${K.MAX.pages} ページまでです`, true); return; } edit(() => w.pages.splice(pi + 1, 0, K.normPage({ panels: [{ size: 'large', shot: 'wide' }] }))); pi++; } else pi = +b.dataset.pg; ki = 0; sel = ''; refresh(); };
+  $('rail').onclick = (e) => { const b = e.target.closest('[data-pg]'); if (!b) return; if (b.dataset.pg === 'add') { if (w.pages.length >= K.MAX.pages) { toast(`${K.MAX.pages} ページまでです`, true); return; } edit(() => w.pages.splice(pi + 1, 0, K.normPage({ g: page() ? page().g : 0, panels: [{ size: 'large', shot: 'wide' }] }))); pi++; } else pi = +b.dataset.pg; ki = 0; sel = ''; refresh(); };
 
   /* ===================== 1 物語 ===================== */
   const face = (c, i) => { const u = c.ref && urlOf(c.ref.blobId); return `<span class="face" style="background:${P.TINT[i % P.TINT.length]}">${u ? `<img src="${u}" alt="">` : esc([...c.name][0])}</span>`; };
+  const setPages = (el) => { edit(() => { w.opt.pages = clamp(Math.round(+el.value) || 0, 0, 40); }); el.value = w.opt.pages || ''; };
   function story() {
     $('main').innerHTML = `<div class="tools"><button class="btn primary" data-a="ai-script">AIに脚本を書いてもらう</button><button class="btn" data-a="ms">MANUSCRIPT から写す</button><button class="btn" data-a="txt">ファイルから</button><span class="grow"></span><span class="hint" id="stCount"></span></div><div class="story-main"><textarea class="field-textarea" id="script" aria-label="脚本" maxlength="${K.MAX.script}" placeholder="■ 商店街・夕方・雨&#10;ハルが雨やどりをしている。&#10;ハル「……やまないな」&#10;&#10;場面の頭に「■」、セリフは「名前「セリフ」」の形で書くと、コマに分けやすくなります。ふつうの文章でも大丈夫です。">${esc(w.script)}</textarea></div>`;
     const cnt = () => { const r = K.readScript(w.script); $('stCount').textContent = `${w.script.length.toLocaleString()}字・場面 ${r.filter((x) => x.type === 'scene').length}・セリフ ${r.filter((x) => x.type === 'line').length}`; }; cnt();
     $('script').oninput = (e) => { edit(() => { w.script = e.target.value; }, 'script'); cnt(); };
     $('side').innerHTML = `<h3>登場するキャラ</h3><p class="hint">見た目をここで決めておくと、どのコマでも同じ言葉で絵を頼めます。</p><div class="mt">${w.chars.map((c, i) => `<button class="ch-row" data-char="${esc(c.id)}">${face(c, i)}<span><b>${esc(c.name)}</b><small>${esc([c.f.hair, c.f.wear].filter(Boolean).join('・') || 'まだ設定がありません')}</small></span></button>`).join('')}</div><div class="row mt"><button class="btn small" data-a="char-add">＋キャラを足す</button></div>
-      <span class="lab">仕上げたいページ数</span><div class="row nw"><input class="field-input" style="width:84px" id="oPages" type="number" min="1" max="40" value="${w.opt.pages}"><select class="field-select" id="oPer">${opts([['3〜4', '1ページ 3〜4コマ'], ['4〜5', '1ページ 4〜5コマ'], ['5〜6', '1ページ 5〜6コマ']], w.opt.per)}</select></div>
+      <span class="lab">仕上げたいページ数（空なら、AIにおまかせ）</span><div class="row nw"><input class="field-input" style="width:84px" id="oPages" type="number" min="1" max="40" placeholder="おまかせ" value="${w.opt.pages || ''}"><select class="field-select" id="oPer">${opts([['3〜4', '1ページ 3〜4コマ'], ['4〜5', '1ページ 4〜5コマ'], ['5〜6', '1ページ 5〜6コマ']], w.opt.per)}</select></div>
       <button class="btn primary big mt" style="width:100%;margin-top:22px" data-a="next">コンテに進む</button>`;
-    $('oPages').onchange = (e) => { edit(() => { w.opt.pages = clamp(Math.round(+e.target.value) || 4, 1, 40); }); e.target.value = w.opt.pages; }; $('oPer').onchange = (e) => edit(() => { w.opt.per = e.target.value; });
+    $('oPages').onchange = (e) => setPages(e.target); $('oPer').onchange = (e) => edit(() => { w.opt.per = e.target.value; });
     need(w.chars.map((c) => c.ref && c.ref.blobId).filter((x) => x && !C.imgCache.has(x))).then(() => { if (w && w.step === 0 && w.chars.some((c) => c.ref && urlOf(c.ref.blobId)) && !$('side').querySelector('.face img')) story(); });
   }
   $('fTxt').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 2e6) { toast('ファイルが大きすぎます（2MBまで）', true); return; } putScript((await f.text()).replace(/^\uFEFF/, ''), f.name); };
@@ -202,18 +203,44 @@
   /* ---------- AI とのやりとり（コピーと貼り付け） ---------- */
   const AI = {
     script: { title: 'AIに脚本を書いてもらう', lead: 'あらすじや書きたい場面を入れて、依頼文をコピーします。返ってきた脚本は、取り込んだあと自由に直せます。', note: 'どんな話にしますか', text: (n) => K.askScript(w, n), read: (t) => { const s = t.trim().replace(/^```\w*\n?|```$/g, '').trim(), r = K.readScript(s); if (!r.length) throw new Error('脚本が空です'); const q = r.filter((x) => x.type === 'line').length; return { msg: `場面 ${r.filter((x) => x.type === 'scene').length}・セリフ ${q}`, notes: q ? [] : ['セリフが見つかりません。答えを全部コピーしたか確かめてください'], apply: () => putScript(s, 'AIの答え') }; } },
-    conte: { title: 'AIにコンテを切ってもらう', lead: 'AIが、どこでコマを割るか・どのコマを大きく見せるか・写し方・間を考えます。アプリは答えを読んで、コマ枠とセリフをページに並べます。', note: 'とくに頼みたいこと（なくてもかまいません）', text: (n) => K.askConte(w, n), read: (t) => { const r = K.readConte(w, t), c = r.pages.reduce((a, p) => a + p.panels.length, 0); return { msg: `${r.pages.length}ページ・${c}コマを読み取りました`, notes: r.notes, apply: async () => { const had = K.allPanels(w).length; if (had && !(await ask(`今のコンテ ${had} コマを入れ替えます。入れた絵と、手で直したページも外れます。\n（↶ で戻せます）`, '入れ替える'))) return false; edit(() => { w.pages = r.pages; w.chars = r.chars; w.step = 1; }); pi = ki = 0; sel = ''; refresh(); toast('コンテを取り込みました。気になるコマを押して直せます'); return true; } }; } },
+    plan: { title: 'AIにコンテを切ってもらう（1 見せ方を決める）', lead: 'いきなりコマを割らず、先に「どこをじっくり見せ、どこを飛ばすか」をAIに決めてもらいます。コンテは、そのあと数ページずつ頼みます。', note: 'とくに見せたい所・頼みたいこと（なくてもかまいません）', text: (n) => K.askPlan(w, n), read: (t) => { const r = K.readPlan(w, t); return { msg: `${r.plan.scenes.length}場面・${r.total}ページを読み取りました`, notes: r.notes, apply: () => { edit(() => { w.plan = r.plan; w.chars = r.chars; w.pages.forEach((p) => { p.g = 0; }); }); refresh(); planModal(); open('mPlan'); return true; } }; } },
+    conte: { title: 'AIにコンテを切ってもらう', lead: '脚本の全体と、決めた見せ方を一緒に渡します。今回のページだけを、間までていねいに切ってもらいます。', note: 'とくに頼みたいこと（なくてもかまいません）', text: (n) => K.askConte(w, aiG, n), read: (t) => {
+      const g = aiG, me = K.planParts(w).find((p) => p.g === g), r = K.readConte(w, t, g), ks = r.pages.flatMap((p) => p.panels), again = K.thin(r.pages, me.to - me.from + 1);
+      return { msg: `${r.pages.length}ページ・${ks.length}コマを読み取りました（セリフのないコマ ${ks.filter((k) => !k.lines.length).length}）`, notes: r.notes, again, apply: async () => {
+        const rest = w.pages.filter((p) => p.g && p.g !== g), gone = w.pages.filter((p) => !rest.includes(p)).reduce((a, p) => a + p.panels.length, 0);
+        if (rest.length + r.pages.length > K.MAX.pages) { toast(`${K.MAX.pages} ページを超えるので、入れられません`, true); return false; }
+        if (gone && !(await ask(`今のコンテのうち ${gone} コマを入れ替えます。そこに入れた絵と、手で直したページも外れます。\n（↶ で戻せます）`, '入れ替える'))) return false;
+        const i = rest.filter((p) => p.g < g).length; edit(() => { rest.splice(i, 0, ...r.pages); w.pages = rest; w.chars = r.chars; w.step = 1; }); pi = i; ki = 0; sel = ''; refresh();
+        if (K.planParts(w).every((p) => p.done)) { close('mPlan'); const lost = K.lostLines(w, w.pages).length; toast('コンテがそろいました。気になるコマを押して直せます' + (lost ? `（脚本から省いたセリフ ${lost} 個）` : '')); } else { planModal(); toast('取り込みました。続きを頼めます'); } return true;
+      } };
+    } },
     chars: { title: 'キャラの見た目を英語にしてもらう', lead: '日本語の設定を、絵を頼むための英語（タグと英文）に直してもらいます。もう書いてある項目・固定した項目は変わりません。', note: 'とくに頼みたいこと（なくてもかまいません）', text: (n) => K.askChars(w, n), read: (t) => { const r = K.readChars(w, t); return { msg: `${r.chars.length}人分を読み取りました`, notes: r.notes, apply: () => { edit(() => { w.chars = r.chars; }); refresh(); if ($('mChar').classList.contains('is-open')) charModal(); return true; } }; } },
-    panels: { title: '足りない英語をAIに頼む', lead: '英語がまだないコマと、絵の内容を直したコマだけを頼みます。ほかのコマは変わりません。', note: '', text: () => K.askPanels(w), read: (t) => { const r = K.readPanels(w, t); return { msg: `${r.n}コマ分を読み取りました`, notes: r.notes, apply: () => { if (!r.n) { toast('入れるものがありません', true); return false; } edit(() => { w.pages = r.pages; }); refresh(); return true; } }; } },
+    panels: { title: '足りない英語をAIに頼む', lead: '英語がまだないコマと、絵の内容を直したコマだけを、24コマずつ頼みます。ほかのコマは変わりません。', note: '', text: () => K.askPanels(w), read: (t) => { const r = K.readPanels(w, t); return { msg: `${r.n}コマ分を読み取りました`, notes: r.notes, apply: () => { if (!r.n) { toast('入れるものがありません', true); return false; } edit(() => { w.pages = r.pages; }); refresh(); return true; } }; } },
   };
-  let aiKind = '', aiRes = null, aiNotes = {};
+  let aiKind = '', aiRes = null, aiNotes = {}, aiG = 0;
+  const span = (p) => (p.from === p.to ? `${p.from}ページ目` : `${p.from}〜${p.to}ページ`);
+  function planModal() { // 場面ごとのページ数・ねらい・間と、何回に分けて頼むか
+    const parts = K.planParts(w), next = parts.find((p) => !p.done), old = w.plan.sig && w.plan.sig !== K.scriptSig(w), P0 = w.plan, row = (l, t) => (t ? `<p><b>${l}</b>${esc(t)}</p>` : '');
+    $('planForm').innerHTML = `<p>${esc(P0.aim)}</p><p class="hint">全部で ${parts.length ? parts[parts.length - 1].to : 0} ページ。答えが薄くならないように、${parts.length} 回に分けて頼みます。</p>${old ? '<p class="warn">見せ方を決めたあとで、脚本が変わっています。大きく変えたときは、決め直してください。</p>' : ''}
+      ${parts.map((p) => `<div class="part ${p === next ? 'next' : ''}"><div class="row"><b class="grow">${span(p)} ${p.done ? '<span class="ok">済み</span>' : ''}</b><button class="btn small ${p === next ? 'primary' : ''}" data-part="${p.g}">${p.done ? '切り直す' : 'コンテを頼む'}</button></div>${p.scenes.map((s) => `<div class="sc"><b>${esc(s.name)}${s.weight === 'ふつう' ? '' : `（${s.weight}）`}</b><label class="row nw"><input class="field-input" type="number" min="1" max="20" style="width:64px" data-pn="${P0.scenes.indexOf(s)}" value="${s.pages}">ページ</label>${row('ねらい', s.aim)}${row('間', s.ma)}${row('終わり方', s.end)}</div>`).join('')}</div>`).join('')}
+      ${P0.cut.length || P0.left ? `<details class="mt"><summary>切った所・次の回に回した所</summary><ul class="notes">${P0.cut.concat(P0.left ? ['次の回：' + P0.left] : []).map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
+      <div class="foot"><button class="btn" data-a="ai-plan">見せ方から決め直す</button><button class="btn" data-close>閉じる</button></div>`;
+  }
+  $('planForm').addEventListener('change', (e) => { const i = e.target.dataset.pn; if (i === undefined) return; const s = w.plan.scenes[+i], v = clamp(Math.round(+e.target.value) || s.pages, 1, 20); if (w.plan.scenes.reduce((a, x) => a + x.pages, 0) - s.pages + v > K.MAX.pages) toast(`合わせて ${K.MAX.pages} ページまでです`, true); else edit(() => { s.pages = v; }); planModal(); });
+  $('planForm').addEventListener('click', (e) => { const b = e.target.closest('[data-part]'); if (b) { aiG = +b.dataset.part; openAi('conte'); } });
+  function aiOpt() { // 見せ方を決めるときだけ：ページ数と目安
+    if (aiKind !== 'plan') { $('aiOpt').innerHTML = ''; return; } const e = K.estPages(w), few = w.opt.pages && w.opt.pages < e[0];
+    $('aiOpt').innerHTML = `<label class="lab" for="aiPages">ページ数（空なら、AIにおまかせ）</label><div class="row"><input class="field-input" id="aiPages" type="number" min="1" max="40" placeholder="おまかせ" style="width:110px" value="${w.opt.pages || ''}"><span class="${few ? 'warn' : 'hint'}">${few ? `この脚本を全部見せるには ${e[0]}〜${e[1]} ページくらい要ります。見せる場面を、AIに選んでもらいます` : `この脚本なら ${e[0]}〜${e[1]} ページくらいが目安です`}</span></div>`;
+    $('aiPages').onchange = (ev) => { setPages(ev.target); aiOpt(); aiText(); };
+  }
   function openAi(kind) {
-    if (kind === 'conte' && !w.script.trim()) { toast('先に「1 物語」で脚本を書いてください', true); return; } if (kind === 'chars' && !w.chars.length) { toast('先にキャラを足してください', true); return; }
-    aiKind = kind; aiRes = null; const a = AI[kind]; $('aiTitle').textContent = a.title; $('aiLead').textContent = a.lead; $('aiNoteLab').textContent = a.note; $('aiNote').hidden = $('aiNoteLab').hidden = !a.note; $('aiNote').value = aiNotes[w.id + kind] || ''; $('aiPaste').value = ''; aiRead(); aiText(); open('mAi');
+    if (kind === 'conte' && !aiG) kind = 'plan';
+    if ((kind === 'plan' || kind === 'conte') && !w.script.trim()) { toast('先に「1 物語」で脚本を書いてください', true); return; } if (kind === 'chars' && !w.chars.length) { toast('先にキャラを足してください', true); return; }
+    aiKind = kind; aiRes = null; const a = AI[kind]; $('aiTitle').textContent = a.title; if (kind === 'conte') { const m = K.planParts(w).find((p) => p.g === aiG); $('aiTitle').textContent = `コンテを頼む（${span(m)}）`; } aiOpt(); $('aiLead').textContent = a.lead; $('aiNoteLab').textContent = a.note; $('aiNote').hidden = $('aiNoteLab').hidden = !a.note; $('aiNote').value = aiNotes[w.id + kind + (kind === 'conte' ? aiG : '')] || ''; $('aiPaste').value = ''; aiRead(); aiText(); open('mAi');
   }
   function aiText() { const t = AI[aiKind].text($('aiNote').value); $('aiText').textContent = t; $('aiLen').textContent = `${t.length.toLocaleString()}字`; return t; }
-  function aiRead() { const t = $('aiPaste').value; aiRes = null; $('aiApply').disabled = true; if (!t.trim()) { $('aiMsg').innerHTML = ''; return; } try { aiRes = AI[aiKind].read(t); $('aiApply').disabled = false; $('aiMsg').innerHTML = `<p class="mt ok">${esc(aiRes.msg)}</p>` + (aiRes.notes.length ? `<ul class="notes">${aiRes.notes.slice(0, 40).map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''); } catch (e) { $('aiMsg').innerHTML = `<p class="warn mt">${esc(e.message || e)}</p>`; } }
-  $('aiNote').oninput = () => { aiNotes[w.id + aiKind] = $('aiNote').value; aiText(); }; $('aiCopy').onclick = () => copy(aiText(), '依頼文'); $('aiPaste').oninput = aiRead;
+  function aiRead() { const t = $('aiPaste').value; aiRes = null; $('aiApply').disabled = true; if (!t.trim()) { $('aiMsg').innerHTML = ''; return; } try { aiRes = AI[aiKind].read(t); $('aiApply').disabled = false; $('aiMsg').innerHTML = `<p class="mt ok">${esc(aiRes.msg)}</p>` + (aiRes.notes.length ? `<ul class="notes">${aiRes.notes.slice(0, 40).map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '') + (aiRes.again && aiRes.again.length ? `<p class="warn mt">筋をなぞっているだけかもしれません</p><ul class="notes">${aiRes.again.map((n) => `<li>${esc(n)}</li>`).join('')}</ul><div class="row mt"><button class="btn small" id="aiRetake">直しの頼み方をコピー</button><span class="hint">同じAIの会話に続けて貼り、答えをここに貼り直します。このまま取り込んでもかまいません</span></div>` : ''); if ($('aiRetake')) $('aiRetake').onclick = () => copy(K.askRetake(aiRes.again), '直しの頼み方'); } catch (e) { $('aiMsg').innerHTML = `<p class="warn mt">${esc(e.message || e)}</p>`; } }
+  $('aiNote').oninput = () => { aiNotes[w.id + aiKind + (aiKind === 'conte' ? aiG : '')] = $('aiNote').value; aiText(); }; $('aiCopy').onclick = () => copy(aiText(), '依頼文'); $('aiPaste').oninput = aiRead;
   $('aiApply').onclick = async () => { if (aiRes && (await aiRes.apply()) !== false) close('mAi'); };
 
   /* ---------- MANUSCRIPT から写す（読むだけ。ない DB は作らない） ---------- */
@@ -232,7 +259,7 @@
       const { x, ch, pe } = info(), on = [...$('msB').querySelectorAll('input:checked')].map((i) => i.value), t = []; if (on.includes('plot')) t.push(S(x.plot).trim()); ch.forEach((c, i) => { if (on.includes('c' + i)) t.push(S(c.final).trim()); }); if (!on.length) { toast('写すものを選んでください', true); return; }
       if (t.length && w.script.trim() && !(await ask('今の脚本を、MANUSCRIPT の内容に入れ替えます。\n（↶ で戻せます）', '入れ替える'))) return;
       let n = 0; edit(() => { if (t.length) w.script = t.join('\n\n').slice(0, K.MAX.script); if (on.includes('pe')) pe.forEach((p) => { if (w.chars.length >= K.MAX.chars || w.chars.some((c) => c.name === p.name.trim())) return; const img = S(p.imgPrompt).trim(); w.chars.push(K.normChar({ name: p.name, f: { memo: S(p.body).slice(0, 1400), tLook: img && !K.hasJa(img) ? img : '' } })); n++; }); });
-      close('mMs'); refresh(); toast('写しました' + (n ? `（キャラ ${n}人）` : '') + (t.length && !K.readScript(w.script).some((q) => q.type === 'scene') ? '。小説の文は［AIに脚本を書いてもらう］で脚本にできます' : ''));
+      close('mMs'); refresh(); toast('写しました' + (n ? `（キャラ ${n}人）` : '') + (t.length && !K.readScript(w.script).some((q) => q.type === 'scene') ? '。小説の文のままでも、コンテを頼めます' : ''));
     };
   }
 
@@ -331,9 +358,9 @@
 
   /* ===================== 2 コンテ ===================== */
   function first() {
-    $('main').innerHTML = `<div class="first"><h2>${w.script.trim() ? '脚本から、コンテを切ります' : '先に脚本を書くと、コンテを切れます'}</h2><p>どこでコマを割り、どのコマを大きく見せるかを決めます。</p>${w.script.trim() ? '<button class="btn primary big" data-a="ai-conte">AIにコンテを切ってもらう</button><button class="btn" data-a="draft">自分で切る（セリフごとに割った下敷きから）</button>' : '<button class="btn primary big" data-a="to-story">物語を書く</button><button class="btn" data-a="blank">脚本なしで、白いページから始める</button>'}</div>`;
+    $('main').innerHTML = `<div class="first"><h2>${w.script.trim() ? '脚本から、コンテを切ります' : '先に脚本を書くと、コンテを切れます'}</h2><p>先に「どこをじっくり見せるか」を決めてから、数ページずつコマを割ります。</p>${w.script.trim() ? '<button class="btn primary big" data-a="ai-conte">AIにコンテを切ってもらう</button><button class="btn" data-a="draft">自分で切る（セリフごとに割った下敷きから）</button>' : '<button class="btn primary big" data-a="to-story">物語を書く</button><button class="btn" data-a="blank">脚本なしで、白いページから始める</button>'}</div>`;
   }
-  function conte() { mountStage(`<button class="btn" data-a="ai-conte">AIに切り直してもらう</button><span class="grow"></span><span class="hint">コマを押すと直せます</span>`); conteDraw(); conteSide(); }
+  function conte() { const nx = K.planParts(w).find((p) => !p.done); mountStage(`<button class="btn${nx ? ' primary' : ''}" data-a="ai-conte">${nx ? `続きを頼む（${span(nx)}）` : 'AIに切り直してもらう'}</button><span class="grow"></span><span class="hint">コマを押すと直せます</span>`); conteDraw(); conteSide(); }
   const conteDraw = () => showPage(() => P.build(w, page(), null, true).layers);
   function conteSide() {
     const k = panel(), p = page(), who = [['', 'ナレーション・声だけ']].concat(w.chars.map((c) => [c.name, c.name]));
@@ -450,7 +477,7 @@
   /* ===================== ボタンの受け口 ===================== */
   async function act(a) {
     const p = page(), k = panel(), re = (fn) => { edit(fn); refresh(); };
-    if (/^ai-/.test(a)) openAi(a.slice(3)); else if (a === 'ms') openMs(); else if (a === 'txt') $('fTxt').click(); else if (a === 'char-add') addChar(); else if (a === 'next') go(1); else if (a === 'to-story') go(0);
+    if (a === 'ai-conte') { if (w.plan && w.script.trim()) { planModal(); open('mPlan'); } else openAi('plan'); } else if (/^ai-/.test(a)) openAi(a.slice(3)); else if (a === 'ms') openMs(); else if (a === 'txt') $('fTxt').click(); else if (a === 'char-add') addChar(); else if (a === 'next') go(1); else if (a === 'to-story') go(0);
     else if (a === 'draft') { const d = K.draftPages(w); if (!d.length) { toast('脚本から読み取れるものがありません', true); return; } edit(() => { w.pages = d; }); pi = ki = 0; refresh(); toast('セリフごとにコマを割りました。大きさや構図を直してください'); }
     else if (a === 'blank') { re(() => { w.pages = [K.normPage({ panels: [{ size: 'large', shot: 'wide' }, { shot: 'bust' }, { shot: 'bust' }] })]; }); }
     else if (a === 'shot') setShot(k); else if (a === 'l-add') { edit(() => k.lines.push({ who: k.chars[0] ? nameOf(k.chars[0].id) : '', type: k.chars[0] ? 'normal' : 'narration', text: '' })); refresh(); const t = $('side').querySelectorAll('[data-lx]'); if (t.length) t[t.length - 1].focus(); }
